@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router'
 import { CODE_LENGTH, CodeInput } from '@/components/auth/CodeInput'
 import { ResendCode } from '@/components/auth/ResendCode'
 import { useCodeSubmit } from '@/components/auth/useCodeSubmit'
+import { useStep } from '@/components/auth/useStep'
 import { atLeastContinue, swapStep } from '@/components/auth/motion'
 import { PasswordInput } from '@/components/PasswordInput'
 import { Button } from '@/components/ui/Button'
@@ -27,7 +28,14 @@ export function ResetPasswordPage() {
   const [login, setLogin] = useState(params.get('login') ?? '')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
-  const [step, setStep] = useState<'request' | 'code' | 'password'>('request')
+  const steps = useStep<'request' | 'code' | 'password'>('request')
+  // Who a code was last asked for, so going forward can't skip asking for one.
+  const [codeFor, setCodeFor] = useState('')
+  // The code that was right, which choosing a password needs.
+  const [goodCode, setGoodCode] = useState('')
+  let step = steps.step
+  if (step === 'password' && !goodCode) step = 'code'
+  if (!login || codeFor !== login) step = 'request'
   const check = usePasswordCheck(password, [login])
   const loginRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
@@ -45,7 +53,9 @@ export function ResetPasswordPage() {
     setSending(true)
     try {
       await atLeastContinue(request.mutateAsync({ login }))
-      setStep('code')
+      setCodeFor(login)
+      setGoodCode('')
+      steps.goTo('code')
     } catch {
       // Shown from request.error.
     } finally {
@@ -62,10 +72,13 @@ export function ResetPasswordPage() {
   const reset = useMutation(AuthService.method.resetPassword)
   const checkCode = useMutation(AuthService.method.checkResetCode)
   const entry = useCodeSubmit(
-    (code) => checkCode.mutateAsync({ login, code }),
+    async (code) => {
+      await checkCode.mutateAsync({ login, code })
+      setGoodCode(code)
+    },
     () => {
       reset.reset()
-      setStep('password')
+      steps.goTo('password')
     },
   )
 
@@ -82,14 +95,15 @@ export function ResetPasswordPage() {
     }
     setResetting(true)
     try {
-      await atLeastContinue(reset.mutateAsync({ login, code: entry.code, newPassword: password }))
+      await atLeastContinue(reset.mutateAsync({ login, code: goodCode, newPassword: password }))
       // A new session cookie is set, so the auth layout moves on to the app.
       await refreshSession()
     } catch (err) {
       // The code ran out while choosing a password, so ask for it again.
       if (err instanceof ConnectError && err.rawMessage === BAD_CODE) {
         entry.setCode('')
-        setStep('code')
+        setGoodCode('')
+        steps.back()
       }
     } finally {
       setResetting(false)
@@ -211,7 +225,7 @@ export function ResetPasswordPage() {
                 <TextButton
                   onClick={() => {
                     entry.setCode('')
-                    setStep('request')
+                    steps.back()
                   }}
                 >
                   Change account

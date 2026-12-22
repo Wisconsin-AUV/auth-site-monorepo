@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { CODE_LENGTH, CodeInput } from '@/components/auth/CodeInput'
 import { ResendCode } from '@/components/auth/ResendCode'
 import { useCodeSubmit } from '@/components/auth/useCodeSubmit'
+import { useStep } from '@/components/auth/useStep'
 import { Button } from '@/components/ui/Button'
 import { FormError } from '@/components/ui/Callout'
 import { Field, Label } from '@/components/ui/Fieldset'
@@ -21,7 +22,8 @@ export function VerifyEmailPage() {
   const user = useUser()
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const [editing, setEditing] = useState(false)
+  const { step, goTo, back } = useStep<'code' | 'email'>('code')
+  const editing = step === 'email'
   const [email, setEmail] = useState('')
   const emailRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -39,7 +41,7 @@ export function VerifyEmailPage() {
   const entry = useCodeSubmit((code) => verify.mutateAsync({ code }), refreshSession)
   const update = useMutation(AuthService.method.updateProfile, {
     onSuccess: async () => {
-      setEditing(false)
+      back()
       entry.setCode('')
       await refreshSession()
     },
@@ -88,7 +90,7 @@ export function VerifyEmailPage() {
           <Button type="submit" className="w-full" disabled={update.isPending}>
             Send code
           </Button>
-          <TextButton onClick={() => setEditing(false)}>Back</TextButton>
+          <TextButton onClick={back}>Back</TextButton>
         </form>
       </PageContentBlock>
     )
@@ -144,7 +146,7 @@ export function VerifyEmailPage() {
           <TextButton
             onClick={() => {
               setEmail(target)
-              setEditing(true)
+              goTo('email')
             }}
           >
             Change email

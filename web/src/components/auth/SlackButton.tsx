@@ -2,7 +2,6 @@ import { useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/Button'
 import { appWaiting } from '@/lib/auth'
 import { LastUsedBadge } from './LastUsedBadge'
-import { OrDivider } from './OrDivider'
 
 function SlackLogo() {
   return (
@@ -43,15 +42,12 @@ export function SlackButton({
   if (next) query.set('next', next)
   const to = query.size > 0 ? `/auth/slack/login?${query}` : '/auth/slack/login'
   return (
-    <>
-      <OrDivider />
-      <div className="relative">
-        <Button outline to={to} reloadDocument className="w-full">
-          <SlackLogo />
-          {label}
-        </Button>
-        {lastUsed && <LastUsedBadge />}
-      </div>
-    </>
+    <div className="relative">
+      <Button outline to={to} reloadDocument className="w-full">
+        <SlackLogo />
+        {label}
+      </Button>
+      {lastUsed && <LastUsedBadge />}
+    </div>
   )
 }

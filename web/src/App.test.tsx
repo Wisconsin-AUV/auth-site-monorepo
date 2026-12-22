@@ -1,6 +1,6 @@
 import { timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppService } from '@/gen/wisconsinauv/auth/v1/app_pb'
 import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
@@ -48,6 +48,7 @@ function transport({
         emailVerificationRequired: true,
         emailCodesEnabled: true,
         teamName: 'Wisconsin AUV',
+        signupEmailDomain: 'wisc.edu',
         authUrl: site === 'auth' ? here : elsewhere,
         idUrl: site === 'id' ? here : elsewhere,
       }),
@@ -57,6 +58,13 @@ function transport({
       },
       sendVerificationCode: () => ({}),
       requestSignInCode: () => ({}),
+      requestPasswordReset: () => ({}),
+      register: (req) => {
+        if (req.username === 'cooper') {
+          throw new ConnectError('that username is taken', Code.AlreadyExists)
+        }
+        throw new ConnectError('too many sign-ups from your network', Code.ResourceExhausted)
+      },
       signInWithCode: (req) => {
         if (req.code !== '12345678') {
           throw new ConnectError('that code is incorrect or has expired', Code.InvalidArgument)
@@ -95,7 +103,10 @@ function transport({
       },
     })
     service(InviteService, {
-      checkInvite: (req) => ({ valid: req.token === 'good' }),
+      checkInvite: (req) => {
+        if (req.token === 'broken') throw new ConnectError('oops', Code.Internal)
+        return { valid: req.token === 'good' }
+      },
     })
     service(DatabaseService, {
       getDatabase: () => ({ serverVersion: '17.2' }),
@@ -263,6 +274,107 @@ describe('App', () => {
       'That code is incorrect or has expired',
     )
     expect(code).toHaveValue('')
+  })
+
+  async function typeLogin() {
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Username or email' }), {
+      target: { value: 'cooper' },
+    })
+  }
+
+  it('goes back a step with the browser’s Back button', async () => {
+    await router.navigate('/login')
+    render(<App transport={transport({ site: 'auth' })} />)
+    await typeLogin()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByLabelText('Password')
+    // Asking for a code doesn't need the password.
+    fireEvent.click(screen.getByRole('button', { name: 'Email sign-in code' }))
+    await screen.findByRole('heading', { name: 'Check your email' })
+
+    await act(() => router.navigate(-1))
+    expect(await screen.findByLabelText('Password')).toHaveFocus()
+    await act(() => router.navigate(-1))
+    expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Username or email' })).toHaveValue('cooper')
+    expect(router.state.location.pathname).toBe('/login')
+  })
+
+  it('emails a code without the password step, and can switch to it', async () => {
+    await router.navigate('/login')
+    render(<App transport={transport({ site: 'auth' })} />)
+    await typeLogin()
+    fireEvent.click(screen.getByRole('button', { name: 'Email sign-in code' }))
+    expect(await screen.findByRole('textbox', { name: 'Code' })).toHaveFocus()
+    expect(screen.getByText('cooper')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Send a new code in \d+s$/ })).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Use password' }))
+    await screen.findByLabelText('Password')
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+    expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument()
+  })
+
+  it('starts over when it loads on a later step', async () => {
+    await router.navigate('/login', { state: { step: 'password' } })
+    render(<App transport={transport({ site: 'auth' })} />)
+    await typeLogin()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
+  })
+
+  it('asks for a reset code and goes back to change the account', async () => {
+    await router.navigate('/reset-password')
+    render(<App transport={transport({ site: 'auth' })} />)
+    expect(await screen.findByRole('textbox', { name: 'Username or email' })).toHaveFocus()
+    await typeLogin()
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }))
+    expect(await screen.findByRole('textbox', { name: 'Code' })).toHaveFocus()
+    expect(screen.getByRole('link', { name: 'Back to sign in' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Change account' }))
+    expect(await screen.findByRole('button', { name: 'Send code' })).toBeInTheDocument()
+  })
+
+  it('shows sign-up problems on their fields', async () => {
+    await router.navigate('/register')
+    render(<App transport={transport({ site: 'auth' })} />)
+    const field = (name: string) => screen.getByRole('textbox', { name })
+    await waitFor(() => expect(field('Name')).toHaveFocus())
+    expect(screen.getByText('Use your @wisc.edu email.')).toBeInTheDocument()
+    const password = screen.getByLabelText('Password')
+    fireEvent.change(field('Name'), { target: { value: 'Cooper' } })
+    fireEvent.change(field('Username'), { target: { value: 'cooper' } })
+    fireEvent.change(field('Email'), { target: { value: 'cooper@wisc.edu' } })
+    fireEvent.change(password, { target: { value: 'weak' } })
+    const submit = screen.getByRole('button', { name: 'Create account' })
+    fireEvent.click(submit)
+    expect(password).toHaveFocus()
+    expect(screen.getByText('Hard to guess')).toBeInTheDocument()
+
+    fireEvent.change(password, { target: { value: 'Vq7!mzRt-lagoon-42x' } })
+    await waitFor(() => expect(password).not.toHaveAttribute('aria-invalid'))
+    fireEvent.click(submit)
+    expect(await screen.findByText('That username is taken')).toBeInTheDocument()
+    expect(field('Username')).toHaveFocus()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    fireEvent.change(field('Username'), { target: { value: 'cooper2' } })
+    expect(screen.queryByText('That username is taken')).not.toBeInTheDocument()
+    fireEvent.click(submit)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many sign-ups')
+  })
+
+  it('doesn’t call an invite expired when it couldn’t check', async () => {
+    await router.navigate('/register?invite=broken')
+    render(<App transport={transport({ site: 'auth' })} />)
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: 'We couldn’t check your invite' },
+        { timeout: 4000 },
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
 
   it('asks for the password after the username and shows a wrong password', async () => {

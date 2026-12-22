@@ -1,19 +1,15 @@
 import { useMutation } from '@connectrpc/connect-query'
-import { ChevronLeftIcon, EnvelopeIcon } from '@heroicons/react/24/outline'
+import { EnvelopeIcon } from '@heroicons/react/24/outline'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 import { CODE_LENGTH, CodeInput } from '@/components/auth/CodeInput'
 import { ResendCode } from '@/components/auth/ResendCode'
 import { useCodeSubmit } from '@/components/auth/useCodeSubmit'
+import { useStep } from '@/components/auth/useStep'
 import { LastUsedBadge } from '@/components/auth/LastUsedBadge'
 import { OrDivider } from '@/components/auth/OrDivider'
-import {
-  atLeastContinue,
-  CONTINUE_MS,
-  fadeWithPassword,
-  revealPassword,
-} from '@/components/auth/motion'
+import { atLeastContinue, CONTINUE_MS, revealPassword } from '@/components/auth/motion'
 import { SlackButton } from '@/components/auth/SlackButton'
 import { PasswordInput } from '@/components/PasswordInput'
 import { Button } from '@/components/ui/Button'
@@ -37,7 +33,14 @@ export function LoginPage() {
   const [login, setLogin] = useState(params.get('login') ?? '')
   const [password, setPassword] = useState('')
 
-  const [step, setStep] = useState<'login' | 'password' | 'code'>('login')
+  const { step: historyStep, goTo, back } = useStep<'login' | 'password' | 'code'>('login')
+  // Who each later step was opened for, so the browser's Forward button can't
+  // show it for someone else.
+  const [passwordFor, setPasswordFor] = useState('')
+  const [codeFor, setCodeFor] = useState('')
+  const openedFor = { login, password: passwordFor, code: codeFor }[historyStep]
+  const step = login && openedFor === login ? historyStep : 'login'
+  const [codeAfterPassword, setCodeAfterPassword] = useState(false)
   const [continuing, setContinuing] = useState(false)
   const [error, setError] = useState(() => signInError(params.get('error')))
   const [wrong, setWrong] = useState(false)
@@ -60,11 +63,14 @@ export function LoginPage() {
   const [sendingCode, setSendingCode] = useState(false)
 
   async function emailCode() {
+    if (!loginRef.current?.reportValidity()) return
     setSendingCode(true)
     try {
       await atLeastContinue(requestCode.mutateAsync({ login }))
       setError(null)
-      setStep('code')
+      setCodeFor(login)
+      setCodeAfterPassword(step === 'password')
+      goTo('code')
     } catch (err) {
       setError(errorMessage(err))
     } finally {
@@ -87,28 +93,38 @@ export function LoginPage() {
     if (!continuing) return
     const t = setTimeout(() => {
       setContinuing(false)
-      setStep('password')
+      setPasswordFor(login)
+      goTo('password')
     }, CONTINUE_MS)
     return () => clearTimeout(t)
-  }, [continuing])
+  }, [continuing, login, goTo])
 
+  // Also runs when the browser's Back button changes the step.
+  const [shownStep, setShownStep] = useState(step)
+  if (step !== shownStep) {
+    setShownStep(step)
+    setError(null)
+    setWrong(false)
+    if (step === 'login') setPassword('')
+  }
   useEffect(() => {
     if (step === 'password') passwordRef.current?.focus()
     else loginRef.current?.focus()
   }, [step])
 
-  function back() {
-    setStep('login')
-    setPassword('')
-    setWrong(false)
-    setError(null)
-  }
-
   const onPasswordStep = step === 'password'
-  // Password and code sign-in both start at Continue, so it carries the badge
-  // for either until the password step splits them into their own buttons.
-  const submitLastUsed = lastUsed === 'password' || (lastUsed === 'code' && !onPasswordStep)
-  if (step === 'code') return <CodeSignIn login={login} onBack={() => setStep('password')} />
+  if (step === 'code') {
+    return (
+      <CodeSignIn
+        login={login}
+        onUsePassword={() => {
+          if (codeAfterPassword) return back()
+          setPasswordFor(login)
+          goTo('password', { replace: true })
+        }}
+      />
+    )
+  }
 
   return (
     <PageContentBlock title="Sign in · Wisconsin AUV Auth" width="w-full max-w-sm">
@@ -194,48 +210,38 @@ export function LoginPage() {
               'Continue'
             )}
           </Button>
-          {submitLastUsed && <LastUsedBadge />}
+          {lastUsed === 'password' && <LastUsedBadge />}
         </div>
-        {data?.slackEnabled && !onPasswordStep && (
-          <SlackButton label="Continue with Slack" lastUsed={lastUsed === 'slack'} />
-        )}
-        <AnimatePresence initial={false}>
-          {onPasswordStep && (
-            <motion.div key="other-methods" {...fadeWithPassword} className="grid gap-6">
-              {data?.emailCodesEnabled && (
-                <>
-                  <OrDivider />
-                  <div className="relative">
-                    <Button
-                      type="button"
-                      outline
-                      className="w-full"
-                      onClick={emailCode}
-                      disabled={sendingCode}
-                    >
-                      {sendingCode ? (
-                        <>
-                          <LoadingSpinner className="my-1 size-4" />
-                          <span className="sr-only">Sending code</span>
-                        </>
-                      ) : (
-                        <>
-                          <EnvelopeIcon data-slot="icon" />
-                          Email sign-in code
-                        </>
-                      )}
-                    </Button>
-                    {lastUsed === 'code' && <LastUsedBadge />}
-                  </div>
-                </>
-              )}
-              <TextButton onClick={back} className="flex items-center justify-center gap-1">
-                <ChevronLeftIcon className="size-4" />
-                Change method
-              </TextButton>
-            </motion.div>
+        {((data?.slackEnabled && !onPasswordStep) || data?.emailCodesEnabled) && <OrDivider />}
+        <div className="grid gap-3 empty:hidden">
+          {data?.slackEnabled && !onPasswordStep && (
+            <SlackButton label="Continue with Slack" lastUsed={lastUsed === 'slack'} />
           )}
-        </AnimatePresence>
+          {data?.emailCodesEnabled && (
+            <div className="relative">
+              <Button
+                type="button"
+                outline
+                className="w-full"
+                onClick={emailCode}
+                disabled={sendingCode}
+              >
+                {sendingCode ? (
+                  <>
+                    <LoadingSpinner className="my-1 size-4" />
+                    <span className="sr-only">Sending code</span>
+                  </>
+                ) : (
+                  <>
+                    <EnvelopeIcon data-slot="icon" />
+                    Email sign-in code
+                  </>
+                )}
+              </Button>
+              {lastUsed === 'code' && <LastUsedBadge />}
+            </div>
+          )}
+        </div>
         {(data?.signupEnabled || data?.approvedSignupOpen) && !onPasswordStep && (
           <Text className="text-center">
             Don’t have an account?{' '}
@@ -249,7 +255,7 @@ export function LoginPage() {
   )
 }
 
-function CodeSignIn({ login, onBack }: { login: string; onBack: () => void }) {
+function CodeSignIn({ login, onUsePassword }: { login: string; onUsePassword: () => void }) {
   const signIn = useMutation(AuthService.method.signInWithCode)
   const entry = useCodeSubmit((code) => signIn.mutateAsync({ login, code }), refreshSession)
   const resend = useMutation(AuthService.method.requestSignInCode, {
@@ -306,7 +312,7 @@ function CodeSignIn({ login, onBack }: { login: string; onBack: () => void }) {
               return resend.mutateAsync({ login })
             }}
           />
-          <TextButton onClick={onBack}>Use password</TextButton>
+          <TextButton onClick={onUsePassword}>Use password</TextButton>
         </div>
       </form>
     </PageContentBlock>

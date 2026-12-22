@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@connectrpc/connect-query'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { OrDivider } from '@/components/auth/OrDivider'
 import { SlackButton } from '@/components/auth/SlackButton'
 import { PasswordInput } from '@/components/PasswordInput'
 import { Button } from '@/components/ui/Button'
@@ -121,7 +122,12 @@ export function RegisterPage() {
             <Heading>Sign-up is closed</Heading>
             <Text>Ask an admin for an invite.</Text>
           </div>
-          {data?.slackEnabled && <SlackButton label="Continue with Slack" />}
+          {data?.slackEnabled && (
+            <>
+              <OrDivider />
+              <SlackButton label="Continue with Slack" />
+            </>
+          )}
           {signInLink}
         </div>
       </PageContentBlock>
@@ -184,7 +190,9 @@ export function RegisterPage() {
           Create account
         </Button>
         {data?.slackEnabled && (
-          <SlackButton label="Continue with Slack" invite={invite || undefined} />
+          <>
+            <OrDivider /> <SlackButton label="Continue with Slack" invite={invite || undefined} />
+          </>
         )}
         {signInLink}
       </form>
