@@ -19,13 +19,14 @@ export default function ResetPassword({
 }: ResetPasswordProps) {
   return (
     <Layout
-      preview={`${code} is your Krill password reset code`}
+      preview={`${code} is your Wisconsin AUV password reset code`}
       title="Password reset code"
       team={team}
       year={year}
     >
       <Paragraph>
-        Enter this code in Krill to set a new password for <Strong>@{username}</Strong>:
+        Enter this code to set a new password for your Wisconsin AUV account,{' '}
+        <Strong>@{username}</Strong>:
       </Paragraph>
       <Code code={code} />
       <Paragraph>
@@ -49,7 +50,7 @@ export function resetPasswordText({
 }: ResetPasswordProps) {
   return `Password reset code
 
-Enter this code in Krill to set a new password for @${username}:
+Enter this code to set a new password for your Wisconsin AUV account, @${username}:
 
 ${code}
 

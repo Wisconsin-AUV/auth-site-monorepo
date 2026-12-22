@@ -8,7 +8,7 @@ export interface TestEmailProps {
 
 export default function TestEmail({ username, team, year }: TestEmailProps) {
   return (
-    <Layout preview="Krill can send email" title="Email works" team={team} year={year}>
+    <Layout preview="Wisconsin AUV Auth can send email" title="Email works" team={team} year={year}>
       <Paragraph>
         <Strong>@{username}</Strong> sent this from the admin panel. Verification, password reset,
         and sign-in codes will arrive the same way.

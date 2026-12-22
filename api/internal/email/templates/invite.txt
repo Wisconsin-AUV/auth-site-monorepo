@@ -1,6 +1,6 @@
-You're invited to Krill
+You're invited to Wisconsin AUV Auth
 
-{{.Inviter}} invited you to join {{.Team}} on Krill as a {{.Role}}.
+{{.Inviter}} invited you to join {{.Team}} on Wisconsin AUV Auth.
 
 Create your account:
 {{.URL}}

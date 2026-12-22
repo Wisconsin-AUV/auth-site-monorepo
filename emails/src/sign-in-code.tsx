@@ -19,13 +19,13 @@ export default function SignInCode({
 }: SignInCodeProps) {
   return (
     <Layout
-      preview={`${code} is your Krill sign-in code`}
+      preview={`${code} is your Wisconsin AUV sign-in code`}
       title="Sign-in code"
       team={team}
       year={year}
     >
       <Paragraph>
-        Enter this code in Krill to sign in as <Strong>@{username}</Strong>:
+        Enter this code to sign in to your Wisconsin AUV account, <Strong>@{username}</Strong>:
       </Paragraph>
       <Code code={code} />
       <Paragraph>
@@ -43,7 +43,7 @@ export default function SignInCode({
 export function signInCodeText({ username, code, minutes, origin, team, year }: SignInCodeProps) {
   return `Sign-in code
 
-Enter this code in Krill to sign in as @${username}:
+Enter this code to sign in to your Wisconsin AUV account, @${username}:
 
 ${code}
 

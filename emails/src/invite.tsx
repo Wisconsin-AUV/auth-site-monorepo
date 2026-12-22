@@ -3,23 +3,22 @@ import { Layout, Paragraph, Strong } from './_components/Layout'
 
 export interface InviteProps {
   inviter: string
-  role: string
   url: string
   expires: string
   team: string
   year: string
 }
 
-export default function Invite({ inviter, role, url, expires, team, year }: InviteProps) {
+export default function Invite({ inviter, url, expires, team, year }: InviteProps) {
   return (
     <Layout
-      preview={`${inviter} invited you to Krill`}
-      title="You're invited to Krill"
+      preview={`${inviter} invited you to Wisconsin AUV Auth`}
+      title="You're invited to Wisconsin AUV Auth"
       team={team}
       year={year}
     >
       <Paragraph>
-        <Strong>{inviter}</Strong> invited you to join {team} on Krill as a {role}.
+        <Strong>{inviter}</Strong> invited you to join {team} on Wisconsin AUV Auth.
       </Paragraph>
       <Button
         href={url}
@@ -38,10 +37,10 @@ export default function Invite({ inviter, role, url, expires, team, year }: Invi
   )
 }
 
-export function inviteText({ inviter, role, url, expires, team, year }: InviteProps) {
-  return `You're invited to Krill
+export function inviteText({ inviter, url, expires, team, year }: InviteProps) {
+  return `You're invited to Wisconsin AUV Auth
 
-${inviter} invited you to join ${team} on Krill as a ${role}.
+${inviter} invited you to join ${team} on Wisconsin AUV Auth.
 
 Create your account:
 ${url}
@@ -54,8 +53,7 @@ The link expires ${expires}.
 
 Invite.PreviewProps = {
   inviter: 'Bucky Badger',
-  role: 'labeler',
-  url: 'https://krill.example.com/register?invite=3q2-7wEAAAA',
+  url: 'https://auth.example.com/register?invite=3q2-7wEAAAA',
   expires: 'on 21 October 2026',
   team: 'Wisconsin Autonomous Underwater Vehicles',
   year: '2026',

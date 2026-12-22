@@ -20,7 +20,6 @@ const account = { ...shared, username: '{{.Username}}' }
 const test = { username: '{{.Username}}', team: '{{.Team}}', year: '{{.Year}}' }
 const invite = {
   inviter: '{{.Inviter}}',
-  role: '{{.Role}}',
   url: '{{.URL}}',
   expires: '{{.Expires}}',
   team: '{{.Team}}',

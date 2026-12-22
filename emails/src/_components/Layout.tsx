@@ -57,7 +57,7 @@ export function Layout({
         <Preview>{preview}</Preview>
         <Body className="m-0 bg-white font-sans">
           <Container className="max-w-[480px] px-6 py-12">
-            <Text className="m-0 text-base/6 font-semibold text-zinc-950">Krill</Text>
+            <Text className="m-0 text-base/6 font-semibold text-zinc-950">Wisconsin AUV Auth</Text>
             <Heading as="h1" className="mt-10 mb-0 text-2xl/8 font-semibold text-zinc-950">
               {title}
             </Heading>

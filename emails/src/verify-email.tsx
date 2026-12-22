@@ -19,19 +19,21 @@ export default function VerifyEmail({
 }: VerifyEmailProps) {
   return (
     <Layout
-      preview={`${code} is your Krill verification code`}
+      preview={`${code} is your Wisconsin AUV verification code`}
       title="Verification code"
       team={team}
       year={year}
     >
       <Paragraph>
-        Enter this code in Krill to verify <Strong>{email}</Strong>:
+        Enter this code to verify <Strong>{email}</Strong> for your Wisconsin AUV account:
       </Paragraph>
       <Code code={code} />
       <Paragraph>
         It expires in {minutes} minutes. To protect your account, don't share it.
       </Paragraph>
-      <NotYou origin={origin}>If you didn't sign up for Krill, you can ignore this email.</NotYou>
+      <NotYou origin={origin}>
+        If you didn't sign up for a Wisconsin AUV account, you can ignore this email.
+      </NotYou>
     </Layout>
   )
 }
@@ -40,14 +42,14 @@ export default function VerifyEmail({
 export function verifyEmailText({ email, code, minutes, origin, team, year }: VerifyEmailProps) {
   return `Verification code
 
-Enter this code in Krill to verify ${email}:
+Enter this code to verify ${email} for your Wisconsin AUV account:
 
 ${code}
 
 It expires in ${minutes} minutes. To protect your account, don't share it.
 
 Didn't request this?
-This code was requested from ${origin.ip} (${origin.device}) at ${origin.time}. If you didn't sign up for Krill, you can ignore this email.
+This code was requested from ${origin.ip} (${origin.device}) at ${origin.time}. If you didn't sign up for a Wisconsin AUV account, you can ignore this email.
 
 © ${year} ${team}
 `

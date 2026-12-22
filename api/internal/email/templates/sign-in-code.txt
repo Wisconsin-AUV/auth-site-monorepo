@@ -1,6 +1,6 @@
 Sign-in code
 
-Enter this code in Krill to sign in as @{{.Username}}:
+Enter this code to sign in to your Wisconsin AUV account, @{{.Username}}:
 
 {{.Code}}
 
