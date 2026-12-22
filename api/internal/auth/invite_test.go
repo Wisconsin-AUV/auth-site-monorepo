@@ -230,6 +230,9 @@ func TestApprovedEmailSignsUpOnce(t *testing.T) {
 	if !session.GetApprovedSignupOpen() {
 		t.Error("sign-up form hidden with an approved email waiting")
 	}
+	if got := session.GetSignupEmailDomain(); got != "wisc.edu" {
+		t.Errorf("sign-up domain = %q, want wisc.edu", got)
+	}
 
 	res, err := s.Register(t.Context(), registration(strings.ToUpper(email), ""))
 	cleanupUser(t, s, res)

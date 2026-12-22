@@ -77,10 +77,12 @@ type GetSessionResponse struct {
 	SignedInAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=signed_in_at,json=signedInAt,proto3" json:"signed_in_at,omitempty"`
 	// Where the sign-in pages are, and where accounts and the admin panel are.
 	// Neither ends in a slash.
-	AuthUrl       string `protobuf:"bytes,9,opt,name=auth_url,json=authUrl,proto3" json:"auth_url,omitempty"`
-	IdUrl         string `protobuf:"bytes,10,opt,name=id_url,json=idUrl,proto3" json:"id_url,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	AuthUrl string `protobuf:"bytes,9,opt,name=auth_url,json=authUrl,proto3" json:"auth_url,omitempty"`
+	IdUrl   string `protobuf:"bytes,10,opt,name=id_url,json=idUrl,proto3" json:"id_url,omitempty"`
+	// The domain an email needs to sign up without an invite, or empty for any.
+	SignupEmailDomain string `protobuf:"bytes,11,opt,name=signup_email_domain,json=signupEmailDomain,proto3" json:"signup_email_domain,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *GetSessionResponse) Reset() {
@@ -179,6 +181,13 @@ func (x *GetSessionResponse) GetAuthUrl() string {
 func (x *GetSessionResponse) GetIdUrl() string {
 	if x != nil {
 		return x.IdUrl
+	}
+	return ""
+}
+
+func (x *GetSessionResponse) GetSignupEmailDomain() string {
+	if x != nil {
+		return x.SignupEmailDomain
 	}
 	return ""
 }
@@ -1499,7 +1508,7 @@ var File_wisconsinauv_auth_v1_auth_proto protoreflect.FileDescriptor
 const file_wisconsinauv_auth_v1_auth_proto_rawDesc = "" +
 	"\n" +
 	"\x1fwisconsinauv/auth/v1/auth.proto\x12\x14wisconsinauv.auth.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a!wisconsinauv/auth/v1/access.proto\x1a\x1fwisconsinauv/auth/v1/user.proto\"\x13\n" +
-	"\x11GetSessionRequest\"\xbf\x03\n" +
+	"\x11GetSessionRequest\"\xef\x03\n" +
 	"\x12GetSessionResponse\x12.\n" +
 	"\x04user\x18\x01 \x01(\v2\x1a.wisconsinauv.auth.v1.UserR\x04user\x12#\n" +
 	"\rslack_enabled\x18\x02 \x01(\bR\fslackEnabled\x12%\n" +
@@ -1512,7 +1521,8 @@ const file_wisconsinauv_auth_v1_auth_proto_rawDesc = "" +
 	"signedInAt\x12\x19\n" +
 	"\bauth_url\x18\t \x01(\tR\aauthUrl\x12\x15\n" +
 	"\x06id_url\x18\n" +
-	" \x01(\tR\x05idUrl\"@\n" +
+	" \x01(\tR\x05idUrl\x12.\n" +
+	"\x13signup_email_domain\x18\v \x01(\tR\x11signupEmailDomain\"@\n" +
 	"\fLoginRequest\x12\x14\n" +
 	"\x05login\x18\x01 \x01(\tR\x05login\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\"?\n" +

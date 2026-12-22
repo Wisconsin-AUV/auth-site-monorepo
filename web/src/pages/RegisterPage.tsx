@@ -5,7 +5,7 @@ import { SlackButton } from '@/components/auth/SlackButton'
 import { PasswordInput } from '@/components/PasswordInput'
 import { Button } from '@/components/ui/Button'
 import { FormError } from '@/components/ui/Callout'
-import { Field, Label } from '@/components/ui/Fieldset'
+import { Description, Field, Label } from '@/components/ui/Fieldset'
 import { Heading } from '@/components/ui/Heading'
 import { Input } from '@/components/ui/Input'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
@@ -84,6 +84,9 @@ export function RegisterPage() {
     )
   }
 
+  // An invite or an approved email can be at any domain.
+  const domain = !invite && data?.signupEnabled && data.signupEmailDomain
+
   return (
     <PageContentBlock title="Sign up · Wisconsin AUV Auth" width="w-full max-w-sm">
       <form
@@ -123,6 +126,7 @@ export function RegisterPage() {
         </Field>
         <Field>
           <Label>Email</Label>
+          {domain && <Description>Use your @{domain} email.</Description>}
           <Input
             type="email"
             name="email"

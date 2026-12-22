@@ -64,6 +64,8 @@ message GetSessionResponse {
   // Neither ends in a slash.
   string auth_url = 9;
   string id_url = 10;
+  // The domain an email needs to sign up without an invite, or empty for any.
+  string signup_email_domain = 11;
 }
 
 message LoginRequest {

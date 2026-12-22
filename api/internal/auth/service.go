@@ -120,6 +120,7 @@ func (s *Service) GetSession(ctx context.Context, _ *authv1.GetSessionRequest) (
 		AuthUrl:       s.opts().SignInURL,
 		IdUrl:         s.opts().AccountURL,
 
+		SignupEmailDomain:         s.opts().SignupEmailDomain,
 		EmailVerificationRequired: s.opts().RequireVerifiedEmail,
 		EmailCodesEnabled:         s.opts().Mailer != nil,
 	}
