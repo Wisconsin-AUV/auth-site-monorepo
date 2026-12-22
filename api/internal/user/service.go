@@ -115,10 +115,13 @@ func (s *Service) DeleteUser(ctx context.Context, req *authv1.DeleteUserRequest)
 		return nil, err
 	}
 	err = s.inTx(ctx, id, func(q *db.Queries, u db.User) error {
-		if _, err := q.DeleteUser(ctx, id); err != nil {
-			return rpc.Internal(err, "delete user")
-		}
-		return record(ctx, q, audit.UserDelete, u, nil)
+		// Two admins could be deleting each other.
+		return access.Guard(ctx, q, func() error {
+			if _, err := q.DeleteUser(ctx, id); err != nil {
+				return rpc.Internal(err, "delete user")
+			}
+			return record(ctx, q, audit.UserDelete, u, nil)
+		})
 	})
 	if err != nil {
 		return nil, err
@@ -205,7 +208,12 @@ func (s *Service) DeactivateUser(ctx context.Context, req *authv1.DeactivateUser
 	err = s.inTx(ctx, id, func(q *db.Queries, u db.User) error {
 		var err error
 		if !u.Disabled {
-			if u, out.SessionsEnded, err = deactivate(ctx, q, u); err != nil {
+			// Two admins could be deactivating each other.
+			err = access.Guard(ctx, q, func() (err error) {
+				u, out.SessionsEnded, err = deactivate(ctx, q, u)
+				return err
+			})
+			if err != nil {
 				return err
 			}
 		}

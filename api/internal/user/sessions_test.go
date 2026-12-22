@@ -1,6 +1,7 @@
 package user
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/access"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
 )
@@ -29,10 +31,19 @@ func testSession(t *testing.T, pool *pgxpool.Pool, u db.User, lastSeen string) (
 	return id, hash
 }
 
+func testAdmin(t *testing.T, pool *pgxpool.Pool) db.User {
+	t.Helper()
+	u := testUser(t, pool)
+	if _, err := access.SetSiteRole(t.Context(), db.New(pool), u, access.RoleAdmin); err != nil {
+		t.Fatal(err)
+	}
+	return u
+}
+
 func TestDeactivateUser(t *testing.T) {
 	pool := testPool(t)
 	s := NewService(pool, nil)
-	admin := testUser(t, pool)
+	admin := testAdmin(t, pool)
 	u := testUser(t, pool)
 	_, hash := testSession(t, pool, u, "0")
 
@@ -50,6 +61,36 @@ func TestDeactivateUser(t *testing.T) {
 	}
 	if _, err := auth.LookupSessions(db.New(pool))(t.Context(), hash); !errors.Is(err, pgx.ErrNoRows) {
 		t.Errorf("session still works: %v", err)
+	}
+}
+
+// Both calls can get past the check that the caller is an admin before either
+// takes effect.
+func TestAdminsCantRemoveEachOther(t *testing.T) {
+	pool := testPool(t)
+	s := NewService(pool, nil)
+	for name, remove := range map[string]func(ctx context.Context, id string) error{
+		"deactivate": func(ctx context.Context, id string) error {
+			_, err := s.DeactivateUser(ctx, &authv1.DeactivateUserRequest{Id: id})
+			return err
+		},
+		"delete": func(ctx context.Context, id string) error {
+			_, err := s.DeleteUser(ctx, &authv1.DeleteUserRequest{Id: id})
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, b := testAdmin(t, pool), testAdmin(t, pool)
+			if err := remove(auth.WithUser(t.Context(), a), b.ID.String()); err != nil {
+				t.Fatal(err)
+			}
+			if err := remove(auth.WithUser(t.Context(), b), a.ID.String()); err == nil {
+				t.Error("an admin who was just removed could remove the other")
+			}
+			if count(t, pool, `SELECT count(*) FROM users WHERE id = $1 AND is_admin(id)`, a.ID) != 1 {
+				t.Error("no admin left")
+			}
+		})
 	}
 }
 

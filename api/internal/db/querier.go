@@ -24,6 +24,7 @@ type Querier interface {
 	AdminExists(ctx context.Context) (bool, error)
 	ApprovedSignupOpen(ctx context.Context) (bool, error)
 	ConfirmIDSession(ctx context.Context, tokenHash []byte) (int64, error)
+	CopySession(ctx context.Context, arg CopySessionParams) (uuid.UUID, error)
 	CountEmailCodeAttempt(ctx context.Context, arg CountEmailCodeAttemptParams) error
 	CreateAccessToken(ctx context.Context, arg CreateAccessTokenParams) (CreateAccessTokenRow, error)
 	CreateApp(ctx context.Context, arg CreateAppParams) (App, error)
@@ -45,6 +46,8 @@ type Querier interface {
 	DeleteAppSecret(ctx context.Context, arg DeleteAppSecretParams) (int64, error)
 	DeleteAppSecrets(ctx context.Context, appID uuid.UUID) error
 	DeleteAppSession(ctx context.Context, id uuid.UUID) error
+	// Signs a session out of one app.
+	DeleteAppSessions(ctx context.Context, arg DeleteAppSessionsParams) error
 	DeleteAuthRequest(ctx context.Context, id uuid.UUID) error
 	DeleteBackup(ctx context.Context, id int64) (Backup, error)
 	DeleteEmailCode(ctx context.Context, arg DeleteEmailCodeParams) error
@@ -53,7 +56,9 @@ type Querier interface {
 	DeleteGroup(ctx context.Context, id uuid.UUID) error
 	DeleteGroupAccess(ctx context.Context, arg DeleteGroupAccessParams) error
 	DeleteIDSession(ctx context.Context, tokenHash []byte) error
-	// Skipping locked rows keeps this from deadlocking with a sign-in that is ending.
+	// A request someone signed in for stays for another hour, to notice its code
+	// being used again. Skipping locked rows keeps this from deadlocking with a
+	// sign-in that is ending.
 	DeleteOldAuthRequests(ctx context.Context) error
 	DeleteOtherSessions(ctx context.Context, arg DeleteOtherSessionsParams) error
 	DeletePassword(ctx context.Context, userID uuid.UUID) error
@@ -62,6 +67,8 @@ type Querier interface {
 	DeleteSetting(ctx context.Context, key string) error
 	DeleteSigningKey(ctx context.Context, id uuid.UUID) error
 	DeleteSigningKeys(ctx context.Context) (int64, error)
+	// Otherwise an app that keeps renaming its roles would leave them all behind.
+	DeleteUnusedRoles(ctx context.Context, appID uuid.UUID) error
 	DeleteUser(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteUserAccess(ctx context.Context, arg DeleteUserAccessParams) error
 	DeleteUserEmailCodes(ctx context.Context, userID uuid.UUID) error
@@ -107,7 +114,8 @@ type Querier interface {
 	// keep_live, a code that has not expired and went to the same address is kept.
 	// No row means nothing was issued.
 	IssueEmailCode(ctx context.Context, arg IssueEmailCodeParams) (pgtype.Timestamptz, error)
-	JoinInviteGroups(ctx context.Context, arg JoinInviteGroupsParams) error
+	// Returns the names of the groups joined.
+	JoinInviteGroups(ctx context.Context, arg JoinInviteGroupsParams) ([]string, error)
 	LastScheduledBackupAt(ctx context.Context) (pgtype.Timestamptz, error)
 	// The IDs of everyone who is an admin, and of the open invites that would make
 	// whoever uses them one.
@@ -176,6 +184,8 @@ type Querier interface {
 	SaveAuthCode(ctx context.Context, arg SaveAuthCodeParams) (int64, error)
 	SaveGroupAccess(ctx context.Context, arg SaveGroupAccessParams) error
 	SaveUserAccess(ctx context.Context, arg SaveUserAccessParams) error
+	// Leaves updated_at alone, and a value that was changed in the meantime.
+	SealSetting(ctx context.Context, arg SealSettingParams) error
 	ServerVersion(ctx context.Context) (string, error)
 	SessionExists(ctx context.Context, arg SessionExistsParams) (bool, error)
 	SetAppOpen(ctx context.Context, arg SetAppOpenParams) error

@@ -257,6 +257,13 @@ func (p *parser) key(key string) []byte {
 	return b
 }
 
+// EncryptionKey is AUTH_ENCRYPTION_KEY alone, which is needed to read the
+// settings that the rest are parsed from.
+func EncryptionKey(lookup Lookup) ([]byte, error) {
+	p := parser{lookup: lookup}
+	return p.key("AUTH_ENCRYPTION_KEY"), p.err
+}
+
 func (p *parser) bool(key string) bool {
 	v, err := strconv.ParseBool(p.raw(key))
 	if err != nil {

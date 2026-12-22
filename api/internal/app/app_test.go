@@ -160,7 +160,7 @@ func TestAppsSendTheirRoles(t *testing.T) {
 		{"bad key", id, secret, `{"roles": [{"key": "a b", "label": "A"}]}`, 400, "labeler admin", 1},
 		{"no label", id, secret, `{"roles": [{"key": "a"}]}`, 400, "labeler admin", 1},
 		{"listed twice", id, secret, `{"roles": [{"key": "a", "label": "A"}, {"key": "a", "label": "B"}]}`, 400, "labeler admin", 1},
-		{"one left out", id, secret, `{"roles": [{"key": "admin", "label": "Admin"}]}`, 204, "admin -labeler", 2},
+		{"one left out", id, secret, `{"roles": [{"key": "admin", "label": "Admin"}]}`, 204, "admin", 2},
 		{"brought back", id, secret, both, 204, "labeler admin", 3},
 	} {
 		if status := send(tt.id, tt.secret, tt.body); status != tt.status {
@@ -172,6 +172,21 @@ func TestAppsSendTheirRoles(t *testing.T) {
 		if n := auditCount(t, pool, "app.roles", a); n != tt.audited {
 			t.Errorf("%s: %d audit entries, want %d", tt.name, n, tt.audited)
 		}
+	}
+
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := pool.Exec(t.Context(), sql, a.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`UPDATE apps SET default_role = 'labeler' WHERE id = $1`)
+	if send(id, secret, `{"roles": [{"key": "admin", "label": "Admin"}]}`); roles() != "admin -labeler" {
+		t.Errorf("roles = %q, want the default role to stay", roles())
+	}
+	exec(`UPDATE apps SET default_role = NULL WHERE id = $1`)
+	if send(id, secret, `{"roles": [{"key": "lead", "label": "Lead"}]}`); roles() != "lead" {
+		t.Errorf("roles = %q, want only the new one", roles())
 	}
 
 	// Typing them by hand would be undone the next time the app starts.

@@ -60,6 +60,22 @@ func (q *Queries) ListSettings(ctx context.Context) ([]ListSettingsRow, error) {
 	return items, nil
 }
 
+const sealSetting = `-- name: SealSetting :exec
+UPDATE settings SET value = $1 WHERE key = $2 AND value = $3
+`
+
+type SealSettingParams struct {
+	Sealed string `json:"sealed"`
+	Key    string `json:"key"`
+	Plain  string `json:"plain"`
+}
+
+// Leaves updated_at alone, and a value that was changed in the meantime.
+func (q *Queries) SealSetting(ctx context.Context, arg SealSettingParams) error {
+	_, err := q.db.Exec(ctx, sealSetting, arg.Sealed, arg.Key, arg.Plain)
+	return err
+}
+
 const upsertSetting = `-- name: UpsertSetting :exec
 INSERT INTO settings (key, value, updated_by) VALUES ($1, $2, $3)
 ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = now(), updated_by = excluded.updated_by

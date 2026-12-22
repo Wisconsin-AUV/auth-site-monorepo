@@ -5,7 +5,10 @@ package settings
 
 import (
 	"context"
+	"crypto/cipher"
+	"encoding/base64"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -18,6 +21,7 @@ import (
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/audit"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/config"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/seal"
 )
 
 type Source int
@@ -43,6 +47,9 @@ type state struct {
 type Store struct {
 	pool *pgxpool.Pool
 	env  config.Lookup
+	// secrets encrypts the saved values that are secret, so that a copy of the
+	// database doesn't have them.
+	secrets cipher.AEAD
 	// mu serializes Update so two saves can't each validate against a state
 	// the other is about to replace.
 	mu        sync.Mutex
@@ -52,21 +59,93 @@ type Store struct {
 
 // Open loads the saved settings and parses the config they make with env.
 func Open(ctx context.Context, pool *pgxpool.Pool, env config.Lookup) (*Store, error) {
-	s := &Store{pool: pool, env: env}
-	rows, err := db.New(pool).ListSettings(ctx)
+	key, err := config.EncryptionKey(env)
+	if err != nil {
+		return nil, err
+	}
+	aead, err := seal.Cipher(key, "settings")
+	if err != nil {
+		return nil, err
+	}
+	s := &Store{pool: pool, env: env, secrets: aead}
+	q := db.New(pool)
+	if err := s.sealPlain(ctx, q); err != nil {
+		return nil, err
+	}
+	rows, err := q.ListSettings(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("load settings: %w", err)
 	}
-	vals := make(map[string]saved, len(rows))
-	for _, r := range rows {
-		vals[r.Key] = saved{value: r.Value, updatedAt: r.UpdatedAt.Time, updatedBy: r.UpdatedByName.String}
-	}
+	vals := s.read(rows)
 	cfg, err := config.Parse(s.lookup(vals))
 	if err != nil {
 		return nil, err
 	}
 	s.cur.Store(&state{cfg: cfg, saved: vals})
 	return s, nil
+}
+
+// sealedPrefix marks an encrypted value.
+const sealedPrefix = "sealed:"
+
+func isSecret(key string) bool {
+	def, ok := config.Find(key)
+	return ok && def.Kind == config.KindSecret
+}
+
+// sealed is value as it's saved: encrypted if it's secret.
+func (s *Store) sealed(key, value string) string {
+	if !isSecret(key) || value == "" {
+		return value
+	}
+	//nolint:gosec // the cipher makes its own random nonce
+	return sealedPrefix + base64.StdEncoding.EncodeToString(s.secrets.Seal(nil, nil, []byte(value), []byte(key)))
+}
+
+func (s *Store) unsealed(key, value string) (string, error) {
+	raw, ok := strings.CutPrefix(value, sealedPrefix)
+	if !ok || !isSecret(key) {
+		return value, nil
+	}
+	b, err := base64.StdEncoding.DecodeString(raw)
+	if err != nil {
+		return "", fmt.Errorf("decode: %w", err)
+	}
+	if b, err = s.secrets.Open(nil, nil, b, []byte(key)); err != nil {
+		return "", fmt.Errorf("decrypt: %w", err)
+	}
+	return string(b), nil
+}
+
+// sealPlain encrypts secrets that were saved as they are.
+func (s *Store) sealPlain(ctx context.Context, q *db.Queries) error {
+	rows, err := q.ListSettings(ctx)
+	if err != nil {
+		return fmt.Errorf("load settings: %w", err)
+	}
+	for _, r := range rows {
+		if !isSecret(r.Key) || r.Value == "" || strings.HasPrefix(r.Value, sealedPrefix) {
+			continue
+		}
+		if err := q.SealSetting(ctx, db.SealSettingParams{Key: r.Key, Plain: r.Value, Sealed: s.sealed(r.Key, r.Value)}); err != nil {
+			return fmt.Errorf("encrypt %s: %w", r.Key, err)
+		}
+	}
+	return nil
+}
+
+// read leaves out a secret it can't decrypt, as if it had never been saved.
+func (s *Store) read(rows []db.ListSettingsRow) map[string]saved {
+	vals := make(map[string]saved, len(rows))
+	for _, r := range rows {
+		value, err := s.unsealed(r.Key, r.Value)
+		if err != nil {
+			slog.Warn("skipped a saved setting; was AUTH_ENCRYPTION_KEY changed?", "key", r.Key, "err", err)
+			continue
+		}
+		vals[r.Key] = saved{value: value, updatedAt: r.UpdatedAt.Time, updatedBy: r.UpdatedByName.String}
+	}
+	return vals
 }
 
 func (s *Store) lookup(vals map[string]saved) config.Lookup {
@@ -179,7 +258,7 @@ func (s *Store) Update(ctx context.Context, by uuid.UUID, changes []Change) erro
 		if c.Reset {
 			err = q.DeleteSetting(ctx, c.Key)
 		} else {
-			err = q.UpsertSetting(ctx, db.UpsertSettingParams{Key: c.Key, Value: c.Value, UpdatedBy: pgtype.UUID{Bytes: by, Valid: by != uuid.Nil}})
+			err = q.UpsertSetting(ctx, db.UpsertSettingParams{Key: c.Key, Value: s.sealed(c.Key, c.Value), UpdatedBy: pgtype.UUID{Bytes: by, Valid: by != uuid.Nil}})
 		}
 		if err != nil {
 			return fmt.Errorf("save %s: %w", c.Key, err)
@@ -195,10 +274,7 @@ func (s *Store) Update(ctx context.Context, by uuid.UUID, changes []Change) erro
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
-	vals := make(map[string]saved, len(rows))
-	for _, r := range rows {
-		vals[r.Key] = saved{value: r.Value, updatedAt: r.UpdatedAt.Time, updatedBy: r.UpdatedByName.String}
-	}
+	vals := s.read(rows)
 	s.cur.Store(&state{cfg: cfg, saved: vals})
 	for _, fn := range s.listeners {
 		fn(cfg)

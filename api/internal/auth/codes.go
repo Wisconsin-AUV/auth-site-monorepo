@@ -267,6 +267,13 @@ func (s *Service) VerifyEmail(ctx context.Context, req *authv1.VerifyEmailReques
 		}
 		return nil, rpc.Internal(err, "verify email")
 	}
+	details := map[string]any{"email": user.Email}
+	if user.Email != before.Email {
+		details["replaces"] = before.Email
+	}
+	if err := recordOwn(ctx, q, user, auditVerifyEmail, details); err != nil {
+		return nil, rpc.Internal(err, "record change")
+	}
 	out, err := ToProto(ctx, q, user)
 	if err != nil {
 		return nil, err
@@ -301,14 +308,14 @@ func (s *Service) ResetPassword(ctx context.Context, req *authv1.ResetPasswordRe
 	if err != nil {
 		return nil, rpc.Internal(err, "hash password")
 	}
-	user, out, err := s.redeemCode(ctx, req.GetLogin(), req.GetCode(), purposeReset, func(q *db.Queries, id uuid.UUID) error {
-		if err := q.SetPassword(ctx, db.SetPasswordParams{UserID: id, Hash: hash}); err != nil {
+	user, out, err := s.redeemCode(ctx, req.GetLogin(), req.GetCode(), purposeReset, func(q *db.Queries, u db.User) error {
+		if err := q.SetPassword(ctx, db.SetPasswordParams{UserID: u.ID, Hash: hash}); err != nil {
 			return fmt.Errorf("set password: %w", err)
 		}
-		if err := q.DeleteUserSessions(ctx, id); err != nil {
+		if err := q.DeleteUserSessions(ctx, u.ID); err != nil {
 			return fmt.Errorf("delete sessions: %w", err)
 		}
-		return nil
+		return recordOwn(ctx, q, u, auditPassword, map[string]any{"with": "an emailed code"})
 	})
 	if err != nil {
 		return nil, err
@@ -399,7 +406,7 @@ func (s *Service) sendAlone(ctx context.Context, user db.User, purpose string, f
 
 // redeemCode checks a code sent by requestCode and signs the account in,
 // running then first in the same transaction.
-func (s *Service) redeemCode(ctx context.Context, login, rawCode, purpose string, then func(q *db.Queries, id uuid.UUID) error) (db.User, *authv1.User, error) {
+func (s *Service) redeemCode(ctx context.Context, login, rawCode, purpose string, then func(q *db.Queries, u db.User) error) (db.User, *authv1.User, error) {
 	fail := func(err error, doing string) (db.User, *authv1.User, error) {
 		return db.User{}, nil, rpc.Internal(err, doing)
 	}
@@ -419,9 +426,12 @@ func (s *Service) redeemCode(ctx context.Context, login, rawCode, purpose string
 		if err := dropSignIns(ctx, q, user.ID); err != nil {
 			return fail(err, "drop sign-ins")
 		}
+		if err := recordOwn(ctx, q, user, auditVerifyEmail, map[string]any{"email": user.Email, "other sign-ins removed": true}); err != nil {
+			return fail(err, "record change")
+		}
 	}
 	if then != nil {
-		if err := then(q, user.ID); err != nil {
+		if err := then(q, user); err != nil {
 			return fail(err, "use code")
 		}
 	}

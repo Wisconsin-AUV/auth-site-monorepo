@@ -9,3 +9,7 @@ ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = now(), upda
 
 -- name: DeleteSetting :exec
 DELETE FROM settings WHERE key = $1;
+
+-- name: SealSetting :exec
+-- Leaves updated_at alone, and a value that was changed in the meantime.
+UPDATE settings SET value = @sealed WHERE key = @key AND value = @plain;

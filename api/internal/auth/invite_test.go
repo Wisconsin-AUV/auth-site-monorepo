@@ -156,6 +156,9 @@ func TestInviteSignsUpPastClosedSignup(t *testing.T) {
 	if uses != 1 || recorded != 1 {
 		t.Errorf("uses = %d, recorded = %d, want 1 and 1", uses, recorded)
 	}
+	if d := audited(t, s, uuid.MustParse(res.GetUser().GetId()))[auditSignUp]; d["invite"] == nil || d["groups"] == nil || d["with"] != MethodPassword {
+		t.Errorf("audit log = %v", d)
+	}
 }
 
 func TestDeadInvitesAreRejected(t *testing.T) {

@@ -58,7 +58,9 @@ func TestOldSessionsCantUseSensitiveProcedures(t *testing.T) {
 		authv1connect.AdminServiceUpdateSettingsProcedure,
 		authv1connect.AppServiceCreateAppProcedure,
 		authv1connect.AppServiceCreateAppSecretProcedure,
+		authv1connect.AppServiceUpdateAppProcedure,
 		authv1connect.DatabaseServiceGetBackupDownloadProcedure,
+		authv1connect.UserServiceMarkEmailVerifiedProcedure,
 		authv1connect.UserServiceSetUserPasswordProcedure,
 	}
 	var got []string
@@ -171,7 +173,7 @@ func TestOldSessionCantSetFirstPassword(t *testing.T) {
 	// Now the current password is the check.
 	_, err = s.ChangePassword(confirmed(ctx), req)
 	wantCode(t, err, connect.CodeInvalidArgument)
-	if _, err := s.ChangePassword(ctx, &authv1.ChangePasswordRequest{
+	if _, err := s.ChangePassword(oldCtx(t, s, u), &authv1.ChangePasswordRequest{
 		CurrentPassword: goodPassword, NewPassword: goodPassword + "!",
 	}); err != nil {
 		t.Error(err)

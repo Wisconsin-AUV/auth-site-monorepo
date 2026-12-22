@@ -75,7 +75,8 @@ func cleanRoles(roles []RoleSpec) ([]RoleSpec, error) {
 }
 
 // setRoles makes roles the app's whole list, lowest first. The app must be
-// locked. A role left out is marked as removed, and whoever has it keeps it.
+// locked. A role left out is deleted, unless someone has it. Then it's only marked
+// as removed, and they keep it.
 func setRoles(ctx context.Context, q *db.Queries, a db.App, roles []RoleSpec, by string) error {
 	rows, err := q.ListAppRoles(ctx, pgtype.UUID{Bytes: a.ID, Valid: true})
 	if err != nil {
@@ -120,6 +121,9 @@ func setRoles(ctx context.Context, q *db.Queries, a db.App, roles []RoleSpec, by
 		}); err != nil {
 			return fmt.Errorf("save role: %w", err)
 		}
+	}
+	if err := q.DeleteUnusedRoles(ctx, a.ID); err != nil {
+		return fmt.Errorf("delete unused roles: %w", err)
 	}
 	details := map[string]any{"from": oldOrder, "to": keys}
 	if len(changed) > 0 {

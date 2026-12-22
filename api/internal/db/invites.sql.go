@@ -182,10 +182,14 @@ func (q *Queries) GetInviteByToken(ctx context.Context, tokenHash []byte) (Invit
 	return i, err
 }
 
-const joinInviteGroups = `-- name: JoinInviteGroups :exec
-INSERT INTO group_members (group_id, user_id)
-SELECT group_id, $1 FROM invite_groups WHERE invite_id = $2
-ON CONFLICT DO NOTHING
+const joinInviteGroups = `-- name: JoinInviteGroups :many
+WITH joined AS (
+    INSERT INTO group_members (group_id, user_id)
+    SELECT group_id, $1 FROM invite_groups WHERE invite_id = $2
+    ON CONFLICT DO NOTHING
+    RETURNING group_id
+)
+SELECT g.name FROM groups g JOIN joined j ON j.group_id = g.id ORDER BY g.name
 `
 
 type JoinInviteGroupsParams struct {
@@ -193,9 +197,25 @@ type JoinInviteGroupsParams struct {
 	InviteID int64     `json:"invite_id"`
 }
 
-func (q *Queries) JoinInviteGroups(ctx context.Context, arg JoinInviteGroupsParams) error {
-	_, err := q.db.Exec(ctx, joinInviteGroups, arg.UserID, arg.InviteID)
-	return err
+// Returns the names of the groups joined.
+func (q *Queries) JoinInviteGroups(ctx context.Context, arg JoinInviteGroupsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, joinInviteGroups, arg.UserID, arg.InviteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listApprovedEmails = `-- name: ListApprovedEmails :many

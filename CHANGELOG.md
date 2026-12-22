@@ -20,3 +20,4 @@ All notable changes to this project are documented here. The format follows
 - Signing keys rotate every 90 days, and admins can replace them right away
 - Your password is asked for again before sensitive changes, like making someone an admin
 - Emails when your password or email changes
+- The audit log shows sign-ups and what people change on their own accounts

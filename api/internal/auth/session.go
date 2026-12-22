@@ -40,6 +40,9 @@ type Session struct {
 	// SignedInAt is when they last proved who they are, not when the session
 	// was last used.
 	SignedInAt time.Time
+	// Older is set on the account site if this browser got its cookie before
+	// SignedInAt, so whoever has it isn't who signed in then.
+	Older bool
 	// ConfirmedAt is when they last typed their password on the account site,
 	// or zero.
 	ConfirmedAt time.Time
@@ -122,6 +125,7 @@ func LookupSessions(q *db.Queries) SessionLookup {
 				User:        row.User,
 				Admin:       row.Admin,
 				SignedInAt:  row.SignedInAt.Time,
+				Older:       row.StartedAt.Time.Before(row.SignedInAt.Time),
 				ConfirmedAt: row.ConfirmedAt.Time,
 				Method:      row.Method,
 				idHash:      tokenHash,
@@ -277,6 +281,22 @@ func (c Cookies) StartAccountSession(ctx context.Context, q *db.Queries, session
 		}
 	}
 	return c.session(AccountSite, token, time.Now().Add(sessionTTL)), nil
+}
+
+// replaceSessions ends every session s's owner has, and gives the caller's
+// browser a new one on the account site. Someone could have a copy of any
+// cookie from before, including the caller's. That also signs the caller out
+// of the sign-in site and their apps.
+func (c Cookies) replaceSessions(ctx context.Context, q *db.Queries, s Session) (*http.Cookie, error) {
+	// Nobody has the token this hash is of.
+	id, err := q.CopySession(ctx, db.CopySessionParams{ID: s.ID, TokenHash: hashToken(newSessionToken())})
+	if err != nil {
+		return nil, fmt.Errorf("copy session: %w", err)
+	}
+	if err := q.DeleteOtherSessions(ctx, db.DeleteOtherSessionsParams{UserID: s.User.ID, ID: id}); err != nil {
+		return nil, fmt.Errorf("delete sessions: %w", err)
+	}
+	return c.StartAccountSession(ctx, q, id, s.User.ID, http.Header{})
 }
 
 func (c Cookies) LastLogin(method string) *http.Cookie {

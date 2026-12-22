@@ -163,6 +163,7 @@ func run() error {
 		EncryptionKey:        cfg.EncryptionKey,
 		Cookies:              cookies,
 		RequireVerifiedEmail: func() bool { return live.Load().auth.RequireVerifiedEmail },
+		ClientIPHeader:       func() string { return live.Load().cfg.ClientIPHeader },
 	})
 	if err != nil {
 		return err
@@ -179,7 +180,7 @@ func run() error {
 		Queues: map[string]river.QueueConfig{
 			river.QueueDefault:  {MaxWorkers: 1},
 			backup.Queue:        {MaxWorkers: 1},
-			openid.SignOutQueue: {MaxWorkers: 20},
+			openid.SignOutQueue: {MaxWorkers: openid.SignOutWorkers},
 		},
 		Workers: workers,
 		PeriodicJobs: []*river.PeriodicJob{

@@ -42,9 +42,10 @@ type signupRules struct {
 	emailDomain string
 }
 
-// grant is what to do for a new account once it exists.
+// grant is what to do for a new account once it exists. redeem adds what it did
+// to details, for the audit log.
 type grant struct {
-	redeem func(ctx context.Context, q *db.Queries, userID uuid.UUID) error
+	redeem func(ctx context.Context, q *db.Queries, userID uuid.UUID, details map[string]any) error
 }
 
 // grantSignup decides whether an account with email may sign up. An invite
@@ -65,11 +66,16 @@ func grantSignup(ctx context.Context, q *db.Queries, rules signupRules, token, e
 			return grant{}, fmt.Errorf("use invite: %w", err)
 		}
 		return grant{
-			redeem: func(ctx context.Context, q *db.Queries, userID uuid.UUID) error {
+			redeem: func(ctx context.Context, q *db.Queries, userID uuid.UUID, details map[string]any) error {
 				if err := q.AddInviteUse(ctx, db.AddInviteUseParams{InviteID: inv.ID, UserID: userID}); err != nil {
 					return err
 				}
-				return q.JoinInviteGroups(ctx, db.JoinInviteGroupsParams{InviteID: inv.ID, UserID: userID})
+				groups, err := q.JoinInviteGroups(ctx, db.JoinInviteGroupsParams{InviteID: inv.ID, UserID: userID})
+				details["invite"] = inv.ID
+				if len(groups) > 0 {
+					details["groups"] = groups
+				}
+				return err
 			},
 		}, nil
 	}
@@ -78,7 +84,8 @@ func grantSignup(ctx context.Context, q *db.Queries, rules signupRules, token, e
 		_, err := q.LockApprovedEmail(ctx, email)
 		if err == nil {
 			return grant{
-				redeem: func(ctx context.Context, q *db.Queries, userID uuid.UUID) error {
+				redeem: func(ctx context.Context, q *db.Queries, userID uuid.UUID, details map[string]any) error {
+					details["approved email"] = true
 					return q.UseApprovedEmail(ctx, db.UseApprovedEmailParams{Email: email, UsedBy: pgtype.UUID{Bytes: userID, Valid: true}})
 				},
 			}, nil
@@ -101,12 +108,13 @@ type errDomain struct{ domain string }
 
 func (e errDomain) Error() string { return "sign up with your @" + e.domain + " email" }
 
-func (g grant) record(ctx context.Context, q *db.Queries, userID uuid.UUID) error {
-	if g.redeem == nil {
-		return nil
+// record finishes the sign-up of u, who signs in with method.
+func (g grant) record(ctx context.Context, q *db.Queries, u db.User, method string) error {
+	details := map[string]any{"email": u.Email, "with": method}
+	if g.redeem != nil {
+		if err := g.redeem(ctx, q, u.ID, details); err != nil {
+			return fmt.Errorf("record invite use: %w", err)
+		}
 	}
-	if err := g.redeem(ctx, q, userID); err != nil {
-		return fmt.Errorf("record invite use: %w", err)
-	}
-	return nil
+	return recordOwn(ctx, q, u, auditSignUp, details)
 }

@@ -211,7 +211,7 @@ function PasswordForm({ user }: { user: User }) {
     onSuccess: async () => {
       setForm(empty)
       await refreshSession()
-      flash.success('Password changed', 'Other devices were signed out.')
+      flash.success('Password changed', 'You were signed out everywhere else.')
     },
   })
   const set = (key: keyof typeof form) => (value: string) =>

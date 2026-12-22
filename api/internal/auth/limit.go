@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"net/http"
 	"net/netip"
 	"sync"
 	"time"
@@ -133,4 +134,26 @@ func limitKey(ip string) string {
 		return ip
 	}
 	return network.String()
+}
+
+// RequestLimit limits how many requests one address can make to an endpoint
+// that isn't an RPC.
+type RequestLimit struct {
+	seen   *failureLimiter
+	header func() string
+}
+
+// NewRequestLimit allows maxRequests in each window. header names the one
+// trusted for the client's address, and can be nil.
+func NewRequestLimit(maxRequests int, window time.Duration, header func() string) *RequestLimit {
+	if header == nil {
+		header = func() string { return "" }
+	}
+	return &RequestLimit{seen: newFailureLimiter(maxRequests, window), header: header}
+}
+
+// Allow counts r, unless its address has used up the limit.
+func (l *RequestLimit) Allow(r *http.Request) bool {
+	blocked, _ := l.seen.attempt(limitKey(clientIP(r.RemoteAddr, r.Header, l.header())))
+	return !blocked
 }

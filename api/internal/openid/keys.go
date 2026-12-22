@@ -2,12 +2,9 @@ package openid
 
 import (
 	"context"
-	"crypto/aes"
 	"crypto/cipher"
-	"crypto/hkdf"
 	"crypto/rand"
 	"crypto/rsa"
-	"crypto/sha256"
 	"crypto/x509"
 	"errors"
 	"fmt"
@@ -23,6 +20,7 @@ import (
 
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/audit"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/seal"
 )
 
 const (
@@ -36,16 +34,6 @@ const (
 	// say who is signing out, for as long as a session lasts.
 	keyKept = 30 * 24 * time.Hour
 )
-
-// deriveKey makes a key for one purpose, so signing keys and access tokens
-// don't share one.
-func deriveKey(secret []byte, purpose string) ([32]byte, error) {
-	b, err := hkdf.Key(sha256.New, secret, nil, "wisconsin-auv-auth "+purpose, 32)
-	if err != nil {
-		return [32]byte{}, fmt.Errorf("derive %s key: %w", purpose, err)
-	}
-	return [32]byte(b), nil
-}
 
 type signingKey struct {
 	id       uuid.UUID
@@ -79,7 +67,7 @@ type keyring struct {
 }
 
 func openKeyring(ctx context.Context, pool *pgxpool.Pool, secret []byte) (*keyring, error) {
-	aead, err := keyCipher(secret)
+	aead, err := seal.Cipher(secret, "signing keys")
 	if err != nil {
 		return nil, err
 	}
@@ -219,22 +207,6 @@ func (r *keyring) open(rows []db.SigningKey) []signingKey {
 		keys = append(keys, k)
 	}
 	return keys
-}
-
-func keyCipher(secret []byte) (cipher.AEAD, error) {
-	key, err := deriveKey(secret, "signing keys")
-	if err != nil {
-		return nil, err
-	}
-	block, err := aes.NewCipher(key[:])
-	if err != nil {
-		return nil, fmt.Errorf("signing key cipher: %w", err)
-	}
-	aead, err := cipher.NewGCMWithRandomNonce(block)
-	if err != nil {
-		return nil, fmt.Errorf("signing key cipher: %w", err)
-	}
-	return aead, nil
 }
 
 func openKey(aead cipher.AEAD, row db.SigningKey) (signingKey, error) {

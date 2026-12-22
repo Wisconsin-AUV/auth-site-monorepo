@@ -193,6 +193,21 @@ func (q *Queries) DeleteAppSession(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const deleteAppSessions = `-- name: DeleteAppSessions :exec
+DELETE FROM app_sessions WHERE session_id = $1 AND app_id = $2
+`
+
+type DeleteAppSessionsParams struct {
+	SessionID uuid.UUID `json:"session_id"`
+	AppID     uuid.UUID `json:"app_id"`
+}
+
+// Signs a session out of one app.
+func (q *Queries) DeleteAppSessions(ctx context.Context, arg DeleteAppSessionsParams) error {
+	_, err := q.db.Exec(ctx, deleteAppSessions, arg.SessionID, arg.AppID)
+	return err
+}
+
 const deleteAuthRequest = `-- name: DeleteAuthRequest :exec
 DELETE FROM auth_requests WHERE id = $1
 `
@@ -215,11 +230,16 @@ func (q *Queries) DeleteExpiredAccessTokens(ctx context.Context) error {
 
 const deleteOldAuthRequests = `-- name: DeleteOldAuthRequests :exec
 DELETE FROM auth_requests WHERE id IN (
-    SELECT id FROM auth_requests WHERE expires_at < now() - interval '1 hour' FOR UPDATE SKIP LOCKED
+    SELECT id FROM auth_requests
+    WHERE expires_at < now() AND (app_session_id IS NULL OR expires_at < now() - interval '1 hour')
+    ORDER BY expires_at LIMIT 100
+    FOR UPDATE SKIP LOCKED
 )
 `
 
-// Skipping locked rows keeps this from deadlocking with a sign-in that is ending.
+// A request someone signed in for stays for another hour, to notice its code
+// being used again. Skipping locked rows keeps this from deadlocking with a
+// sign-in that is ending.
 func (q *Queries) DeleteOldAuthRequests(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, deleteOldAuthRequests)
 	return err

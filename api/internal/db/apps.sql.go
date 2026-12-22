@@ -132,6 +132,20 @@ func (q *Queries) DeleteAppSecrets(ctx context.Context, appID uuid.UUID) error {
 	return err
 }
 
+const deleteUnusedRoles = `-- name: DeleteUnusedRoles :exec
+DELETE FROM app_roles r
+WHERE r.app_id = $1 AND r.removed_at IS NOT NULL
+    AND r.key IS DISTINCT FROM (SELECT a.default_role FROM apps a WHERE a.id = r.app_id)
+    AND NOT EXISTS (SELECT 1 FROM app_user_roles ur WHERE ur.app_id = r.app_id AND ur.role = r.key)
+    AND NOT EXISTS (SELECT 1 FROM app_group_access ga WHERE ga.app_id = r.app_id AND ga.role = r.key)
+`
+
+// Otherwise an app that keeps renaming its roles would leave them all behind.
+func (q *Queries) DeleteUnusedRoles(ctx context.Context, appID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteUnusedRoles, appID)
+	return err
+}
+
 const getApp = `-- name: GetApp :one
 SELECT a.id, a.name, a.require_pkce, a.created_at, a.icon, a.url, a.open, a.default_role, a.roles_sent_at, a.internal, a.backchannel_logout_uri,
     ARRAY(SELECT uri FROM app_redirect_uris WHERE app_id = a.id AND kind = 'sign_in' ORDER BY uri)::text[] AS sign_in_uris,

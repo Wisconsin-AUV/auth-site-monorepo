@@ -35,6 +35,24 @@ func (q *Queries) ConfirmIDSession(ctx context.Context, tokenHash []byte) (int64
 	return result.RowsAffected(), nil
 }
 
+const copySession = `-- name: CopySession :one
+INSERT INTO sessions (token_hash, user_id, expires_at, ip, user_agent, method)
+SELECT $1, s.user_id, s.expires_at, s.ip, s.user_agent, s.method FROM sessions s WHERE s.id = $2
+RETURNING sessions.id
+`
+
+type CopySessionParams struct {
+	TokenHash []byte    `json:"token_hash"`
+	ID        uuid.UUID `json:"id"`
+}
+
+func (q *Queries) CopySession(ctx context.Context, arg CopySessionParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, copySession, arg.TokenHash, arg.ID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const createIDSession = `-- name: CreateIDSession :execrows
 INSERT INTO id_sessions (token_hash, session_id)
 SELECT $1, s.id FROM sessions s
@@ -363,7 +381,7 @@ WITH seen AS (
         AND sessions.expires_at > now()
         AND sessions.last_seen_at < now() - interval '5 minutes'
 )
-SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.pending_email, u.disabled, u.created_at, u.last_login_at, s.id, s.signed_in_at, i.confirmed_at, s.method, ('admin' = ANY (x.roles))::boolean AS admin
+SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.pending_email, u.disabled, u.created_at, u.last_login_at, s.id, s.signed_in_at, i.created_at AS started_at, i.confirmed_at, s.method, ('admin' = ANY (x.roles))::boolean AS admin
 FROM id_sessions i
 JOIN sessions s ON s.id = i.session_id
 JOIN users u ON u.id = s.user_id
@@ -381,6 +399,7 @@ type LookupIDSessionRow struct {
 	User        User               `json:"user"`
 	ID          uuid.UUID          `json:"id"`
 	SignedInAt  pgtype.Timestamptz `json:"signed_in_at"`
+	StartedAt   pgtype.Timestamptz `json:"started_at"`
 	ConfirmedAt pgtype.Timestamptz `json:"confirmed_at"`
 	Method      string             `json:"method"`
 	Admin       bool               `json:"admin"`
@@ -403,6 +422,7 @@ func (q *Queries) LookupIDSession(ctx context.Context, arg LookupIDSessionParams
 		&i.User.LastLoginAt,
 		&i.ID,
 		&i.SignedInAt,
+		&i.StartedAt,
 		&i.ConfirmedAt,
 		&i.Method,
 		&i.Admin,

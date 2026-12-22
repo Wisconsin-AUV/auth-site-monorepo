@@ -17,7 +17,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	"github.com/zitadel/oidc/v3/pkg/op"
@@ -25,6 +24,7 @@ import (
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/config"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/seal"
 )
 
 var (
@@ -41,7 +41,13 @@ const (
 	// log parts of one.
 	maxRequest = 16 << 10
 	// maxOpaque limits the values an app gives us to store and hand back.
-	maxOpaque = 2048
+	maxOpaque = 1024
+	// maxChallenge is far over the 43 characters of an S256 code challenge.
+	maxChallenge = 128
+	// maxSignIns is how many sign-ins one address can start in requestTTL. Each
+	// is stored until then, and starting one doesn't take an account. It has
+	// to fit a whole team on one network.
+	maxSignIns = 600
 
 	// Pages in the web app.
 	loginPage     = "/login"
@@ -61,6 +67,8 @@ type Options struct {
 	// RequireVerifiedEmail is whether an account has to verify its email before
 	// it can sign in to apps.
 	RequireVerifiedEmail func() bool
+	// ClientIPHeader is trusted for the client's address when it isn't empty.
+	ClientIPHeader func() string
 }
 
 // Provider embeds the library's, whose methods it is configured through. The
@@ -73,6 +81,7 @@ type Provider struct {
 	q       *db.Queries
 	storage *storage
 	keys    *keyring
+	signIns *auth.RequestLimit
 }
 
 func New(ctx context.Context, pool *pgxpool.Pool, opts Options) (*Provider, error) {
@@ -81,7 +90,7 @@ func New(ctx context.Context, pool *pgxpool.Pool, opts Options) (*Provider, erro
 	if err != nil {
 		return nil, err
 	}
-	tokenKey, err := deriveKey(opts.EncryptionKey, "access tokens")
+	tokenKey, err := seal.Key(opts.EncryptionKey, "access tokens")
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +112,10 @@ func New(ctx context.Context, pool *pgxpool.Pool, opts Options) (*Provider, erro
 	if err != nil {
 		return nil, fmt.Errorf("create openid provider: %w", err)
 	}
-	return &Provider{Provider: p, opts: opts, pool: pool, q: q, storage: store, keys: keys}, nil
+	return &Provider{
+		Provider: p, opts: opts, pool: pool, q: q, storage: store, keys: keys,
+		signIns: auth.NewRequestLimit(maxSignIns, requestTTL, opts.ClientIPHeader),
+	}, nil
 }
 
 // GrantTypeJWTAuthorizationSupported turns off a grant the library otherwise
@@ -161,6 +173,10 @@ func (p *Provider) discovery(w http.ResponseWriter, r *http.Request) {
 }
 
 func (p *Provider) authorize(w http.ResponseWriter, r *http.Request) {
+	if !p.signIns.Allow(r) {
+		http.Error(w, "too many sign-ins from your network; try again in a few minutes", http.StatusTooManyRequests)
+		return
+	}
 	page := errorPage
 	op.Authorize(withErrorPage(w, r, &page), r, validator{p, &page})
 }
@@ -209,7 +225,7 @@ func (p *Provider) ValidateAuthRequest(ctx context.Context, req *oidc.AuthReques
 		// Left in place, the bad mode would be how the error is sent.
 		req.ResponseMode = ""
 		return "", oidc.ErrInvalidRequest().WithDescription("unknown response_mode")
-	case max(len(req.State), len(req.Nonce), len(req.CodeChallenge)) > maxOpaque:
+	case max(len(req.State), len(req.Nonce)) > maxOpaque || len(req.CodeChallenge) > maxChallenge:
 		return "", oidc.ErrInvalidRequest().WithDescription("state, nonce, or code_challenge is too long")
 	}
 	return hint, nil
@@ -450,8 +466,8 @@ func (p *Provider) userinfo(w http.ResponseWriter, r *http.Request) {
 }
 
 // endSession signs someone out for an app. The app proves they came from it
-// with an ID token. Without one, any site could sign people out with a link, so
-// they're asked first.
+// with an ID token from the session this browser has. Without that, any site
+// could sign people out with a link, so they're asked first.
 func (p *Provider) endSession(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	if r.Method == http.MethodPost {
@@ -493,41 +509,41 @@ func (p *Provider) endSession(w http.ResponseWriter, r *http.Request) {
 		fail(err)
 		return
 	}
-	if req.IDTokenHintClaims == nil {
-		if signedIn {
-			http.Redirect(w, r, signOutPage, http.StatusSeeOther)
-			return
-		}
-		//nolint:gosec // checked against the registered addresses
-		http.Redirect(w, r, req.RedirectURI, http.StatusSeeOther)
+	switch {
+	case signedIn && (req.IDTokenHintClaims == nil || req.IDTokenHintClaims.SessionID != sess.ID.String()):
+		http.Redirect(w, r, signOutPage, http.StatusSeeOther)
 		return
-	}
-
-	// The browser may have a newer session than the one the app signed in with.
-	if signedIn && sess.User.ID.String() == req.UserID {
+	case signedIn:
 		if err := p.q.DeleteSession(ctx, sess.ID); err != nil {
 			fail(err)
 			return
 		}
 		http.SetCookie(w, p.opts.Cookies.Clear(ctx))
-	}
-	sid, err := uuid.Parse(req.IDTokenHintClaims.SessionID)
-	if err != nil {
-		fail(fmt.Errorf("read sid: %w", err))
-		return
-	}
-	userID, err := uuid.Parse(req.UserID)
-	if err != nil {
-		fail(fmt.Errorf("read sub: %w", err))
-		return
-	}
-	_, err = p.q.DeleteSessionByID(ctx, db.DeleteSessionByIDParams{ID: sid, UserID: pgtype.UUID{Bytes: userID, Valid: true}})
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		fail(err)
-		return
+	case req.IDTokenHintClaims != nil:
+		// This could be a copy of the token in someone else's hands, so it only
+		// ends the app's own part of the session.
+		if err := p.endAppSignIn(ctx, req); err != nil {
+			fail(err)
+			return
+		}
 	}
 	//nolint:gosec // checked against the registered addresses
 	http.Redirect(w, r, req.RedirectURI, http.StatusSeeOther)
+}
+
+func (p *Provider) endAppSignIn(ctx context.Context, req *op.EndSessionRequest) error {
+	sid, err := uuid.Parse(req.IDTokenHintClaims.SessionID)
+	if err != nil {
+		return fmt.Errorf("read sid: %w", err)
+	}
+	appID, err := uuid.Parse(req.ClientID)
+	if err != nil {
+		return fmt.Errorf("read client_id: %w", err)
+	}
+	if err := p.q.DeleteAppSessions(ctx, db.DeleteAppSessionsParams{SessionID: sid, AppID: appID}); err != nil {
+		return fmt.Errorf("end app sign-in: %w", err)
+	}
+	return nil
 }
 
 // withErrorPage shows our error page in place of the library's plain text. Why

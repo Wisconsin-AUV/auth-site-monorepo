@@ -22,7 +22,7 @@ import (
 )
 
 var errOwnAdmin = connect.NewError(connect.CodeFailedPrecondition,
-	errors.New("you can't remove your own admin role; ask another admin"))
+	errors.New("you can't remove your own admin role, or make changes after losing it; ask another admin"))
 
 // Guard runs fn, a change that could affect who can use what, in q's
 // transaction, and signs people out of the apps it takes from them. Its error

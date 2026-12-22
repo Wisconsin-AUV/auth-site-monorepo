@@ -83,7 +83,12 @@ JOIN groups g ON g.id = ig.group_id
 WHERE ig.invite_id = ANY(@invite_ids::bigint[])
 ORDER BY lower(g.name);
 
--- name: JoinInviteGroups :exec
-INSERT INTO group_members (group_id, user_id)
-SELECT group_id, @user_id FROM invite_groups WHERE invite_id = @invite_id
-ON CONFLICT DO NOTHING;
+-- name: JoinInviteGroups :many
+-- Returns the names of the groups joined.
+WITH joined AS (
+    INSERT INTO group_members (group_id, user_id)
+    SELECT group_id, @user_id FROM invite_groups WHERE invite_id = @invite_id
+    ON CONFLICT DO NOTHING
+    RETURNING group_id
+)
+SELECT g.name FROM groups g JOIN joined j ON j.group_id = g.id ORDER BY g.name;

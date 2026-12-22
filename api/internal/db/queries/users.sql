@@ -52,6 +52,11 @@ DELETE FROM users WHERE id = $1;
 -- name: CreateSession :exec
 INSERT INTO sessions (token_hash, user_id, expires_at, ip, user_agent, method) VALUES ($1, $2, $3, $4, $5, $6);
 
+-- name: CopySession :one
+INSERT INTO sessions (token_hash, user_id, expires_at, ip, user_agent, method)
+SELECT @token_hash, s.user_id, s.expires_at, s.ip, s.user_agent, s.method FROM sessions s WHERE s.id = @id
+RETURNING sessions.id;
+
 -- name: RenewSession :execrows
 -- Signs the same person in again on the session they have.
 UPDATE sessions
@@ -90,7 +95,7 @@ WITH seen AS (
         AND sessions.expires_at > now()
         AND sessions.last_seen_at < now() - interval '5 minutes'
 )
-SELECT sqlc.embed(u), s.id, s.signed_in_at, i.confirmed_at, s.method, ('admin' = ANY (x.roles))::boolean AS admin
+SELECT sqlc.embed(u), s.id, s.signed_in_at, i.created_at AS started_at, i.confirmed_at, s.method, ('admin' = ANY (x.roles))::boolean AS admin
 FROM id_sessions i
 JOIN sessions s ON s.id = i.session_id
 JOIN users u ON u.id = s.user_id

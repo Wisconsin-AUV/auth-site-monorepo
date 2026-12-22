@@ -388,7 +388,10 @@ func (s *Slack) findOrCreate(ctx context.Context, q *db.Queries, id slackIdentit
 			if details.SlackLinked {
 				return db.User{}, errSlackLinked
 			}
-			return user, linkSlack(ctx, q, user.ID, id.Sub)
+			if err := linkSlack(ctx, q, user.ID, id.Sub); err != nil {
+				return db.User{}, err
+			}
+			return user, recordOwn(ctx, q, user, auditSlackLink, map[string]any{"email": email})
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return db.User{}, err
@@ -428,7 +431,7 @@ func (s *Slack) findOrCreate(ctx context.Context, q *db.Queries, id slackIdentit
 	if err := linkSlack(ctx, q, user.ID, id.Sub); err != nil {
 		return db.User{}, err
 	}
-	if err := g.record(ctx, q, user.ID); err != nil {
+	if err := g.record(ctx, q, user, MethodSlack); err != nil {
 		return db.User{}, err
 	}
 	if !id.EmailVerified {

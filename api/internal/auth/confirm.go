@@ -22,7 +22,7 @@ const recentFor = 10 * time.Minute
 // over the account or the site. Calls without a session are the server's own.
 func RequireRecent(ctx context.Context) error {
 	sess, ok := SessionFrom(ctx)
-	if !ok || time.Since(sess.SignedInAt) < recentFor || time.Since(sess.ConfirmedAt) < recentFor {
+	if !ok || !sess.Older && time.Since(sess.SignedInAt) < recentFor || time.Since(sess.ConfirmedAt) < recentFor {
 		return nil
 	}
 	if siteFrom(ctx) == SignInSite {

@@ -317,7 +317,7 @@ func (s *Service) Register(ctx context.Context, req *authv1.RegisterRequest) (*a
 	if err := q.SetPassword(ctx, db.SetPasswordParams{UserID: user.ID, Hash: hash}); err != nil {
 		return nil, rpc.Internal(err, "set password")
 	}
-	if err := g.record(ctx, q, user.ID); err != nil {
+	if err := g.record(ctx, q, user, MethodPassword); err != nil {
 		return nil, rpc.Internal(err, "redeem invite")
 	}
 	// Sent before commit so the account isn't created when the email fails.
@@ -421,7 +421,7 @@ func (s *Service) UpdateProfile(ctx context.Context, req *authv1.UpdateProfileRe
 		return nil, rpc.DBError(err, "user")
 	}
 
-	var sendTo string
+	var sendTo, pending string
 	switch {
 	case !s.opts().RequireVerifiedEmail:
 	case keepEmail && newEmail != current.Email:
@@ -436,7 +436,7 @@ func (s *Service) UpdateProfile(ctx context.Context, req *authv1.UpdateProfileRe
 		if user, err = q.SetPendingEmail(ctx, db.SetPendingEmailParams{ID: current.ID, PendingEmail: text(newEmail)}); err != nil {
 			return nil, rpc.Internal(err, "set pending email")
 		}
-		sendTo = newEmail
+		sendTo, pending = newEmail, newEmail
 	case keepEmail && current.PendingEmail.Valid:
 		// Saving the current email again cancels the change.
 		if user, err = q.SetPendingEmail(ctx, db.SetPendingEmailParams{ID: current.ID}); err != nil {
@@ -447,6 +447,11 @@ func (s *Service) UpdateProfile(ctx context.Context, req *authv1.UpdateProfileRe
 		}
 	case newEmail != current.Email:
 		sendTo = newEmail
+	}
+	if changes := profileChanges(current, user, pending); len(changes) > 0 {
+		if err := recordOwn(ctx, q, user, auditProfile, changes); err != nil {
+			return nil, rpc.Internal(err, "record change")
+		}
 	}
 	if sendTo != "" {
 		if err := s.sendCode(ctx, q, user, sendTo, purposeVerify, true, s.origin(ctx)); err != nil {
@@ -513,8 +518,12 @@ func (s *Service) ChangePassword(ctx context.Context, req *authv1.ChangePassword
 	if err := q.SetPassword(ctx, db.SetPasswordParams{UserID: user.ID, Hash: hash}); err != nil {
 		return nil, rpc.Internal(err, "set password")
 	}
-	if err := q.DeleteOtherSessions(ctx, db.DeleteOtherSessionsParams{UserID: sess.User.ID, ID: sess.ID}); err != nil {
-		return nil, rpc.Internal(err, "delete sessions")
+	cookie, err := s.opts().Cookies.replaceSessions(ctx, q, sess)
+	if err != nil {
+		return nil, rpc.Internal(err, "replace sessions")
+	}
+	if err := recordOwn(ctx, q, user, auditPassword, nil); err != nil {
+		return nil, rpc.Internal(err, "record change")
 	}
 	if err := q.DeleteEmailCode(ctx, db.DeleteEmailCodeParams{UserID: sess.User.ID, Purpose: purposeReset}); err != nil {
 		return nil, rpc.Internal(err, "delete reset code")
@@ -522,6 +531,7 @@ func (s *Service) ChangePassword(ctx context.Context, req *authv1.ChangePassword
 	if err := tx.Commit(ctx); err != nil {
 		return nil, rpc.Internal(err, "commit")
 	}
+	setCookie(ctx, cookie)
 	s.notifyPassword(ctx, user)
 	return &authv1.ChangePasswordResponse{}, nil
 }

@@ -75,5 +75,13 @@ SET label = excluded.label, permissions = excluded.permissions, position = exclu
 UPDATE app_roles SET removed_at = now()
 WHERE app_id = @app_id AND removed_at IS NULL AND NOT key = ANY(@keys::text[]);
 
+-- name: DeleteUnusedRoles :exec
+-- Otherwise an app that keeps renaming its roles would leave them all behind.
+DELETE FROM app_roles r
+WHERE r.app_id = $1 AND r.removed_at IS NOT NULL
+    AND r.key IS DISTINCT FROM (SELECT a.default_role FROM apps a WHERE a.id = r.app_id)
+    AND NOT EXISTS (SELECT 1 FROM app_user_roles ur WHERE ur.app_id = r.app_id AND ur.role = r.key)
+    AND NOT EXISTS (SELECT 1 FROM app_group_access ga WHERE ga.app_id = r.app_id AND ga.role = r.key);
+
 -- name: MarkAppRolesSent :exec
 UPDATE apps SET roles_sent_at = now() WHERE id = $1;

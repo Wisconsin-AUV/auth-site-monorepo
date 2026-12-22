@@ -26,9 +26,14 @@ WHERE id = @id AND app_session_id IS NULL AND expires_at > now();
 DELETE FROM auth_requests WHERE id = $1;
 
 -- name: DeleteOldAuthRequests :exec
--- Skipping locked rows keeps this from deadlocking with a sign-in that is ending.
+-- A request someone signed in for stays for another hour, to notice its code
+-- being used again. Skipping locked rows keeps this from deadlocking with a
+-- sign-in that is ending.
 DELETE FROM auth_requests WHERE id IN (
-    SELECT id FROM auth_requests WHERE expires_at < now() - interval '1 hour' FOR UPDATE SKIP LOCKED
+    SELECT id FROM auth_requests
+    WHERE expires_at < now() AND (app_session_id IS NULL OR expires_at < now() - interval '1 hour')
+    ORDER BY expires_at LIMIT 100
+    FOR UPDATE SKIP LOCKED
 );
 
 -- name: SaveAuthCode :execrows
@@ -69,6 +74,10 @@ SELECT id FROM app_sessions WHERE id = $1 FOR UPDATE;
 
 -- name: DeleteAppSession :exec
 DELETE FROM app_sessions WHERE id = $1;
+
+-- name: DeleteAppSessions :exec
+-- Signs a session out of one app.
+DELETE FROM app_sessions WHERE session_id = $1 AND app_id = $2;
 
 -- name: CreateAccessToken :one
 INSERT INTO access_tokens (app_session_id, scopes, expires_at)

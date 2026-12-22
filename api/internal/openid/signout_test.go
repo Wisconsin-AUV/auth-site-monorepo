@@ -92,7 +92,7 @@ func (s *server) deliver() {
 	workers := river.NewWorkers()
 	river.AddWorker(workers, NewSignOutWorker(s.p))
 	jobs, err := river.NewClient(riverpgxv5.New(s.pool), &river.Config{
-		Queues: map[string]river.QueueConfig{SignOutQueue: {MaxWorkers: 5}}, Workers: workers, TestOnly: true,
+		Queues: map[string]river.QueueConfig{SignOutQueue: {MaxWorkers: SignOutWorkers}}, Workers: workers, TestOnly: true,
 	})
 	if err != nil {
 		s.t.Fatal(err)
@@ -238,6 +238,29 @@ func TestAppsHearOfEverySignOut(t *testing.T) {
 	}
 	if sub := l.heard[one["deactivating"]]; uuid.Validate(sub) != nil {
 		t.Errorf("sub = %q", sub)
+	}
+}
+
+func TestHangingAppDoesntHoldUpOthers(t *testing.T) {
+	s := newServerIn(t, newSchema(t))
+	hang := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-hang }))
+	defer srv.Close()
+	defer close(hang)
+	hanging := s.connect(app.Settings{Name: "Stuck", SignInURIs: []string{callback}, BackchannelLogoutURI: srv.URL})
+	l := s.newListener()
+	sid, _ := s.sessionIn(s.user, l.testApp)
+	for range 3 * SignOutWorkers {
+		s.exec(`INSERT INTO sign_outs (app_id, user_id, session_id) VALUES ($1, $2, $3)`, hanging.ClientID, s.user.ID, uuid.New())
+	}
+	if err := s.q.DeleteUserSessions(t.Context(), s.user.ID); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	s.deliver()
+	l.wait(map[string]string{"signing out": sid})
+	if took := time.Since(start); took > appTimeout {
+		t.Errorf("told after %s", took)
 	}
 }
 

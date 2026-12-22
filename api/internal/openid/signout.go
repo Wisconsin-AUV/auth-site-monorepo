@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-jose/go-jose/v4"
@@ -24,10 +25,18 @@ import (
 const (
 	// SignOutQueue is apart from other jobs, so a slow app can't hold them up.
 	SignOutQueue = "sign_out"
+	// SignOutWorkers mostly wait for apps to answer.
+	SignOutWorkers = 50
 
 	relayInterval  = time.Second
 	logoutTokenTTL = 2 * time.Minute
-	appTimeout     = 10 * time.Second
+	appTimeout     = 5 * time.Second
+	// maxPerApp keeps an app that hangs from taking every worker. Sign-outs over
+	// it wait for slotWait, which is plenty if the app answers, then make room
+	// for other apps' until snooze is over.
+	maxPerApp = 10
+	slotWait  = 500 * time.Millisecond
+	snooze    = 10 * time.Second
 	// signOutAttempts spreads over about four hours. After that, the app still
 	// finds out when it can't refresh.
 	signOutAttempts = 10
@@ -98,14 +107,36 @@ type SignOutWorker struct {
 	river.WorkerDefaults[SignOutArgs]
 	p      *Provider
 	client *http.Client
+
+	mu sync.Mutex
+	// busy has a slot for each sign-out an app is being told of.
+	busy map[uuid.UUID]chan struct{}
 }
 
 func NewSignOutWorker(p *Provider) *SignOutWorker {
-	return &SignOutWorker{p: p, client: &http.Client{
+	return &SignOutWorker{p: p, busy: map[uuid.UUID]chan struct{}{}, client: &http.Client{
 		Timeout: appTimeout,
 		// The message is only for the address an admin entered.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}
+}
+
+// slot waits for one of the app's slots. ok is false if they stay taken.
+func (w *SignOutWorker) slot(ctx context.Context, app uuid.UUID) (free func(), ok bool) {
+	w.mu.Lock()
+	slots, ok := w.busy[app]
+	if !ok {
+		slots = make(chan struct{}, maxPerApp)
+		w.busy[app] = slots
+	}
+	w.mu.Unlock()
+	select {
+	case slots <- struct{}{}:
+		return func() { <-slots }, true
+	case <-time.After(slotWait):
+	case <-ctx.Done():
+	}
+	return nil, false
 }
 
 func (w *SignOutWorker) Work(ctx context.Context, job *river.Job[SignOutArgs]) error {
@@ -116,6 +147,11 @@ func (w *SignOutWorker) Work(ctx context.Context, job *river.Job[SignOutArgs]) e
 	if err != nil {
 		return fmt.Errorf("load app: %w", err)
 	}
+	free, ok := w.slot(ctx, job.Args.AppID)
+	if !ok {
+		return river.JobSnooze(snooze)
+	}
+	defer free()
 	token, err := w.p.logoutToken(job.Args)
 	if err != nil {
 		return err

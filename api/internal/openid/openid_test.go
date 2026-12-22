@@ -885,6 +885,76 @@ func TestSignOutNeedsProof(t *testing.T) {
 	}
 }
 
+// Apps keep ID tokens for long, and in more places than they should.
+func TestOldIDTokenCantSignSomeoneOut(t *testing.T) {
+	s := newServer(t)
+	a, other := s.newApp(true), s.newApp(true)
+	b := s.newBrowser()
+	b.signIn(s.user)
+	old, err := a.exchange(a.code(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	theirs, err := other.exchange(other.code(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, raw := a.idToken(old)
+
+	// Without the session's own cookie, it only ends this app's sign-in.
+	hint := s.url + "/end_session?id_token_hint=" + raw
+	if to := s.newBrowser().open(hint); to.Path != signedOutPage {
+		t.Errorf("sent to %s", to)
+	}
+	a.wantEnded(old)
+	other.wantWorking(theirs)
+	a.code(b)
+
+	later := s.newBrowser()
+	later.signIn(s.user)
+	if to := later.open(hint); to.Path != signOutPage {
+		t.Errorf("with a newer session: sent to %s", to)
+	}
+	a.code(later)
+}
+
+func TestSignInsFromOneAddressAreLimited(t *testing.T) {
+	s := newServer(t)
+	a := s.newApp(true)
+	b := s.newBrowser()
+	for range maxSignIns - 1 {
+		if status, _, _ := b.get(s.url + "/authorize"); status == http.StatusTooManyRequests {
+			t.Fatal("limited too early")
+		}
+	}
+	if to := b.open(a.authURL()); to.Path != loginPage {
+		t.Errorf("sent to %s", to)
+	}
+	if status, _, _ := b.get(a.authURL()); status != http.StatusTooManyRequests {
+		t.Errorf("status = %d", status)
+	}
+}
+
+func TestAbandonedSignInsAreDeleted(t *testing.T) {
+	s := newServerIn(t, newSchema(t))
+	a := s.newApp(true)
+	b := s.newBrowser()
+	b.open(a.authURL())
+	b.signIn(s.user)
+	a.code(b)
+	s.exec(`UPDATE auth_requests SET expires_at = now() - interval '1 second'`)
+	b.open(a.authURL())
+	var finished, open int
+	if err := s.pool.QueryRow(t.Context(), `SELECT count(*) FILTER (WHERE expires_at < now()), count(*) FILTER (WHERE expires_at > now())
+		FROM auth_requests`).Scan(&finished, &open); err != nil {
+		t.Fatal(err)
+	}
+	// The finished one stays, to notice its code being used again.
+	if finished != 1 || open != 1 {
+		t.Errorf("%d expired and %d new requests", finished, open)
+	}
+}
+
 // Browsers leave our cookie off a form from another site, so answering one
 // directly would say someone signed out when they hadn't.
 func TestPostedSignOutIsAskedAgain(t *testing.T) {

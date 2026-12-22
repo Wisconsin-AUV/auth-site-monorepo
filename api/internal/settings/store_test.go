@@ -87,6 +87,53 @@ func TestSavedSettingAppliesAndSurvivesRestart(t *testing.T) {
 	}
 }
 
+func TestSecretsAreEncryptedInTheDatabase(t *testing.T) {
+	s, pool := testStore(t, map[string]string{})
+	const secret = "re_a-key-for-sending-email" //nolint:gosec // made up
+	stored := func() string {
+		t.Helper()
+		var v string
+		if err := pool.QueryRow(t.Context(), `SELECT value FROM settings WHERE key = 'AUTH_RESEND_API_KEY'`).Scan(&v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	reopen := func(env config.Lookup) string {
+		t.Helper()
+		again, err := Open(t.Context(), pool, env)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return again.Config().ResendAPIKey
+	}
+	if err := s.Update(t.Context(), uuid.Nil, []Change{
+		{Key: "AUTH_RESEND_API_KEY", Value: secret}, {Key: "AUTH_EMAIL_FROM", Value: "auth@example.com"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(stored(), secret) || s.Config().ResendAPIKey != secret || reopen(s.env) != secret {
+		t.Errorf("stored %q", stored())
+	}
+
+	// One that was saved as it is gets encrypted at the next start.
+	if _, err := pool.Exec(t.Context(), `UPDATE settings SET value = $1 WHERE key = 'AUTH_RESEND_API_KEY'`, secret); err != nil {
+		t.Fatal(err)
+	}
+	if got := reopen(s.env); got != secret || strings.Contains(stored(), secret) {
+		t.Errorf("read %q, stored %q", got, stored())
+	}
+
+	// With another key, the server still starts.
+	if got := reopen(func(key string) (string, bool) {
+		if key == "AUTH_ENCRYPTION_KEY" {
+			return strings.Repeat("B", 42) + "A=", true
+		}
+		return s.env(key)
+	}); got != "" {
+		t.Errorf("read %q with the wrong key", got)
+	}
+}
+
 func TestEnvironmentWinsAndLocksTheSetting(t *testing.T) {
 	s, pool := testStore(t, map[string]string{"AUTH_TEAM_NAME": "From env"})
 	// A row saved before the variable was set must not apply.

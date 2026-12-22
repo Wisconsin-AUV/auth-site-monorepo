@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -334,6 +335,61 @@ func TestSigningInAgainConfirms(t *testing.T) {
 	}
 	if err := b.changeEmail(f.user, "new-"+f.user.Email); err != nil {
 		t.Error(err)
+	}
+}
+
+// thief is a browser with a copy of every cookie b has.
+func (b *browser) thief() *browser {
+	out := &browser{t: b.t, sites: b.sites, cookies: map[string]map[string]string{}}
+	for host, jar := range b.cookies {
+		out.cookies[host] = maps.Clone(jar)
+	}
+	return out
+}
+
+func TestChangingThePasswordEndsCopiedSessions(t *testing.T) {
+	f := newFixture(t)
+	b := f.browser(t)
+	f.signIn(b, "/")
+	copied, own := b.thief(), b.thief()
+	// This one has a session on the account site apart from the owner's.
+	delete(own.cookies, "id.example.com")
+	if at := own.open(accountURL + "/sign-in"); at != accountURL+"/" || own.user(accountURL) == nil {
+		t.Fatalf("sent to %s", at)
+	}
+
+	if _, err := b.auth(accountURL).ChangePassword(t.Context(), &authv1.ChangePasswordRequest{
+		CurrentPassword: password, NewPassword: "Another-Horse-9",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for name, thief := range map[string]*browser{"same session": copied, "its own": own} {
+		if thief.user(accountURL) != nil || thief.user(signInURL) != nil {
+			t.Errorf("%s: still signed in", name)
+		}
+	}
+	if b.user(accountURL) == nil {
+		t.Error("whoever changed the password was signed out")
+	}
+	if err := b.changeEmail(f.user, "new-"+f.user.Email); err != nil {
+		t.Errorf("after typing the password: %v", err)
+	}
+}
+
+func TestSigningInAgainOnlyCountsForThatBrowser(t *testing.T) {
+	f := newFixture(t)
+	b := f.browser(t)
+	f.signIn(b, "/")
+	thief := b.thief()
+	delete(thief.cookies, "id.example.com")
+	thief.open(accountURL + "/sign-in")
+	f.ageSessions(t)
+
+	if _, err := b.auth(signInURL).Login(t.Context(), &authv1.LoginRequest{Login: f.user.Email, Password: password}); err != nil {
+		t.Fatal(err)
+	}
+	if err := thief.changeEmail(f.user, "evil-"+f.user.Email); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("err = %v", err)
 	}
 }
 
