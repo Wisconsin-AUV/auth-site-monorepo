@@ -23,16 +23,14 @@ export function AppIcon({
   app,
   className = 'size-8 text-sm',
 }: {
-  app: Pick<AppSummary, 'id' | 'name' | 'icon'>
+  app: Pick<AppSummary, 'id' | 'name' | 'icon'> & Partial<Pick<AppSummary, 'internal'>>
   className?: string
 }) {
-  if (app.icon) {
+  // This site's settings can't be edited, so nobody could upload an icon for it.
+  const icon = app.internal ? '/favicon.svg' : app.icon
+  if (icon) {
     return (
-      <img
-        src={app.icon}
-        alt=""
-        className={clsx(className, 'shrink-0 rounded-[22%] object-contain')}
-      />
+      <img src={icon} alt="" className={clsx(className, 'shrink-0 rounded-[22%] object-contain')} />
     )
   }
   return (
