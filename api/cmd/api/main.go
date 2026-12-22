@@ -104,7 +104,14 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	pool, err := pgxpool.New(ctx, databaseURL)
+	poolConfig, err := pgxpool.ParseConfig(databaseURL)
+	if err != nil {
+		return fmt.Errorf("read AUTH_DATABASE_URL: %w", err)
+	}
+	// The default is one per CPU, which a few slow requests on a small server
+	// would use up. Postgres allows 100.
+	poolConfig.MaxConns = max(poolConfig.MaxConns, 20)
+	pool, err := pgxpool.NewWithConfig(ctx, poolConfig)
 	if err != nil {
 		return fmt.Errorf("connect database: %w", err)
 	}

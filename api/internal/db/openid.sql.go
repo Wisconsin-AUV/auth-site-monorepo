@@ -51,18 +51,24 @@ const createAppSession = `-- name: CreateAppSession :one
 INSERT INTO app_sessions (session_id, app_id, scopes, signed_in_at, method, roles)
 SELECT s.id, x.app_id, $1, s.signed_in_at, s.method, x.roles FROM sessions s
 JOIN app_access x ON x.app_id = $2 AND x.user_id = s.user_id
-WHERE s.id = $3
+WHERE s.id = $3 AND s.signed_in_at = $4
 RETURNING id, session_id, app_id, scopes, signed_in_at, method, created_at, roles
 `
 
 type CreateAppSessionParams struct {
-	Scopes    []string  `json:"scopes"`
-	AppID     uuid.UUID `json:"app_id"`
-	SessionID uuid.UUID `json:"session_id"`
+	Scopes     []string           `json:"scopes"`
+	AppID      uuid.UUID          `json:"app_id"`
+	SessionID  uuid.UUID          `json:"session_id"`
+	SignedInAt pgtype.Timestamptz `json:"signed_in_at"`
 }
 
 func (q *Queries) CreateAppSession(ctx context.Context, arg CreateAppSessionParams) (AppSession, error) {
-	row := q.db.QueryRow(ctx, createAppSession, arg.Scopes, arg.AppID, arg.SessionID)
+	row := q.db.QueryRow(ctx, createAppSession,
+		arg.Scopes,
+		arg.AppID,
+		arg.SessionID,
+		arg.SignedInAt,
+	)
 	var i AppSession
 	err := row.Scan(
 		&i.ID,

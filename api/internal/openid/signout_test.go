@@ -305,7 +305,7 @@ func TestSignInDuringASignOutIsHeardOf(t *testing.T) {
 	}
 	defer func() { _ = tx.Rollback(context.Background()) }()
 	if _, err := db.New(tx).CreateAppSession(t.Context(), db.CreateAppSessionParams{
-		AppID: uuid.MustParse(l.ClientID), Scopes: []string{}, SessionID: rows[0].ID,
+		AppID: uuid.MustParse(l.ClientID), Scopes: []string{}, SessionID: rows[0].ID, SignedInAt: rows[0].CreatedAt,
 	}); err != nil {
 		t.Fatal(err)
 	}

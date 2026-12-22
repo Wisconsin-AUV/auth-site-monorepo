@@ -505,6 +505,8 @@ func dropSignIns(ctx context.Context, q *db.Queries, id uuid.UUID) error {
 func (s *Service) matchCode(ctx context.Context, tx pgx.Tx, login, rawCode, purpose string, keep bool) (db.User, error) {
 	slowest := time.After(wrongCodeTime)
 	fail := func() (db.User, error) {
+		// Waiting with a connection would let a few guesses use them all up.
+		_ = tx.Rollback(ctx)
 		select {
 		case <-slowest:
 		case <-ctx.Done():

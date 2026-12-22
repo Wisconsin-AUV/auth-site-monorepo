@@ -59,7 +59,7 @@ WHERE id = (
 INSERT INTO app_sessions (session_id, app_id, scopes, signed_in_at, method, roles)
 SELECT s.id, x.app_id, @scopes, s.signed_in_at, s.method, x.roles FROM sessions s
 JOIN app_access x ON x.app_id = @app_id AND x.user_id = s.user_id
-WHERE s.id = @session_id
+WHERE s.id = @session_id AND s.signed_in_at = @signed_in_at
 RETURNING *;
 
 -- name: GetAppSession :one

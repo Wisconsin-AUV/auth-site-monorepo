@@ -15,9 +15,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/zitadel/oidc/v3/pkg/op"
 	"golang.org/x/oauth2"
@@ -1178,5 +1180,39 @@ func TestPagesCantUseUpSignIns(t *testing.T) {
 		if w.Code != tt.status {
 			t.Errorf("%s %s: status = %d, want %d", tt.site, tt.dest, w.Code, tt.status)
 		}
+	}
+}
+
+// A copy of the cookie can be checked just before its owner signs in again.
+func TestAppSignInEndsWithTheOldCookie(t *testing.T) {
+	s := newServer(t)
+	a := s.newApp(true)
+	b := s.newBrowser()
+	b.signIn(s.user)
+	page, _, _ := b.get(a.authURL())
+	if page != http.StatusFound {
+		t.Fatalf("status = %d", page)
+	}
+	var id uuid.UUID
+	var sess auth.Session
+	if err := s.pool.QueryRow(t.Context(), `SELECT r.id FROM auth_requests r WHERE r.app_id = $1`, a.ClientID).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.pool.QueryRow(t.Context(), `SELECT id, signed_in_at FROM sessions WHERE user_id = $1`, s.user.ID).Scan(&sess.ID, &sess.SignedInAt); err != nil {
+		t.Fatal(err)
+	}
+	sess.User = s.user
+	row, err := s.q.GetOpenAuthRequest(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	s.exec(`UPDATE sessions SET signed_in_at = signed_in_at + interval '1 second' WHERE id = $1`, sess.ID)
+	if _, err := s.p.finish(t.Context(), authRequest{row: row}, sess); !errors.Is(err, pgx.ErrNoRows) {
+		t.Errorf("err = %v", err)
+	}
+	sess.SignedInAt = sess.SignedInAt.Add(time.Second)
+	if _, err := s.p.finish(t.Context(), authRequest{row: row}, sess); err != nil {
+		t.Errorf("with the new cookie: %v", err)
 	}
 }

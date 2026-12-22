@@ -18,6 +18,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	"github.com/zitadel/oidc/v3/pkg/op"
@@ -348,7 +349,8 @@ func (p *Provider) resume(w http.ResponseWriter, r *http.Request) {
 }
 
 // finish records that sess signed in to the app. It returns pgx.ErrNoRows if
-// the request or the session ended in the meantime.
+// the request or the session ended in the meantime, or if the person signed in
+// again: sess may be from a copy of the cookie they had before.
 func (p *Provider) finish(ctx context.Context, req authRequest, sess auth.Session) (authRequest, error) {
 	tx, err := p.pool.Begin(ctx)
 	if err != nil {
@@ -356,7 +358,7 @@ func (p *Provider) finish(ctx context.Context, req authRequest, sess auth.Sessio
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := p.q.WithTx(tx)
-	in, err := q.CreateAppSession(ctx, db.CreateAppSessionParams{AppID: req.row.AppID, Scopes: req.row.Scopes, SessionID: sess.ID})
+	in, err := q.CreateAppSession(ctx, db.CreateAppSessionParams{AppID: req.row.AppID, Scopes: req.row.Scopes, SessionID: sess.ID, SignedInAt: pgtype.Timestamptz{Time: sess.SignedInAt, Valid: true}})
 	if err != nil {
 		return authRequest{}, fmt.Errorf("create app session: %w", err)
 	}

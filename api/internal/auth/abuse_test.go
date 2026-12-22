@@ -114,6 +114,7 @@ func TestManyCodeChecksDontUseUpTheDatabase(t *testing.T) {
 	s.codeFailLimit = newFailureLimiter(1000, time.Minute)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
+	start := time.Now()
 	var wg sync.WaitGroup
 	for i := range 40 {
 		wg.Go(func() {
@@ -124,6 +125,9 @@ func TestManyCodeChecksDontUseUpTheDatabase(t *testing.T) {
 		})
 	}
 	wg.Wait()
+	if took := time.Since(start); took > 10*wrongCodeTime {
+		t.Errorf("took %v, so guesses wait while holding a connection", took)
+	}
 }
 
 func TestParallelGuessesAreLimited(t *testing.T) {
