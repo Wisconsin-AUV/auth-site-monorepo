@@ -48,7 +48,7 @@ func Sites(signInURL, accountURL string, signIn, account, health http.Handler) (
 		hosts[bareHost(u.Host, u.Scheme)] = protect(s.site, s.handler)
 	}
 	scheme, _, _ := strings.Cut(signInURL, ":")
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return secureHeaders(scheme == "https", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/healthz" {
 			health.ServeHTTP(w, r)
 			return
@@ -59,7 +59,7 @@ func Sites(signInURL, accountURL string, signIn, account, health http.Handler) (
 			return
 		}
 		h.ServeHTTP(w, r)
-	}), nil
+	})), nil
 }
 
 // protect refuses anything that could change something when another site's page

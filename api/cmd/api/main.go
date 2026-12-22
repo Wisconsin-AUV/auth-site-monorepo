@@ -240,7 +240,7 @@ func run() error {
 	handle(authv1connect.NewDatabaseServiceHandler(backup.NewService(pool, store, jobs, liveConfig), rpcOpts))
 	if cfg.WebDir != "" {
 		// No method in the pattern: "GET /" would conflict with the RPC routes.
-		handle("/", web.Handler(cfg.WebDir))
+		handle("/", auth.WebApp(web.Handler(cfg.WebDir)))
 	}
 	sites, err := auth.Sites(cfg.PublicURL, cfg.IDURL, signInMux, accountMux, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := pool.Ping(r.Context()); err != nil {
