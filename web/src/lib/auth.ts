@@ -26,10 +26,15 @@ export function appWaiting(params: URLSearchParams): string | null {
   return next?.startsWith('/authorize/continue?') ? next : null
 }
 
+// The ID of the sign-in an app is waiting for, or empty if there's none.
+export function waitingRequest(params: URLSearchParams): string {
+  const next = appWaiting(params)
+  return next ? (new URLSearchParams(next.split('?')[1]).get('request') ?? '') : ''
+}
+
 // The app someone is signing in to, or undefined if there's none or it's unknown.
 export function useWaitingApp(params: URLSearchParams) {
-  const next = appWaiting(params)
-  const requestId = next ? (new URLSearchParams(next.split('?')[1]).get('request') ?? '') : ''
+  const requestId = waitingRequest(params)
   const { data, isLoading } = useQuery(
     AuthService.method.getWaitingApp,
     { requestId },

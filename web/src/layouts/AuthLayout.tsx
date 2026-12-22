@@ -1,8 +1,9 @@
 import { timestampMs } from '@bufbuild/protobuf/wkt'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useLocation, useSearchParams } from 'react-router'
 import { Credit } from '@/components/auth/Credit'
 import { SwapOutlet } from '@/components/auth/Swap'
+import { TestAccounts } from '@/components/auth/TestAccounts'
 import { AuthLayout as Frame } from '@/components/ui/AuthLayout'
 import { GoNext } from '@/layouts/GoNext'
 import { useSession } from '@/lib/auth'
@@ -10,6 +11,7 @@ import { useSession } from '@/lib/auth'
 export function AuthLayout() {
   const { data } = useSession()
   const [params] = useSearchParams()
+  const { pathname } = useLocation()
   const signedInAt = data?.signedInAt ? timestampMs(data.signedInAt) : 0
 
   // Some apps ask people who are already signed in to do it again. Those stay
@@ -21,7 +23,10 @@ export function AuthLayout() {
   if (data?.user && !again) return <GoNext />
 
   return (
-    <Frame footer={data && <Credit team={data.teamName} />}>
+    <Frame
+      aside={data?.testAccountsEnabled && pathname === '/login' && <TestAccounts />}
+      footer={data && <Credit team={data.teamName} />}
+    >
       <SwapOutlet />
     </Frame>
   )
