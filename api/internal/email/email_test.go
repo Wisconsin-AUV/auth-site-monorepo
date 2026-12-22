@@ -51,6 +51,7 @@ func TestNoticesFillEveryField(t *testing.T) {
 	n := Notice{
 		Username: "wemby", By: "from 128.104.24.71 (Firefox on macOS)", Time: "14 October 2026, 05:04 UTC",
 		NewEmail: "giddey@wisc.edu", ResetURL: "https://auth.example.com/reset-password", Team: "Wisconsin AUV", Year: 2026,
+		Passkey: "Bitwarden", AccountURL: "https://id.example.com/account",
 	}
 	for _, tt := range []struct {
 		build func(string, Notice) (Message, error)
@@ -58,6 +59,8 @@ func TestNoticesFillEveryField(t *testing.T) {
 	}{
 		{PasswordChanged, n.ResetURL},
 		{EmailChanged, n.NewEmail},
+		{PasskeyAdded, n.Passkey},
+		{PasskeyAdded, n.AccountURL},
 	} {
 		m, err := tt.build("wemby@wisc.edu", n)
 		if err != nil {

@@ -29,6 +29,7 @@ func (s *Service) notify(ctx context.Context, u db.User, n email.Notice, render 
 	n.Team = opts.TeamName
 	n.Year = now.Year()
 	n.ResetURL = opts.SignInURL + "/reset-password"
+	n.AccountURL = opts.AccountURL + "/account"
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	go func() {
 		defer cancel()
@@ -50,6 +51,10 @@ func (s *Service) byCaller(ctx context.Context) string {
 
 func (s *Service) notifyPassword(ctx context.Context, u db.User) {
 	s.notify(ctx, u, email.Notice{By: s.byCaller(ctx)}, email.PasswordChanged)
+}
+
+func (s *Service) notifyPasskey(ctx context.Context, u db.User, p db.Passkey) {
+	s.notify(ctx, u, email.Notice{By: s.byCaller(ctx), Passkey: passkeyName(p)}, email.PasskeyAdded)
 }
 
 // notifyEmail goes to the address the account had, whose owner may not be the

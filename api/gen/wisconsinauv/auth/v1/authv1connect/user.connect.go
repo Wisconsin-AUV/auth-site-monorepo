@@ -54,6 +54,12 @@ const (
 	// UserServiceSendPasswordResetProcedure is the fully-qualified name of the UserService's
 	// SendPasswordReset RPC.
 	UserServiceSendPasswordResetProcedure = "/wisconsinauv.auth.v1.UserService/SendPasswordReset"
+	// UserServiceListUserPasskeysProcedure is the fully-qualified name of the UserService's
+	// ListUserPasskeys RPC.
+	UserServiceListUserPasskeysProcedure = "/wisconsinauv.auth.v1.UserService/ListUserPasskeys"
+	// UserServiceRemoveUserPasskeyProcedure is the fully-qualified name of the UserService's
+	// RemoveUserPasskey RPC.
+	UserServiceRemoveUserPasskeyProcedure = "/wisconsinauv.auth.v1.UserService/RemoveUserPasskey"
 )
 
 // UserServiceClient is a client for the wisconsinauv.auth.v1.UserService service.
@@ -73,6 +79,9 @@ type UserServiceClient interface {
 	// SendPasswordReset emails the user a password reset code. It fails with
 	// FailedPrecondition when the server can't send email.
 	SendPasswordReset(context.Context, *v1.SendPasswordResetRequest) (*v1.SendPasswordResetResponse, error)
+	ListUserPasskeys(context.Context, *v1.ListUserPasskeysRequest) (*v1.ListUserPasskeysResponse, error)
+	// RemoveUserPasskey leaves the user's sessions alone.
+	RemoveUserPasskey(context.Context, *v1.RemoveUserPasskeyRequest) (*v1.RemoveUserPasskeyResponse, error)
 }
 
 // NewUserServiceClient constructs a client for the wisconsinauv.auth.v1.UserService service. By
@@ -134,6 +143,18 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(userServiceMethods.ByName("SendPasswordReset")),
 			connect.WithClientOptions(opts...),
 		),
+		listUserPasskeys: connect.NewClient[v1.ListUserPasskeysRequest, v1.ListUserPasskeysResponse](
+			httpClient,
+			baseURL+UserServiceListUserPasskeysProcedure,
+			connect.WithSchema(userServiceMethods.ByName("ListUserPasskeys")),
+			connect.WithClientOptions(opts...),
+		),
+		removeUserPasskey: connect.NewClient[v1.RemoveUserPasskeyRequest, v1.RemoveUserPasskeyResponse](
+			httpClient,
+			baseURL+UserServiceRemoveUserPasskeyProcedure,
+			connect.WithSchema(userServiceMethods.ByName("RemoveUserPasskey")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -147,6 +168,8 @@ type userServiceClient struct {
 	deactivateUser    *connect.Client[v1.DeactivateUserRequest, v1.DeactivateUserResponse]
 	reactivateUser    *connect.Client[v1.ReactivateUserRequest, v1.ReactivateUserResponse]
 	sendPasswordReset *connect.Client[v1.SendPasswordResetRequest, v1.SendPasswordResetResponse]
+	listUserPasskeys  *connect.Client[v1.ListUserPasskeysRequest, v1.ListUserPasskeysResponse]
+	removeUserPasskey *connect.Client[v1.RemoveUserPasskeyRequest, v1.RemoveUserPasskeyResponse]
 }
 
 // ListUsers calls wisconsinauv.auth.v1.UserService.ListUsers.
@@ -221,6 +244,24 @@ func (c *userServiceClient) SendPasswordReset(ctx context.Context, req *v1.SendP
 	return nil, err
 }
 
+// ListUserPasskeys calls wisconsinauv.auth.v1.UserService.ListUserPasskeys.
+func (c *userServiceClient) ListUserPasskeys(ctx context.Context, req *v1.ListUserPasskeysRequest) (*v1.ListUserPasskeysResponse, error) {
+	response, err := c.listUserPasskeys.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// RemoveUserPasskey calls wisconsinauv.auth.v1.UserService.RemoveUserPasskey.
+func (c *userServiceClient) RemoveUserPasskey(ctx context.Context, req *v1.RemoveUserPasskeyRequest) (*v1.RemoveUserPasskeyResponse, error) {
+	response, err := c.removeUserPasskey.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // UserServiceHandler is an implementation of the wisconsinauv.auth.v1.UserService service.
 type UserServiceHandler interface {
 	ListUsers(context.Context, *v1.ListUsersRequest) (*v1.ListUsersResponse, error)
@@ -238,6 +279,9 @@ type UserServiceHandler interface {
 	// SendPasswordReset emails the user a password reset code. It fails with
 	// FailedPrecondition when the server can't send email.
 	SendPasswordReset(context.Context, *v1.SendPasswordResetRequest) (*v1.SendPasswordResetResponse, error)
+	ListUserPasskeys(context.Context, *v1.ListUserPasskeysRequest) (*v1.ListUserPasskeysResponse, error)
+	// RemoveUserPasskey leaves the user's sessions alone.
+	RemoveUserPasskey(context.Context, *v1.RemoveUserPasskeyRequest) (*v1.RemoveUserPasskeyResponse, error)
 }
 
 // NewUserServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -295,6 +339,18 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(userServiceMethods.ByName("SendPasswordReset")),
 		connect.WithHandlerOptions(opts...),
 	)
+	userServiceListUserPasskeysHandler := connect.NewUnaryHandlerSimple(
+		UserServiceListUserPasskeysProcedure,
+		svc.ListUserPasskeys,
+		connect.WithSchema(userServiceMethods.ByName("ListUserPasskeys")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceRemoveUserPasskeyHandler := connect.NewUnaryHandlerSimple(
+		UserServiceRemoveUserPasskeyProcedure,
+		svc.RemoveUserPasskey,
+		connect.WithSchema(userServiceMethods.ByName("RemoveUserPasskey")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/wisconsinauv.auth.v1.UserService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case UserServiceListUsersProcedure:
@@ -313,6 +369,10 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 			userServiceReactivateUserHandler.ServeHTTP(w, r)
 		case UserServiceSendPasswordResetProcedure:
 			userServiceSendPasswordResetHandler.ServeHTTP(w, r)
+		case UserServiceListUserPasskeysProcedure:
+			userServiceListUserPasskeysHandler.ServeHTTP(w, r)
+		case UserServiceRemoveUserPasskeyProcedure:
+			userServiceRemoveUserPasskeyHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -352,4 +412,12 @@ func (UnimplementedUserServiceHandler) ReactivateUser(context.Context, *v1.React
 
 func (UnimplementedUserServiceHandler) SendPasswordReset(context.Context, *v1.SendPasswordResetRequest) (*v1.SendPasswordResetResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("wisconsinauv.auth.v1.UserService.SendPasswordReset is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) ListUserPasskeys(context.Context, *v1.ListUserPasskeysRequest) (*v1.ListUserPasskeysResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("wisconsinauv.auth.v1.UserService.ListUserPasskeys is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) RemoveUserPasskey(context.Context, *v1.RemoveUserPasskeyRequest) (*v1.RemoveUserPasskeyResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("wisconsinauv.auth.v1.UserService.RemoveUserPasskey is not implemented"))
 }

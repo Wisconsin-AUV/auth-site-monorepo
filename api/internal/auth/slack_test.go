@@ -118,3 +118,24 @@ func TestOtherSitesCantStartSlackSignIn(t *testing.T) {
 		}
 	}
 }
+
+func TestAfterSlack(t *testing.T) {
+	const next, account = ContinuePath + "?request=1", "https://id.test/"
+	for _, tt := range []struct {
+		offered    bool
+		next, want string
+	}{
+		{false, "", "/login"},
+		{false, next, "/login?next=%2Fauthorize%2Fcontinue%3Frequest%3D1"},
+		{true, "", account},
+		{true, next, next},
+	} {
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/auth/slack/callback", nil)
+		if tt.offered {
+			r.Header.Set("Cookie", PasskeyOfferedCookie+"=1")
+		}
+		if got := afterSlack(r, tt.next, account); got != tt.want {
+			t.Errorf("offered=%v next=%q: %s, want %s", tt.offered, tt.next, got, tt.want)
+		}
+	}
+}

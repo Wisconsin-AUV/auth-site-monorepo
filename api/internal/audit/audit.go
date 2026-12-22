@@ -45,6 +45,7 @@ const (
 	UserDelete          = "user.delete"
 	UserDisable         = "user.disable"
 	UserEnable          = "user.enable"
+	UserPasskeyRemove   = auth.AuditPasskeyRemove
 	UserPassword        = "user.password"
 	UserPasswordReset   = "user.password_reset"
 	UserSignOut         = "user.sign_out"

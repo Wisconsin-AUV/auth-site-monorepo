@@ -23,6 +23,9 @@ const (
 	// the login page can point it out.
 	LastLoginCookie = "auth_last_login"
 	lastLoginTTL    = 365 * 24 * time.Hour
+	// PasskeyOfferedCookie is set by the sign-in pages once this browser doesn't
+	// need to be offered a passkey.
+	PasskeyOfferedCookie = "auth_passkey_offered" //nolint:gosec // the name of a cookie
 )
 
 // How someone signed in. The web app reads these from LastLoginCookie.
@@ -30,6 +33,7 @@ const (
 	MethodPassword = "password"
 	MethodCode     = "code"
 	MethodSlack    = "slack"
+	MethodPasskey  = "passkey"
 )
 
 type Session struct {
@@ -115,6 +119,14 @@ const maxIDSessions = 10
 
 // maxUserAgent keeps a client from storing an arbitrarily long header.
 const maxUserAgent = 512
+
+func storedUserAgent(ctx context.Context) string {
+	ua := userAgent(ctx)
+	if len(ua) > maxUserAgent {
+		ua = ua[:maxUserAgent]
+	}
+	return strings.ToValidUTF8(ua, "")
+}
 
 // LookupSessions finds the session for a token hash on the site being asked,
 // and marks it seen from the caller's address every few minutes.
@@ -235,11 +247,7 @@ func (c Cookies) StartSession(ctx context.Context, q *db.Queries, userID uuid.UU
 	if err := q.DeleteExpiredSessions(ctx); err != nil {
 		return nil, fmt.Errorf("delete expired sessions: %w", err)
 	}
-	ua := userAgent(ctx)
-	if len(ua) > maxUserAgent {
-		ua = ua[:maxUserAgent]
-	}
-	ua = strings.ToValidUTF8(ua, "")
+	ua := storedUserAgent(ctx)
 	var renewed int64
 	if old, ok := SessionFrom(ctx); ok {
 		var err error

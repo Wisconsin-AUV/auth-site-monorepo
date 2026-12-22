@@ -80,11 +80,14 @@ type Notice struct {
 	// By reads like "from 128.104.24.71 (Firefox on macOS)" or "by an admin".
 	By   string
 	Time string
-	// NewEmail is only for EmailChanged, and ResetURL only for PasswordChanged.
-	NewEmail string
-	ResetURL string
-	Team     string
-	Year     int
+	// NewEmail is only for EmailChanged, ResetURL only for PasswordChanged, and
+	// the rest only for PasskeyAdded.
+	NewEmail   string
+	ResetURL   string
+	Passkey    string
+	AccountURL string
+	Team       string
+	Year       int
 }
 
 func PasswordChanged(to string, n Notice) (Message, error) {
@@ -93,6 +96,10 @@ func PasswordChanged(to string, n Notice) (Message, error) {
 
 func EmailChanged(to string, n Notice) (Message, error) {
 	return render(to, "Your Wisconsin AUV email was changed", "email-changed", n)
+}
+
+func PasskeyAdded(to string, n Notice) (Message, error) {
+	return render(to, "A passkey was added to your Wisconsin AUV account", "passkey-added", n)
 }
 
 // Test fills in the template for an email an admin sends to check email works.

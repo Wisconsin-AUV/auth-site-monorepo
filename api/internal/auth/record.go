@@ -13,6 +13,10 @@ import (
 // What people do to their own accounts, as the audit log names it. The audit
 // package has the rest, and imports this one.
 const (
+	// AuditPasskeyAdd and AuditPasskeyRemove are also what admins do.
+	AuditPasskeyAdd    = "user.passkey_add"
+	AuditPasskeyRemove = "user.passkey_remove" //nolint:gosec // the name of an action
+
 	auditPassword    = "user.password" //nolint:gosec // the name of an action
 	auditProfile     = "user.profile"
 	auditSignUp      = "user.sign_up"

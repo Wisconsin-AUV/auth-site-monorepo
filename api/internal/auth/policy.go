@@ -36,6 +36,11 @@ var policies = map[Site]map[string]access{
 		authv1connect.AuthServiceSignInWithCodeProcedure:       public,
 		authv1connect.InviteServiceCheckInviteProcedure:        public,
 
+		authv1connect.PasskeyServiceStartPasskeySignInProcedure:  public,
+		authv1connect.PasskeyServiceFinishPasskeySignInProcedure: public,
+		authv1connect.PasskeyServiceStartPasskeySetupProcedure:   signedIn,
+		authv1connect.PasskeyServiceFinishPasskeySetupProcedure:  signedIn,
+
 		// Only served on localhost. See config.TestAccounts.
 		authv1connect.TestAccountServiceListTestRolesProcedure:       public,
 		authv1connect.TestAccountServiceSignInAsTestAccountProcedure: public,
@@ -58,6 +63,8 @@ var policies = map[Site]map[string]access{
 		authv1connect.AppServiceListMyAppsProcedure:            signedIn,
 		authv1connect.SessionServiceListMySessionsProcedure:    signedIn,
 		authv1connect.SessionServiceRevokeMySessionProcedure:   signedIn,
+		authv1connect.PasskeyServiceListMyPasskeysProcedure:    signedIn,
+		authv1connect.PasskeyServiceRemoveMyPasskeyProcedure:   signedIn,
 
 		authv1connect.SessionServiceListSessionsProcedure:  admin,
 		authv1connect.SessionServiceRevokeSessionProcedure: recentAdmin,
@@ -70,6 +77,8 @@ var policies = map[Site]map[string]access{
 		authv1connect.UserServiceDeactivateUserProcedure:    recentAdmin,
 		authv1connect.UserServiceReactivateUserProcedure:    recentAdmin,
 		authv1connect.UserServiceSendPasswordResetProcedure: recentAdmin,
+		authv1connect.UserServiceListUserPasskeysProcedure:  admin,
+		authv1connect.UserServiceRemoveUserPasskeyProcedure: recentAdmin,
 
 		authv1connect.AppServiceListAppsProcedure:        admin,
 		authv1connect.AppServiceGetAppProcedure:          admin,

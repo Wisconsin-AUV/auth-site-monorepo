@@ -204,6 +204,28 @@ type InviteUse struct {
 	UsedAt   pgtype.Timestamptz `json:"used_at"`
 }
 
+type Passkey struct {
+	ID             uuid.UUID          `json:"id"`
+	UserID         uuid.UUID          `json:"user_id"`
+	CredentialID   []byte             `json:"credential_id"`
+	PublicKey      []byte             `json:"public_key"`
+	Aaguid         uuid.UUID          `json:"aaguid"`
+	Transports     []string           `json:"transports"`
+	SignCount      int64              `json:"sign_count"`
+	BackupEligible bool               `json:"backup_eligible"`
+	BackedUp       bool               `json:"backed_up"`
+	UserAgent      string             `json:"user_agent"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	LastUsedAt     pgtype.Timestamptz `json:"last_used_at"`
+}
+
+type PasskeyRequest struct {
+	ID        uuid.UUID          `json:"id"`
+	UserID    pgtype.UUID        `json:"user_id"`
+	Data      []byte             `json:"data"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+}
+
 type Password struct {
 	UserID    uuid.UUID          `json:"user_id"`
 	Hash      string             `json:"hash"`

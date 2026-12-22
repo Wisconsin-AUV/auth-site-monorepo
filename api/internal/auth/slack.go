@@ -248,7 +248,19 @@ func (s *Slack) Callback(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, cookie)
 	http.SetCookie(w, s.cookies.LastLogin(MethodSlack))
-	http.Redirect(w, r, cmp.Or(next, cfg.AccountURL+"/"), http.StatusFound)
+	http.Redirect(w, r, afterSlack(r, next, cfg.AccountURL+"/"), http.StatusFound)
+}
+
+// afterSlack is where to go once signed in. The sign-in page moves on by itself,
+// but may offer to add a passkey first.
+func afterSlack(r *http.Request, next, account string) string {
+	if _, err := r.Cookie(PasskeyOfferedCookie); err == nil {
+		return cmp.Or(next, account)
+	}
+	if next == "" {
+		return "/login"
+	}
+	return "/login?" + url.Values{"next": {next}}.Encode()
 }
 
 func (s *Slack) stateCookie(value string, maxAge int) *http.Cookie {

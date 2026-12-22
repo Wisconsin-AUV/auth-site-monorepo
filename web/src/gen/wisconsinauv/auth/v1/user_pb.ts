@@ -6,13 +6,15 @@ import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegen
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { Passkey } from "./passkey_pb";
+import { file_wisconsinauv_auth_v1_passkey } from "./passkey_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file wisconsinauv/auth/v1/user.proto.
  */
 export const file_wisconsinauv_auth_v1_user: GenFile = /*@__PURE__*/
-  fileDesc("Ch93aXNjb25zaW5hdXYvYXV0aC92MS91c2VyLnByb3RvEhR3aXNjb25zaW5hdXYuYXV0aC52MSK5AgoEVXNlchIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCHVzZXJuYW1lGAMgASgJEg0KBWVtYWlsGAQgASgJEg0KBWFkbWluGAUgASgIEhAKCGRpc2FibGVkGAYgASgIEhQKDGhhc19wYXNzd29yZBgHIAEoCBIUCgxzbGFja19saW5rZWQYCCABKAgSLgoKY3JlYXRlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMQoNbGFzdF9sb2dpbl9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFgoOZW1haWxfdmVyaWZpZWQYCyABKAgSFQoNcGVuZGluZ19lbWFpbBgMIAEoCRIXCg9hY3RpdmVfc2Vzc2lvbnMYDSABKAUiZQoHUHJvZmlsZRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCHVzZXJuYW1lGAMgASgJEi4KCmNyZWF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIiEKBUdyb3VwEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkiEgoQTGlzdFVzZXJzUmVxdWVzdCI+ChFMaXN0VXNlcnNSZXNwb25zZRIpCgV1c2VycxgBIAMoCzIaLndpc2NvbnNpbmF1di5hdXRoLnYxLlVzZXIiNgoWU2V0VXNlclBhc3N3b3JkUmVxdWVzdBIKCgJpZBgBIAEoCRIQCghwYXNzd29yZBgCIAEoCSIZChdTZXRVc2VyUGFzc3dvcmRSZXNwb25zZSIfChFEZWxldGVVc2VyUmVxdWVzdBIKCgJpZBgBIAEoCSIUChJEZWxldGVVc2VyUmVzcG9uc2UiIAoSU2lnbk91dFVzZXJSZXF1ZXN0EgoKAmlkGAEgASgJIhUKE1NpZ25PdXRVc2VyUmVzcG9uc2UiNQoYTWFya0VtYWlsVmVyaWZpZWRSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBWVtYWlsGAIgASgJIkUKGU1hcmtFbWFpbFZlcmlmaWVkUmVzcG9uc2USKAoEdXNlchgBIAEoCzIaLndpc2NvbnNpbmF1di5hdXRoLnYxLlVzZXIiIwoVRGVhY3RpdmF0ZVVzZXJSZXF1ZXN0EgoKAmlkGAEgASgJIloKFkRlYWN0aXZhdGVVc2VyUmVzcG9uc2USKAoEdXNlchgBIAEoCzIaLndpc2NvbnNpbmF1di5hdXRoLnYxLlVzZXISFgoOc2Vzc2lvbnNfZW5kZWQYAiABKAMiIwoVUmVhY3RpdmF0ZVVzZXJSZXF1ZXN0EgoKAmlkGAEgASgJIkIKFlJlYWN0aXZhdGVVc2VyUmVzcG9uc2USKAoEdXNlchgBIAEoCzIaLndpc2NvbnNpbmF1di5hdXRoLnYxLlVzZXIiJgoYU2VuZFBhc3N3b3JkUmVzZXRSZXF1ZXN0EgoKAmlkGAEgASgJIhsKGVNlbmRQYXNzd29yZFJlc2V0UmVzcG9uc2Uy9gYKC1VzZXJTZXJ2aWNlEl4KCUxpc3RVc2VycxImLndpc2NvbnNpbmF1di5hdXRoLnYxLkxpc3RVc2Vyc1JlcXVlc3QaJy53aXNjb25zaW5hdXYuYXV0aC52MS5MaXN0VXNlcnNSZXNwb25zZSIAEnAKD1NldFVzZXJQYXNzd29yZBIsLndpc2NvbnNpbmF1di5hdXRoLnYxLlNldFVzZXJQYXNzd29yZFJlcXVlc3QaLS53aXNjb25zaW5hdXYuYXV0aC52MS5TZXRVc2VyUGFzc3dvcmRSZXNwb25zZSIAEmEKCkRlbGV0ZVVzZXISJy53aXNjb25zaW5hdXYuYXV0aC52MS5EZWxldGVVc2VyUmVxdWVzdBooLndpc2NvbnNpbmF1di5hdXRoLnYxLkRlbGV0ZVVzZXJSZXNwb25zZSIAEmQKC1NpZ25PdXRVc2VyEigud2lzY29uc2luYXV2LmF1dGgudjEuU2lnbk91dFVzZXJSZXF1ZXN0Gikud2lzY29uc2luYXV2LmF1dGgudjEuU2lnbk91dFVzZXJSZXNwb25zZSIAEnYKEU1hcmtFbWFpbFZlcmlmaWVkEi4ud2lzY29uc2luYXV2LmF1dGgudjEuTWFya0VtYWlsVmVyaWZpZWRSZXF1ZXN0Gi8ud2lzY29uc2luYXV2LmF1dGgudjEuTWFya0VtYWlsVmVyaWZpZWRSZXNwb25zZSIAEm0KDkRlYWN0aXZhdGVVc2VyEisud2lzY29uc2luYXV2LmF1dGgudjEuRGVhY3RpdmF0ZVVzZXJSZXF1ZXN0Giwud2lzY29uc2luYXV2LmF1dGgudjEuRGVhY3RpdmF0ZVVzZXJSZXNwb25zZSIAEm0KDlJlYWN0aXZhdGVVc2VyEisud2lzY29uc2luYXV2LmF1dGgudjEuUmVhY3RpdmF0ZVVzZXJSZXF1ZXN0Giwud2lzY29uc2luYXV2LmF1dGgudjEuUmVhY3RpdmF0ZVVzZXJSZXNwb25zZSIAEnYKEVNlbmRQYXNzd29yZFJlc2V0Ei4ud2lzY29uc2luYXV2LmF1dGgudjEuU2VuZFBhc3N3b3JkUmVzZXRSZXF1ZXN0Gi8ud2lzY29uc2luYXV2LmF1dGgudjEuU2VuZFBhc3N3b3JkUmVzZXRSZXNwb25zZSIAQugBChhjb20ud2lzY29uc2luYXV2LmF1dGgudjFCCVVzZXJQcm90b1ABWk9naXRodWIuY29tL1dpc2NvbnNpbi1BVVYvYXV0aC1zaXRlLW1vbm9yZXBvL2FwaS9nZW4vd2lzY29uc2luYXV2L2F1dGgvdjE7YXV0aHYxogIDV0FYqgIUV2lzY29uc2luYXV2LkF1dGguVjHKAhRXaXNjb25zaW5hdXZcQXV0aFxWMeICIFdpc2NvbnNpbmF1dlxBdXRoXFYxXEdQQk1ldGFkYXRh6gIWV2lzY29uc2luYXV2OjpBdXRoOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("Ch93aXNjb25zaW5hdXYvYXV0aC92MS91c2VyLnByb3RvEhR3aXNjb25zaW5hdXYuYXV0aC52MSLOAgoEVXNlchIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCHVzZXJuYW1lGAMgASgJEg0KBWVtYWlsGAQgASgJEg0KBWFkbWluGAUgASgIEhAKCGRpc2FibGVkGAYgASgIEhQKDGhhc19wYXNzd29yZBgHIAEoCBIUCgxzbGFja19saW5rZWQYCCABKAgSLgoKY3JlYXRlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMQoNbGFzdF9sb2dpbl9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFgoOZW1haWxfdmVyaWZpZWQYCyABKAgSFQoNcGVuZGluZ19lbWFpbBgMIAEoCRIXCg9hY3RpdmVfc2Vzc2lvbnMYDSABKAUSEwoLaGFzX3Bhc3NrZXkYDiABKAgiZQoHUHJvZmlsZRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCHVzZXJuYW1lGAMgASgJEi4KCmNyZWF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIiEKBUdyb3VwEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkiEgoQTGlzdFVzZXJzUmVxdWVzdCI+ChFMaXN0VXNlcnNSZXNwb25zZRIpCgV1c2VycxgBIAMoCzIaLndpc2NvbnNpbmF1di5hdXRoLnYxLlVzZXIiNgoWU2V0VXNlclBhc3N3b3JkUmVxdWVzdBIKCgJpZBgBIAEoCRIQCghwYXNzd29yZBgCIAEoCSIZChdTZXRVc2VyUGFzc3dvcmRSZXNwb25zZSIfChFEZWxldGVVc2VyUmVxdWVzdBIKCgJpZBgBIAEoCSIUChJEZWxldGVVc2VyUmVzcG9uc2UiIAoSU2lnbk91dFVzZXJSZXF1ZXN0EgoKAmlkGAEgASgJIhUKE1NpZ25PdXRVc2VyUmVzcG9uc2UiNQoYTWFya0VtYWlsVmVyaWZpZWRSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBWVtYWlsGAIgASgJIkUKGU1hcmtFbWFpbFZlcmlmaWVkUmVzcG9uc2USKAoEdXNlchgBIAEoCzIaLndpc2NvbnNpbmF1di5hdXRoLnYxLlVzZXIiIwoVRGVhY3RpdmF0ZVVzZXJSZXF1ZXN0EgoKAmlkGAEgASgJIloKFkRlYWN0aXZhdGVVc2VyUmVzcG9uc2USKAoEdXNlchgBIAEoCzIaLndpc2NvbnNpbmF1di5hdXRoLnYxLlVzZXISFgoOc2Vzc2lvbnNfZW5kZWQYAiABKAMiIwoVUmVhY3RpdmF0ZVVzZXJSZXF1ZXN0EgoKAmlkGAEgASgJIkIKFlJlYWN0aXZhdGVVc2VyUmVzcG9uc2USKAoEdXNlchgBIAEoCzIaLndpc2NvbnNpbmF1di5hdXRoLnYxLlVzZXIiJgoYU2VuZFBhc3N3b3JkUmVzZXRSZXF1ZXN0EgoKAmlkGAEgASgJIhsKGVNlbmRQYXNzd29yZFJlc2V0UmVzcG9uc2UiKgoXTGlzdFVzZXJQYXNza2V5c1JlcXVlc3QSDwoHdXNlcl9pZBgBIAEoCSJLChhMaXN0VXNlclBhc3NrZXlzUmVzcG9uc2USLwoIcGFzc2tleXMYASADKAsyHS53aXNjb25zaW5hdXYuYXV0aC52MS5QYXNza2V5Ij8KGFJlbW92ZVVzZXJQYXNza2V5UmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJEhIKCnBhc3NrZXlfaWQYAiABKAkiGwoZUmVtb3ZlVXNlclBhc3NrZXlSZXNwb25zZTLjCAoLVXNlclNlcnZpY2USXgoJTGlzdFVzZXJzEiYud2lzY29uc2luYXV2LmF1dGgudjEuTGlzdFVzZXJzUmVxdWVzdBonLndpc2NvbnNpbmF1di5hdXRoLnYxLkxpc3RVc2Vyc1Jlc3BvbnNlIgAScAoPU2V0VXNlclBhc3N3b3JkEiwud2lzY29uc2luYXV2LmF1dGgudjEuU2V0VXNlclBhc3N3b3JkUmVxdWVzdBotLndpc2NvbnNpbmF1di5hdXRoLnYxLlNldFVzZXJQYXNzd29yZFJlc3BvbnNlIgASYQoKRGVsZXRlVXNlchInLndpc2NvbnNpbmF1di5hdXRoLnYxLkRlbGV0ZVVzZXJSZXF1ZXN0Gigud2lzY29uc2luYXV2LmF1dGgudjEuRGVsZXRlVXNlclJlc3BvbnNlIgASZAoLU2lnbk91dFVzZXISKC53aXNjb25zaW5hdXYuYXV0aC52MS5TaWduT3V0VXNlclJlcXVlc3QaKS53aXNjb25zaW5hdXYuYXV0aC52MS5TaWduT3V0VXNlclJlc3BvbnNlIgASdgoRTWFya0VtYWlsVmVyaWZpZWQSLi53aXNjb25zaW5hdXYuYXV0aC52MS5NYXJrRW1haWxWZXJpZmllZFJlcXVlc3QaLy53aXNjb25zaW5hdXYuYXV0aC52MS5NYXJrRW1haWxWZXJpZmllZFJlc3BvbnNlIgASbQoORGVhY3RpdmF0ZVVzZXISKy53aXNjb25zaW5hdXYuYXV0aC52MS5EZWFjdGl2YXRlVXNlclJlcXVlc3QaLC53aXNjb25zaW5hdXYuYXV0aC52MS5EZWFjdGl2YXRlVXNlclJlc3BvbnNlIgASbQoOUmVhY3RpdmF0ZVVzZXISKy53aXNjb25zaW5hdXYuYXV0aC52MS5SZWFjdGl2YXRlVXNlclJlcXVlc3QaLC53aXNjb25zaW5hdXYuYXV0aC52MS5SZWFjdGl2YXRlVXNlclJlc3BvbnNlIgASdgoRU2VuZFBhc3N3b3JkUmVzZXQSLi53aXNjb25zaW5hdXYuYXV0aC52MS5TZW5kUGFzc3dvcmRSZXNldFJlcXVlc3QaLy53aXNjb25zaW5hdXYuYXV0aC52MS5TZW5kUGFzc3dvcmRSZXNldFJlc3BvbnNlIgAScwoQTGlzdFVzZXJQYXNza2V5cxItLndpc2NvbnNpbmF1di5hdXRoLnYxLkxpc3RVc2VyUGFzc2tleXNSZXF1ZXN0Gi4ud2lzY29uc2luYXV2LmF1dGgudjEuTGlzdFVzZXJQYXNza2V5c1Jlc3BvbnNlIgASdgoRUmVtb3ZlVXNlclBhc3NrZXkSLi53aXNjb25zaW5hdXYuYXV0aC52MS5SZW1vdmVVc2VyUGFzc2tleVJlcXVlc3QaLy53aXNjb25zaW5hdXYuYXV0aC52MS5SZW1vdmVVc2VyUGFzc2tleVJlc3BvbnNlIgBC6AEKGGNvbS53aXNjb25zaW5hdXYuYXV0aC52MUIJVXNlclByb3RvUAFaT2dpdGh1Yi5jb20vV2lzY29uc2luLUFVVi9hdXRoLXNpdGUtbW9ub3JlcG8vYXBpL2dlbi93aXNjb25zaW5hdXYvYXV0aC92MTthdXRodjGiAgNXQViqAhRXaXNjb25zaW5hdXYuQXV0aC5WMcoCFFdpc2NvbnNpbmF1dlxBdXRoXFYx4gIgV2lzY29uc2luYXV2XEF1dGhcVjFcR1BCTWV0YWRhdGHqAhZXaXNjb25zaW5hdXY6OkF1dGg6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_wisconsinauv_auth_v1_passkey]);
 
 /**
  * @generated from message wisconsinauv.auth.v1.User
@@ -90,6 +92,11 @@ export type User = Message<"wisconsinauv.auth.v1.User"> & {
    * @generated from field: int32 active_sessions = 13;
    */
   activeSessions: number;
+
+  /**
+   * @generated from field: bool has_passkey = 14;
+   */
+  hasPasskey: boolean;
 };
 
 /**
@@ -431,6 +438,75 @@ export const SendPasswordResetResponseSchema: GenMessage<SendPasswordResetRespon
   messageDesc(file_wisconsinauv_auth_v1_user, 18);
 
 /**
+ * @generated from message wisconsinauv.auth.v1.ListUserPasskeysRequest
+ */
+export type ListUserPasskeysRequest = Message<"wisconsinauv.auth.v1.ListUserPasskeysRequest"> & {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId: string;
+};
+
+/**
+ * Describes the message wisconsinauv.auth.v1.ListUserPasskeysRequest.
+ * Use `create(ListUserPasskeysRequestSchema)` to create a new message.
+ */
+export const ListUserPasskeysRequestSchema: GenMessage<ListUserPasskeysRequest> = /*@__PURE__*/
+  messageDesc(file_wisconsinauv_auth_v1_user, 19);
+
+/**
+ * @generated from message wisconsinauv.auth.v1.ListUserPasskeysResponse
+ */
+export type ListUserPasskeysResponse = Message<"wisconsinauv.auth.v1.ListUserPasskeysResponse"> & {
+  /**
+   * @generated from field: repeated wisconsinauv.auth.v1.Passkey passkeys = 1;
+   */
+  passkeys: Passkey[];
+};
+
+/**
+ * Describes the message wisconsinauv.auth.v1.ListUserPasskeysResponse.
+ * Use `create(ListUserPasskeysResponseSchema)` to create a new message.
+ */
+export const ListUserPasskeysResponseSchema: GenMessage<ListUserPasskeysResponse> = /*@__PURE__*/
+  messageDesc(file_wisconsinauv_auth_v1_user, 20);
+
+/**
+ * @generated from message wisconsinauv.auth.v1.RemoveUserPasskeyRequest
+ */
+export type RemoveUserPasskeyRequest = Message<"wisconsinauv.auth.v1.RemoveUserPasskeyRequest"> & {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId: string;
+
+  /**
+   * @generated from field: string passkey_id = 2;
+   */
+  passkeyId: string;
+};
+
+/**
+ * Describes the message wisconsinauv.auth.v1.RemoveUserPasskeyRequest.
+ * Use `create(RemoveUserPasskeyRequestSchema)` to create a new message.
+ */
+export const RemoveUserPasskeyRequestSchema: GenMessage<RemoveUserPasskeyRequest> = /*@__PURE__*/
+  messageDesc(file_wisconsinauv_auth_v1_user, 21);
+
+/**
+ * @generated from message wisconsinauv.auth.v1.RemoveUserPasskeyResponse
+ */
+export type RemoveUserPasskeyResponse = Message<"wisconsinauv.auth.v1.RemoveUserPasskeyResponse"> & {
+};
+
+/**
+ * Describes the message wisconsinauv.auth.v1.RemoveUserPasskeyResponse.
+ * Use `create(RemoveUserPasskeyResponseSchema)` to create a new message.
+ */
+export const RemoveUserPasskeyResponseSchema: GenMessage<RemoveUserPasskeyResponse> = /*@__PURE__*/
+  messageDesc(file_wisconsinauv_auth_v1_user, 22);
+
+/**
  * UserService is for admins managing accounts.
  *
  * @generated from service wisconsinauv.auth.v1.UserService
@@ -510,6 +586,24 @@ export const UserService: GenService<{
     methodKind: "unary";
     input: typeof SendPasswordResetRequestSchema;
     output: typeof SendPasswordResetResponseSchema;
+  },
+  /**
+   * @generated from rpc wisconsinauv.auth.v1.UserService.ListUserPasskeys
+   */
+  listUserPasskeys: {
+    methodKind: "unary";
+    input: typeof ListUserPasskeysRequestSchema;
+    output: typeof ListUserPasskeysResponseSchema;
+  },
+  /**
+   * RemoveUserPasskey leaves the user's sessions alone.
+   *
+   * @generated from rpc wisconsinauv.auth.v1.UserService.RemoveUserPasskey
+   */
+  removeUserPasskey: {
+    methodKind: "unary";
+    input: typeof RemoveUserPasskeyRequestSchema;
+    output: typeof RemoveUserPasskeyResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_wisconsinauv_auth_v1_user, 0);

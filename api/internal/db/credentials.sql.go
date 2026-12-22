@@ -78,19 +78,26 @@ const getUserDetails = `-- name: GetUserDetails :one
 SELECT
     is_admin($1) AS admin,
     EXISTS (SELECT 1 FROM passwords p WHERE p.user_id = $1) AS has_password,
-    EXISTS (SELECT 1 FROM identities i WHERE i.user_id = $1 AND i.provider = 'slack') AS slack_linked
+    EXISTS (SELECT 1 FROM identities i WHERE i.user_id = $1 AND i.provider = 'slack') AS slack_linked,
+    EXISTS (SELECT 1 FROM passkeys k WHERE k.user_id = $1) AS has_passkey
 `
 
 type GetUserDetailsRow struct {
 	Admin       bool `json:"admin"`
 	HasPassword bool `json:"has_password"`
 	SlackLinked bool `json:"slack_linked"`
+	HasPasskey  bool `json:"has_passkey"`
 }
 
 func (q *Queries) GetUserDetails(ctx context.Context, userID uuid.UUID) (GetUserDetailsRow, error) {
 	row := q.db.QueryRow(ctx, getUserDetails, userID)
 	var i GetUserDetailsRow
-	err := row.Scan(&i.Admin, &i.HasPassword, &i.SlackLinked)
+	err := row.Scan(
+		&i.Admin,
+		&i.HasPassword,
+		&i.SlackLinked,
+		&i.HasPasskey,
+	)
 	return i, err
 }
 

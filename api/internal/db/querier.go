@@ -37,6 +37,8 @@ type Querier interface {
 	// again since. ID tokens only have the second they signed in.
 	CreateIDSession(ctx context.Context, arg CreateIDSessionParams) (int64, error)
 	CreateInvite(ctx context.Context, arg CreateInviteParams) (Invite, error)
+	CreatePasskey(ctx context.Context, arg CreatePasskeyParams) (Passkey, error)
+	CreatePasskeyRequest(ctx context.Context, arg CreatePasskeyRequestParams) (uuid.UUID, error)
 	CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) error
 	CreateSession(ctx context.Context, arg CreateSessionParams) error
 	CreateSigningKey(ctx context.Context, arg CreateSigningKeyParams) (SigningKey, error)
@@ -55,6 +57,7 @@ type Querier interface {
 	DeleteBackup(ctx context.Context, id int64) (Backup, error)
 	DeleteEmailCode(ctx context.Context, arg DeleteEmailCodeParams) error
 	DeleteExpiredAccessTokens(ctx context.Context) error
+	DeleteExpiredPasskeyRequests(ctx context.Context) error
 	DeleteExpiredSessions(ctx context.Context) error
 	// Nothing else removes these before the session ends. The app doesn't have to be
 	// told, since the newest ones stay.
@@ -69,6 +72,7 @@ type Querier interface {
 	// sign-in that is ending.
 	DeleteOldAuthRequests(ctx context.Context) error
 	DeleteOtherSessions(ctx context.Context, arg DeleteOtherSessionsParams) error
+	DeletePasskey(ctx context.Context, arg DeletePasskeyParams) (Passkey, error)
 	DeletePassword(ctx context.Context, userID uuid.UUID) error
 	DeleteSession(ctx context.Context, id uuid.UUID) error
 	DeleteSessionByID(ctx context.Context, arg DeleteSessionByIDParams) (DeleteSessionByIDRow, error)
@@ -81,6 +85,7 @@ type Querier interface {
 	DeleteUserAccess(ctx context.Context, arg DeleteUserAccessParams) error
 	DeleteUserEmailCodes(ctx context.Context, userID uuid.UUID) error
 	DeleteUserIdentities(ctx context.Context, userID uuid.UUID) error
+	DeleteUserPasskeys(ctx context.Context, userID uuid.UUID) error
 	DeleteUserSessions(ctx context.Context, userID uuid.UUID) error
 	// Rules out the tokens that replaced this one and were never used. Using one
 	// after this counts as reuse.
@@ -109,6 +114,7 @@ type Querier interface {
 	GetOpenAuthRequest(ctx context.Context, id uuid.UUID) (AuthRequest, error)
 	// One person's own setting, whether or not it applies.
 	GetOwnAccess(ctx context.Context, arg GetOwnAccessParams) (GetOwnAccessRow, error)
+	GetPasskeyByCredential(ctx context.Context, credentialID []byte) (Passkey, error)
 	GetPasswordHash(ctx context.Context, userID uuid.UUID) (string, error)
 	GetRefreshTokenAppSession(ctx context.Context, tokenHash []byte) (uuid.UUID, error)
 	GetUser(ctx context.Context, id uuid.UUID) (User, error)
@@ -150,6 +156,7 @@ type Querier interface {
 	ListInviteGroups(ctx context.Context, inviteIds []int64) ([]ListInviteGroupsRow, error)
 	ListInviteUses(ctx context.Context, inviteIds []int64) ([]ListInviteUsesRow, error)
 	ListInvites(ctx context.Context) ([]ListInvitesRow, error)
+	ListPasskeys(ctx context.Context, userID uuid.UUID) ([]Passkey, error)
 	ListSessions(ctx context.Context, arg ListSessionsParams) ([]ListSessionsRow, error)
 	ListSettings(ctx context.Context) ([]ListSettingsRow, error)
 	ListSigningKeys(ctx context.Context) ([]SigningKey, error)
@@ -210,6 +217,7 @@ type Querier interface {
 	SetUserDisabled(ctx context.Context, arg SetUserDisabledParams) (User, error)
 	SignedUpApproved(ctx context.Context, arg SignedUpApprovedParams) (bool, error)
 	StartBackup(ctx context.Context, id int64) (int64, error)
+	TakePasskeyRequest(ctx context.Context, arg TakePasskeyRequestParams) ([]byte, error)
 	TakeSignOuts(ctx context.Context) ([]TakeSignOutsRow, error)
 	TouchLogin(ctx context.Context, id uuid.UUID) error
 	UpdateApp(ctx context.Context, arg UpdateAppParams) (App, error)
@@ -223,6 +231,7 @@ type Querier interface {
 	// Counts a use only while the invite is live. The row stays locked until the
 	// sign-up commits, so two sign-ups can't share the last use.
 	UseInvite(ctx context.Context, tokenHash []byte) (Invite, error)
+	UsePasskey(ctx context.Context, arg UsePasskeyParams) (Passkey, error)
 	UsernameExists(ctx context.Context, username string) (bool, error)
 	VerifyUserEmail(ctx context.Context, arg VerifyUserEmailParams) (User, error)
 	// Waits for sign-ups that are using an invite to a group with admins. They

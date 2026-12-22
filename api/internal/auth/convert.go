@@ -26,6 +26,7 @@ func toProto(u db.User, d db.GetUserDetailsRow) *authv1.User {
 		Disabled:    u.Disabled,
 		HasPassword: d.HasPassword,
 		SlackLinked: d.SlackLinked,
+		HasPasskey:  d.HasPasskey,
 		CreatedAt:   timestamp(u.CreatedAt),
 		LastLoginAt: timestamp(u.LastLoginAt),
 
@@ -45,7 +46,7 @@ func ToProto(ctx context.Context, q *db.Queries, u db.User) (*authv1.User, error
 }
 
 func ListedToProto(r db.ListUsersRow) *authv1.User {
-	u := toProto(r.User, db.GetUserDetailsRow{Admin: r.Admin, HasPassword: r.HasPassword, SlackLinked: r.SlackLinked})
+	u := toProto(r.User, db.GetUserDetailsRow{Admin: r.Admin, HasPassword: r.HasPassword, SlackLinked: r.SlackLinked, HasPasskey: r.HasPasskey})
 	u.ActiveSessions = r.ActiveSessions
 	return u
 }

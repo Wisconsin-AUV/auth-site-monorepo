@@ -492,6 +492,9 @@ func dropSignIns(ctx context.Context, q *db.Queries, id uuid.UUID) error {
 	if err := q.DeleteUserIdentities(ctx, id); err != nil {
 		return fmt.Errorf("delete identities: %w", err)
 	}
+	if err := q.DeleteUserPasskeys(ctx, id); err != nil {
+		return fmt.Errorf("delete passkeys: %w", err)
+	}
 	if err := q.DeleteUserSessions(ctx, id); err != nil {
 		return fmt.Errorf("delete sessions: %w", err)
 	}

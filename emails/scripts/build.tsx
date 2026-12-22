@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { render } from 'react-email'
 import EmailChanged, { emailChangedText } from '../src/email-changed'
 import Invite, { inviteText } from '../src/invite'
+import PasskeyAdded, { passkeyAddedText } from '../src/passkey-added'
 import PasswordChanged, { passwordChangedText } from '../src/password-changed'
 import ResetPassword, { resetPasswordText } from '../src/reset-password'
 import SignInCode, { signInCodeText } from '../src/sign-in-code'
@@ -27,6 +28,7 @@ const notice = {
   year: '{{.Year}}',
 }
 const passwordNotice = { ...notice, resetUrl: '{{.ResetURL}}' }
+const passkeyNotice = { ...notice, passkey: '{{.Passkey}}', accountUrl: '{{.AccountURL}}' }
 const emailNotice = { ...notice, newEmail: '{{.NewEmail}}' }
 const test = { username: '{{.Username}}', team: '{{.Team}}', year: '{{.Year}}' }
 const invite = {
@@ -45,6 +47,7 @@ const templates = {
     passwordChangedText(passwordNotice),
   ],
   'email-changed': [<EmailChanged {...emailNotice} />, emailChangedText(emailNotice)],
+  'passkey-added': [<PasskeyAdded {...passkeyNotice} />, passkeyAddedText(passkeyNotice)],
   'test-email': [<TestEmail {...test} />, testEmailText(test)],
   invite: [<Invite {...invite} />, inviteText(invite)],
 } as const

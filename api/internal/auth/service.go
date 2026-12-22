@@ -24,7 +24,10 @@ import (
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/rpc"
 )
 
-var errBadLogin = connect.NewError(connect.CodeUnauthenticated, errors.New("that username and password don't match. Check both and try again"))
+var (
+	errBadLogin   = connect.NewError(connect.CodeUnauthenticated, errors.New("that username and password don't match. Check both and try again"))
+	errAccountOff = connect.NewError(connect.CodePermissionDenied, errors.New("an admin turned off this account. Ask them if that's a mistake"))
+)
 
 type Options struct {
 	Cookies Cookies
@@ -202,7 +205,7 @@ func (s *Service) Login(ctx context.Context, req *authv1.LoginRequest) (*authv1.
 		return nil, rpc.Internal(err, "lock user")
 	}
 	if user.Disabled {
-		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("an admin turned off this account. Ask them if that's a mistake"))
+		return nil, errAccountOff
 	}
 	if now, err := passwordHash(ctx, q, user.ID); err != nil {
 		return nil, err

@@ -228,6 +228,11 @@ func run() error {
 	handle(authv1connect.NewHealthServiceHandler(health.NewService(version), rpcOpts))
 	authService := auth.NewService(pool, func() auth.Options { return live.Load().auth })
 	handle(authv1connect.NewAuthServiceHandler(authService, rpcOpts))
+	passkeys, err := auth.NewPasskeyService(authService, cfg.PublicURL)
+	if err != nil {
+		return err
+	}
+	handle(authv1connect.NewPasskeyServiceHandler(passkeys, rpcOpts))
 	slack := auth.NewSlack(pool, func() auth.SlackConfig { return live.Load().slack }, cookies)
 	signInMux.HandleFunc("GET /auth/slack/login", slack.Login)
 	signInMux.HandleFunc("GET /auth/slack/callback", slack.Callback)

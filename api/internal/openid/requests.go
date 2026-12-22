@@ -38,6 +38,9 @@ func (s signIn) GetAMR() []string {
 		return []string{"pwd"}
 	case auth.MethodCode:
 		return []string{"otp"}
+	case auth.MethodPasskey:
+		// Every one is unlocked with a PIN, a password, or a fingerprint or face.
+		return []string{"pop", "mfa"}
 	}
 	return nil
 }

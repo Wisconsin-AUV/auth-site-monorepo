@@ -287,6 +287,40 @@ func (s *Service) SendPasswordReset(ctx context.Context, req *authv1.SendPasswor
 	return &authv1.SendPasswordResetResponse{}, nil
 }
 
+func (s *Service) ListUserPasskeys(ctx context.Context, req *authv1.ListUserPasskeysRequest) (*authv1.ListUserPasskeysResponse, error) {
+	id, err := uuid.Parse(req.GetUserId())
+	if err != nil {
+		return nil, rpc.Invalid("invalid user id")
+	}
+	out, err := auth.ListPasskeys(ctx, s.q, id)
+	if err != nil {
+		return nil, err
+	}
+	return &authv1.ListUserPasskeysResponse{Passkeys: out}, nil
+}
+
+func (s *Service) RemoveUserPasskey(ctx context.Context, req *authv1.RemoveUserPasskeyRequest) (*authv1.RemoveUserPasskeyResponse, error) {
+	owner, err := uuid.Parse(req.GetUserId())
+	if err != nil {
+		return nil, rpc.Invalid("invalid user id")
+	}
+	id, err := uuid.Parse(req.GetPasskeyId())
+	if err != nil {
+		return nil, rpc.Invalid("invalid passkey id")
+	}
+	err = s.inTx(ctx, owner, func(q *db.Queries, u db.User) error {
+		p, err := q.DeletePasskey(ctx, db.DeletePasskeyParams{ID: id, UserID: owner})
+		if err != nil {
+			return rpc.DBError(err, "passkey")
+		}
+		return record(ctx, q, audit.UserPasskeyRemove, u, auth.PasskeyDetails(p))
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &authv1.RemoveUserPasskeyResponse{}, nil
+}
+
 // inTx runs fn in a transaction with the user it acts on, locked.
 func (s *Service) inTx(ctx context.Context, id uuid.UUID, fn func(q *db.Queries, u db.User) error) error {
 	tx, err := s.pool.Begin(ctx)

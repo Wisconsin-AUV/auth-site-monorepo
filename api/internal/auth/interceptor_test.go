@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -125,6 +126,13 @@ func TestOnlyThesePoliciesAreBelowAdmin(t *testing.T) {
 		authv1connect.SessionServiceListMySessionsProcedure:  true,
 		authv1connect.SessionServiceRevokeMySessionProcedure: true,
 
+		authv1connect.PasskeyServiceStartPasskeySignInProcedure:  true,
+		authv1connect.PasskeyServiceFinishPasskeySignInProcedure: true,
+		authv1connect.PasskeyServiceStartPasskeySetupProcedure:   true,
+		authv1connect.PasskeyServiceFinishPasskeySetupProcedure:  true,
+		authv1connect.PasskeyServiceListMyPasskeysProcedure:      true,
+		authv1connect.PasskeyServiceRemoveMyPasskeyProcedure:     true,
+
 		authv1connect.TestAccountServiceListTestRolesProcedure:       true,
 		authv1connect.TestAccountServiceSignInAsTestAccountProcedure: true,
 	}
@@ -143,14 +151,17 @@ func TestOnlyThesePoliciesAreBelowAdmin(t *testing.T) {
 // Whoever gets hold of a session on the sign-in site must not be able to do
 // anything as an admin with it, and nobody can start one on the account site.
 func TestSitesOnlyServeTheirOwnProcedures(t *testing.T) {
+	// Browsers only make a passkey on the site it's for.
+	setup := []string{authv1connect.PasskeyServiceStartPasskeySetupProcedure, authv1connect.PasskeyServiceFinishPasskeySetupProcedure}
 	for procedure, need := range policies[SignInSite] {
-		if need <= signedIn {
+		if need <= signedIn && !slices.Contains(setup, procedure) {
 			t.Errorf("%s is on the sign-in site", procedure)
 		}
 	}
 	for _, procedure := range []string{
 		authv1connect.AuthServiceLoginProcedure, authv1connect.AuthServiceRegisterProcedure,
 		authv1connect.AuthServiceSignInWithCodeProcedure, authv1connect.AuthServiceResetPasswordProcedure,
+		authv1connect.PasskeyServiceFinishPasskeySignInProcedure,
 	} {
 		if _, ok := policies[AccountSite][procedure]; ok {
 			t.Errorf("%s is on the account site", procedure)

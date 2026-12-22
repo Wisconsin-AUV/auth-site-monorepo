@@ -413,6 +413,7 @@ const listUsers = `-- name: ListUsers :many
 SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.pending_email, u.disabled, u.created_at, u.last_login_at, is_admin(u.id) AS admin,
     EXISTS (SELECT 1 FROM passwords p WHERE p.user_id = u.id) AS has_password,
     EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id AND i.provider = 'slack') AS slack_linked,
+    EXISTS (SELECT 1 FROM passkeys k WHERE k.user_id = u.id) AS has_passkey,
     (SELECT count(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > now())::int AS active_sessions
 FROM users u
 ORDER BY u.created_at, u.id
@@ -423,6 +424,7 @@ type ListUsersRow struct {
 	Admin          bool  `json:"admin"`
 	HasPassword    bool  `json:"has_password"`
 	SlackLinked    bool  `json:"slack_linked"`
+	HasPasskey     bool  `json:"has_passkey"`
 	ActiveSessions int32 `json:"active_sessions"`
 }
 
@@ -448,6 +450,7 @@ func (q *Queries) ListUsers(ctx context.Context) ([]ListUsersRow, error) {
 			&i.Admin,
 			&i.HasPassword,
 			&i.SlackLinked,
+			&i.HasPasskey,
 			&i.ActiveSessions,
 		); err != nil {
 			return nil, err

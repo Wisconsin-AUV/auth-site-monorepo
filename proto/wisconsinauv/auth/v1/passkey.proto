@@ -1,0 +1,88 @@
+syntax = "proto3";
+
+package wisconsinauv.auth.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// PasskeyService signs people in with passkeys and manages their own. A passkey
+// only works on auth_url, so they're added and used there. Options and
+// credentials are the JSON that browsers use for WebAuthn.
+service PasskeyService {
+  // StartPasskeySignIn works without a username, since the passkey says whose
+  // it is.
+  rpc StartPasskeySignIn(StartPasskeySignInRequest) returns (StartPasskeySignInResponse) {}
+  // FinishPasskeySignIn starts a session. It fails with NotFound for a passkey
+  // that has been removed.
+  rpc FinishPasskeySignIn(FinishPasskeySignInRequest) returns (FinishPasskeySignInResponse) {}
+  // StartPasskeySetup needs a recent sign-in.
+  rpc StartPasskeySetup(StartPasskeySetupRequest) returns (StartPasskeySetupResponse) {}
+  rpc FinishPasskeySetup(FinishPasskeySetupRequest) returns (FinishPasskeySetupResponse) {}
+  rpc ListMyPasskeys(ListMyPasskeysRequest) returns (ListMyPasskeysResponse) {}
+  rpc RemoveMyPasskey(RemoveMyPasskeyRequest) returns (RemoveMyPasskeyResponse) {}
+}
+
+enum PasskeyKind {
+  PASSKEY_KIND_UNSPECIFIED = 0;
+  // Kept by the browser or operating system, and unlocked like the device is.
+  PASSKEY_KIND_BUILT_IN = 1;
+  PASSKEY_KIND_PASSWORD_MANAGER = 2;
+  PASSKEY_KIND_SECURITY_KEY = 3;
+}
+
+message Passkey {
+  string id = 1;
+  // What keeps it, like "Bitwarden", or empty if that's unknown.
+  string provider = 2;
+  PasskeyKind kind = 3;
+  // Its provider copies it to the person's other devices.
+  bool synced = 4;
+  // Browser and OS it was added from, like "Firefox on macOS".
+  string device = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp last_used_at = 7;
+}
+
+message StartPasskeySignInRequest {}
+
+message StartPasskeySignInResponse {
+  string request_id = 1;
+  string options = 2;
+}
+
+message FinishPasskeySignInRequest {
+  string request_id = 1;
+  string credential = 2;
+}
+
+message FinishPasskeySignInResponse {
+  // The one they signed in with.
+  Passkey passkey = 1;
+}
+
+message StartPasskeySetupRequest {}
+
+message StartPasskeySetupResponse {
+  string request_id = 1;
+  string options = 2;
+}
+
+message FinishPasskeySetupRequest {
+  string request_id = 1;
+  string credential = 2;
+}
+
+message FinishPasskeySetupResponse {
+  Passkey passkey = 1;
+}
+
+message ListMyPasskeysRequest {}
+
+message ListMyPasskeysResponse {
+  repeated Passkey passkeys = 1;
+}
+
+message RemoveMyPasskeyRequest {
+  string id = 1;
+}
+
+message RemoveMyPasskeyResponse {}

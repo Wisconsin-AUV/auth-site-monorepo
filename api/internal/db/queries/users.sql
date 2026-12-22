@@ -35,6 +35,7 @@ SELECT EXISTS (SELECT 1 FROM users WHERE username = $1);
 SELECT sqlc.embed(u), is_admin(u.id) AS admin,
     EXISTS (SELECT 1 FROM passwords p WHERE p.user_id = u.id) AS has_password,
     EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id AND i.provider = 'slack') AS slack_linked,
+    EXISTS (SELECT 1 FROM passkeys k WHERE k.user_id = u.id) AS has_passkey,
     (SELECT count(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > now())::int AS active_sessions
 FROM users u
 ORDER BY u.created_at, u.id;

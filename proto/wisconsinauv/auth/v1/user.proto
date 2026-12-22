@@ -3,6 +3,7 @@ syntax = "proto3";
 package wisconsinauv.auth.v1;
 
 import "google/protobuf/timestamp.proto";
+import "wisconsinauv/auth/v1/passkey.proto";
 
 // UserService is for admins managing accounts.
 service UserService {
@@ -21,6 +22,9 @@ service UserService {
   // SendPasswordReset emails the user a password reset code. It fails with
   // FailedPrecondition when the server can't send email.
   rpc SendPasswordReset(SendPasswordResetRequest) returns (SendPasswordResetResponse) {}
+  rpc ListUserPasskeys(ListUserPasskeysRequest) returns (ListUserPasskeysResponse) {}
+  // RemoveUserPasskey leaves the user's sessions alone.
+  rpc RemoveUserPasskey(RemoveUserPasskeyRequest) returns (RemoveUserPasskeyResponse) {}
 }
 
 message User {
@@ -41,6 +45,7 @@ message User {
   string pending_email = 12;
   // Signed-in sessions. Only ListUsers sets it.
   int32 active_sessions = 13;
+  bool has_passkey = 14;
 }
 
 // Profile is the part of a user shown next to what they did.
@@ -116,3 +121,18 @@ message SendPasswordResetRequest {
 }
 
 message SendPasswordResetResponse {}
+
+message ListUserPasskeysRequest {
+  string user_id = 1;
+}
+
+message ListUserPasskeysResponse {
+  repeated Passkey passkeys = 1;
+}
+
+message RemoveUserPasskeyRequest {
+  string user_id = 1;
+  string passkey_id = 2;
+}
+
+message RemoveUserPasskeyResponse {}

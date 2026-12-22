@@ -7,10 +7,12 @@ import (
 	"strings"
 	"testing"
 
+	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
 )
 
@@ -54,6 +56,43 @@ func count(t *testing.T, pool *pgxpool.Pool, query string, args ...any) int {
 		t.Fatal(err)
 	}
 	return n
+}
+
+func TestAdminRemovesPasskey(t *testing.T) {
+	pool := testPool(t)
+	q := db.New(pool)
+	s := NewService(pool, nil)
+	admin, u, other := testUser(t, pool), testUser(t, pool), testUser(t, pool)
+	p, err := q.CreatePasskey(t.Context(), db.CreatePasskeyParams{
+		UserID: u.ID, CredentialID: []byte(uniq()), PublicKey: []byte{}, Transports: []string{"usb"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := func() []*authv1.Passkey {
+		res, err := s.ListUserPasskeys(t.Context(), &authv1.ListUserPasskeysRequest{UserId: u.ID.String()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.GetPasskeys()
+	}
+	if got := list(); len(got) != 1 || got[0].GetKind() != authv1.PasskeyKind_PASSKEY_KIND_SECURITY_KEY {
+		t.Fatalf("passkeys = %v", got)
+	}
+
+	ctx := auth.WithUser(t.Context(), admin)
+	if _, err := s.RemoveUserPasskey(ctx, &authv1.RemoveUserPasskeyRequest{UserId: other.ID.String(), PasskeyId: p.ID.String()}); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("removed through another account: err = %v", err)
+	}
+	if _, err := s.RemoveUserPasskey(ctx, &authv1.RemoveUserPasskeyRequest{UserId: u.ID.String(), PasskeyId: p.ID.String()}); err != nil {
+		t.Fatal(err)
+	}
+	if got := list(); len(got) != 0 {
+		t.Errorf("passkeys = %v", got)
+	}
+	if n := count(t, pool, `SELECT count(*) FROM audit_log WHERE action = 'user.passkey_remove' AND actor = $1 AND target_id = $2 AND details->>'passkey' = 'Security key'`, admin.ID, u.ID.String()); n != 1 {
+		t.Errorf("%d audit entries", n)
+	}
 }
 
 func TestListUsersShowsSignInMethods(t *testing.T) {
