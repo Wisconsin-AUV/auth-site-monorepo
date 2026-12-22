@@ -26,7 +26,7 @@ import {
 import { Description, Field, FieldGroup, Label } from '@/components/ui/Fieldset'
 import { Heading, Subheading } from '@/components/ui/Heading'
 import { Input, InputGroup } from '@/components/ui/Input'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { PageSpinner } from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { Listbox, ListboxLabel, ListboxOption } from '@/components/ui/Listbox'
 import { Switch } from '@/components/ui/Switch'
@@ -71,11 +71,7 @@ const states: Record<InviteState, [string, BadgeColor]> = {
 }
 
 function Loading() {
-  return (
-    <div className="flex justify-center py-16">
-      <LoadingSpinner />
-    </div>
-  )
+  return <PageSpinner />
 }
 
 function Empty({ title, children }: { title: string; children: ReactNode }) {

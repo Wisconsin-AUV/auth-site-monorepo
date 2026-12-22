@@ -8,7 +8,7 @@ import { FormError, QueryError } from '@/components/ui/Callout'
 import { Description, Field, Label } from '@/components/ui/Fieldset'
 import { Subheading } from '@/components/ui/Heading'
 import { Input, InputGroup } from '@/components/ui/Input'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { PageSpinner } from '@/components/ui/LoadingSpinner'
 import { Listbox, ListboxLabel, ListboxOption } from '@/components/ui/Listbox'
 import {
   Table,
@@ -219,9 +219,7 @@ function People({ app }: { app: AppSummary }) {
         </div>
       </div>
       {isPending ? (
-        <div className="flex justify-center py-16">
-          <LoadingSpinner />
-        </div>
+        <PageSpinner />
       ) : error ? (
         <QueryError title="Could not load people" error={error} className="mt-4" />
       ) : people.length === 0 ? (

@@ -1,4 +1,4 @@
-import { useAnimate, useReducedMotion } from 'motion/react'
+import { useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 
 const SHAKE_MS = 400
@@ -7,7 +7,7 @@ const SHAKE_MS = 400
 // the latest shake has played out, for keeping the field red meanwhile.
 export function useShake(shake: number) {
   const [settledShake, setSettledShake] = useState(shake)
-  const [scope, animate] = useAnimate<HTMLDivElement>()
+  const scope = useRef<HTMLDivElement>(null)
   const reduceMotion = useReducedMotion()
 
   // Only a change after mount means a new failure, so a field that remounts
@@ -17,11 +17,14 @@ export function useShake(shake: number) {
     if (shake === lastShake.current) return
     lastShake.current = shake
     if (!reduceMotion) {
-      void animate(scope.current, { x: [0, 5, -4, 4, -2, 0] }, { duration: SHAKE_MS / 1000 })
+      scope.current?.animate?.(
+        { transform: [0, 5, -4, 4, -2, 0].map((x) => `translateX(${x}px)`) },
+        { duration: SHAKE_MS, easing: 'ease-in-out' },
+      )
     }
     const done = setTimeout(() => setSettledShake(shake), SHAKE_MS)
     return () => clearTimeout(done)
-  }, [shake, reduceMotion, animate, scope])
+  }, [shake, reduceMotion])
 
   return { scope, shaking: shake !== settledShake }
 }

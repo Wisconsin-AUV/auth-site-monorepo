@@ -1,7 +1,8 @@
 import { ConnectError } from '@connectrpc/connect'
 import { useMutation, useQuery } from '@connectrpc/connect-query'
 import { EnvelopeIcon, LockClosedIcon } from '@heroicons/react/16/solid'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as m from 'motion/react-m'
 import { useMemo, useState } from 'react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -14,7 +15,7 @@ import {
 import { Description, Field, FieldGroup, LabelRow } from '@/components/ui/Fieldset'
 import { Heading, Subheading } from '@/components/ui/Heading'
 import { Input } from '@/components/ui/Input'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { PageSpinner } from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { Listbox, ListboxLabel, ListboxOption } from '@/components/ui/Listbox'
 import { Switch } from '@/components/ui/Switch'
@@ -262,9 +263,7 @@ export function SettingsPage() {
     <PageContentBlock title="Settings · Admin · Wisconsin AUV Auth">
       <Heading>Settings</Heading>
       {isPending ? (
-        <div className="flex justify-center py-16">
-          <LoadingSpinner />
-        </div>
+        <PageSpinner />
       ) : error ? (
         <QueryError title="Could not load settings" error={error} className="mt-8" />
       ) : (
@@ -307,7 +306,7 @@ export function SettingsPage() {
 
           <AnimatePresence>
             {count > 0 && (
-              <motion.div
+              <m.div
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 16 }}
@@ -331,7 +330,7 @@ export function SettingsPage() {
                     Save
                   </Button>
                 </div>
-              </motion.div>
+              </m.div>
             )}
           </AnimatePresence>
         </form>

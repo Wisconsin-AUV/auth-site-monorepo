@@ -6,7 +6,7 @@ import { SegmentedTabs } from '@/components/SegmentedTabs'
 import { Badge } from '@/components/ui/Badge'
 import { QueryError } from '@/components/ui/Callout'
 import { Heading } from '@/components/ui/Heading'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { PageSpinner } from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { AppService } from '@/gen/wisconsinauv/auth/v1/app_pb'
 import { AppAccessTab } from './AppAccessTab'
@@ -33,9 +33,7 @@ export function AppDetailPage() {
       <BackLink to="/admin/apps">Apps</BackLink>
 
       {isPending ? (
-        <div className="flex justify-center py-16">
-          <LoadingSpinner />
-        </div>
+        <PageSpinner />
       ) : !app ? (
         <QueryError title="Could not load the app" error={error} className="mt-8" />
       ) : (

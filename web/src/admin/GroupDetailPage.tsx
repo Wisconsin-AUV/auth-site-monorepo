@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/Button'
 import { FormError, QueryError } from '@/components/ui/Callout'
 import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog'
 import { Heading, Subheading } from '@/components/ui/Heading'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import LoadingSpinner, { PageSpinner } from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import {
   Table,
@@ -264,9 +264,7 @@ export function GroupDetailPage() {
       <BackLink to="/admin/groups">Groups</BackLink>
 
       {isPending ? (
-        <div className="flex justify-center py-16">
-          <LoadingSpinner />
-        </div>
+        <PageSpinner />
       ) : !data || !group ? (
         <QueryError title="Could not load the group" error={error} className="mt-8" />
       ) : (

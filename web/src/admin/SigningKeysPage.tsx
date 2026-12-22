@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { QueryError } from '@/components/ui/Callout'
 import { Heading } from '@/components/ui/Heading'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { PageSpinner } from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import {
   Table,
@@ -62,9 +62,7 @@ export function SigningKeysPage() {
       </div>
 
       {isPending ? (
-        <div className="flex justify-center py-16">
-          <LoadingSpinner />
-        </div>
+        <PageSpinner />
       ) : error ? (
         <QueryError title="Could not load the signing keys" error={error} className="mt-8" />
       ) : (

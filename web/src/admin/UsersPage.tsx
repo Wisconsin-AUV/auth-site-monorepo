@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/Badge'
 import { QueryError } from '@/components/ui/Callout'
 import { Heading } from '@/components/ui/Heading'
 import { Input, InputGroup } from '@/components/ui/Input'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { PageSpinner } from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import {
   Table,
@@ -68,9 +68,7 @@ export function UsersPage() {
       </div>
 
       {isPending ? (
-        <div className="flex justify-center py-16">
-          <LoadingSpinner />
-        </div>
+        <PageSpinner />
       ) : error ? (
         <QueryError title="Could not load users" error={error} className="mt-8" />
       ) : (

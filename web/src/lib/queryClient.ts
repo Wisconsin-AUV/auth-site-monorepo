@@ -9,7 +9,17 @@ import { GroupService } from '@/gen/wisconsinauv/auth/v1/group_pb'
 import { UserService } from '@/gen/wisconsinauv/auth/v1/user_pb'
 
 export const queryClient = new QueryClient({
-  defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } },
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      retry: 1,
+      // Long enough that opening a page uses what pointing at its link loaded. Changes made here
+      // reload what they affect right away.
+      staleTime: 10_000,
+      // Pages opened before show at once while they refresh.
+      gcTime: 30 * 60_000,
+    },
+  },
 })
 
 export function invalidateService(schema: DescService) {

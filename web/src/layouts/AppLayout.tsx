@@ -6,7 +6,6 @@ import {
   UserCircleIcon,
 } from '@heroicons/react/20/solid'
 import { Outlet } from 'react-router'
-import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Avatar } from '@/components/ui/Avatar'
 import {
   Dropdown,
@@ -17,7 +16,6 @@ import {
   DropdownLabel,
   DropdownMenu,
 } from '@/components/ui/Dropdown'
-import { FlashMessageRender } from '@/components/ui/FlashMessageRender'
 import {
   Navbar,
   NavbarItem,
@@ -25,7 +23,6 @@ import {
   NavbarSection,
   NavbarSpacer,
 } from '@/components/ui/Navbar'
-import ProgressBar from '@/components/ui/ProgressBar'
 import { StackedLayout } from '@/components/ui/StackedLayout'
 import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
 import type { User } from '@/gen/wisconsinauv/auth/v1/user_pb'
@@ -70,19 +67,6 @@ export function UserMenu({ user, anchor }: { user: User; anchor: 'bottom end' | 
         <DropdownLabel>Sign out</DropdownLabel>
       </DropdownItem>
     </DropdownMenu>
-  )
-}
-
-// Toasts, the progress bar, and the password prompt live above every layout so they survive moving
-// between the account page and the admin panel.
-export function AppChrome() {
-  return (
-    <>
-      <ProgressBar />
-      <FlashMessageRender />
-      <ConfirmDialog />
-      <Outlet />
-    </>
   )
 }
 

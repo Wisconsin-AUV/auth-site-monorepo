@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Callout, QueryError } from '@/components/ui/Callout'
 import { Heading, Subheading } from '@/components/ui/Heading'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { PageSpinner } from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import {
   Table,
@@ -58,11 +58,7 @@ function StatusBadge({ status }: { status: BackupStatus }) {
 function Overview({ backups }: { backups: React.ReactNode }) {
   const { data, isPending, error } = useQuery(DatabaseService.method.getDatabase, {})
   if (isPending) {
-    return (
-      <div className="flex justify-center py-16">
-        <LoadingSpinner />
-      </div>
-    )
+    return <PageSpinner />
   }
   if (error) {
     return (
@@ -213,9 +209,7 @@ function Backups() {
           <p className={clsx('mt-4 text-sm/6', muted)}>{sentenceCase(data.unavailable)}</p>
         ))}
       {isPending ? (
-        <div className="flex justify-center py-16">
-          <LoadingSpinner />
-        </div>
+        <PageSpinner />
       ) : error ? (
         <QueryError title="Could not load backups" error={error} className="mt-4" />
       ) : (

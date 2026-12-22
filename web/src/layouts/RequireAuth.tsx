@@ -1,4 +1,5 @@
 import { Outlet, useLocation } from 'react-router'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Leave } from '@/layouts/Leave'
 import { useSession } from '@/lib/auth'
 
@@ -11,5 +12,10 @@ export function RequireAuth() {
     const next = pathname === '/' ? '' : `?next=${encodeURIComponent(pathname + search)}`
     return <Leave to={`/sign-in${next}`} />
   }
-  return <Outlet />
+  return (
+    <>
+      <ConfirmDialog />
+      <Outlet />
+    </>
+  )
 }

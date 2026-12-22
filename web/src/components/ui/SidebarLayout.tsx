@@ -1,4 +1,4 @@
-import { motion } from 'motion/react'
+import * as m from 'motion/react-m'
 import type React from 'react'
 import { useState } from 'react'
 import { MobileSidebar, OpenMenuIcon } from './MobileSidebar'
@@ -15,9 +15,9 @@ export function SidebarLayout({
     <div className="relative isolate flex min-h-svh w-full bg-white max-lg:flex-col lg:bg-zinc-100 dark:bg-zinc-900 dark:lg:bg-zinc-950">
       {/* Sidebar on desktop. layoutScroll has to be on the fixed element itself, or the marker for
           the current page flies off by however far the page was scrolled. */}
-      <motion.div layoutScroll className="fixed inset-y-0 left-0 w-64 max-lg:hidden">
+      <m.div layoutScroll className="fixed inset-y-0 left-0 w-64 max-lg:hidden">
         {sidebar}
-      </motion.div>
+      </m.div>
 
       {/* Sidebar on mobile */}
       <MobileSidebar open={showSidebar} close={() => setShowSidebar(false)}>

@@ -4,7 +4,7 @@ import { AppIcon } from '@/components/AppIcon'
 import { Button } from '@/components/ui/Button'
 import { QueryError } from '@/components/ui/Callout'
 import { Heading, Subheading } from '@/components/ui/Heading'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { PageSpinner } from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { Text } from '@/components/ui/Text'
 import { AppService, type MyApp } from '@/gen/wisconsinauv/auth/v1/app_pb'
@@ -70,9 +70,7 @@ export function MyAppsPage() {
     <PageContentBlock title="Your apps · Wisconsin AUV Auth">
       <Heading>Your apps</Heading>
       {isPending ? (
-        <div className="flex justify-center py-16">
-          <LoadingSpinner />
-        </div>
+        <PageSpinner />
       ) : error ? (
         <QueryError title="Could not load your apps" error={error} className="mt-8" />
       ) : data.apps.length === 0 ? (

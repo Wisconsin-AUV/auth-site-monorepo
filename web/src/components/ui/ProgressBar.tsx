@@ -1,4 +1,5 @@
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as m from 'motion/react-m'
 import { useNavigation } from 'react-router'
 
 // Shows while a page's code loads. The width eases toward the end because the
@@ -10,7 +11,7 @@ export default function ProgressBar() {
     <div className="fixed z-50 h-0.5 w-full">
       <AnimatePresence>
         {loading && (
-          <motion.div
+          <m.div
             className="h-full bg-zinc-900 dark:bg-white"
             initial={{ width: '0%' }}
             animate={{ width: '90%', transition: { delay: 0.15, duration: 5, ease: 'easeOut' } }}

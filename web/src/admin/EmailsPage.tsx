@@ -6,7 +6,7 @@ import { SegmentedTabs } from '@/components/SegmentedTabs'
 import { Button } from '@/components/ui/Button'
 import { QueryError } from '@/components/ui/Callout'
 import { Heading } from '@/components/ui/Heading'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { PageSpinner } from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { Listbox, ListboxLabel, ListboxOption } from '@/components/ui/Listbox'
 import { SettingsCheckService } from '@/gen/wisconsinauv/auth/v1/settings_check_pb'
@@ -36,9 +36,7 @@ export function EmailsPage() {
     <PageContentBlock title="Emails · Admin · Wisconsin AUV Auth">
       <Heading>Emails</Heading>
       {isPending ? (
-        <div className="flex justify-center py-16">
-          <LoadingSpinner />
-        </div>
+        <PageSpinner />
       ) : error ? (
         <QueryError title="Could not render emails" error={error} className="mt-8" />
       ) : email ? (

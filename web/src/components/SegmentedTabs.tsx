@@ -1,5 +1,6 @@
 import { clsx } from 'clsx'
-import { LayoutGroup, motion } from 'motion/react'
+import { LayoutGroup } from 'motion/react'
+import * as m from 'motion/react-m'
 import { useId } from 'react'
 
 export function SegmentedTabs({
@@ -29,7 +30,7 @@ export function SegmentedTabs({
             )}
           >
             {p.key === value && (
-              <motion.span
+              <m.span
                 layoutId="segment-indicator"
                 transition={{ type: 'spring', bounce: 0.15, duration: 0.3 }}
                 className="absolute inset-0 rounded-md bg-white shadow-sm dark:bg-zinc-700"

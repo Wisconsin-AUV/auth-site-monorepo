@@ -1,7 +1,8 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { useMutation } from '@connectrpc/connect-query'
 import { EnvelopeIcon } from '@heroicons/react/24/outline'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as m from 'motion/react-m'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 import { CODE_LENGTH, CodeInput } from '@/components/auth/CodeInput'
@@ -168,9 +169,9 @@ export function LoginPage() {
           </div>
           <AnimatePresence initial={false}>
             {signedOut && !error && !onPasswordStep && (
-              <motion.div key="signed-out" {...besidePassword}>
+              <m.div key="signed-out" {...besidePassword}>
                 <Callout type="success">You’re signed out.</Callout>
-              </motion.div>
+              </m.div>
             )}
           </AnimatePresence>
           {error && <FormError {...error} />}
@@ -191,7 +192,7 @@ export function LoginPage() {
           </Field>
           <AnimatePresence initial={false}>
             {onPasswordStep && (
-              <motion.div key="password" {...revealPassword}>
+              <m.div key="password" {...revealPassword}>
                 <Field>
                   <LabelRow
                     action={
@@ -218,7 +219,7 @@ export function LoginPage() {
                     shake={shake}
                   />
                 </Field>
-              </motion.div>
+              </m.div>
             )}
           </AnimatePresence>
           <div className="relative">
@@ -238,19 +239,19 @@ export function LoginPage() {
           </div>
           <AnimatePresence initial={false}>
             {(slack || data?.emailCodesEnabled) && (
-              <motion.div key="other" {...besidePassword} className="grid grid-cols-1 gap-6">
+              <m.div key="other" {...besidePassword} className="grid grid-cols-1 gap-6">
                 <OrDivider />
                 <div>
                   <AnimatePresence initial={false}>
                     {slack && (
-                      <motion.div key="slack" {...besidePasswordNoGap}>
+                      <m.div key="slack" {...besidePasswordNoGap}>
                         <div className={data.emailCodesEnabled ? 'pb-3' : undefined}>
                           <SlackButton
                             label="Continue with Slack"
                             lastUsed={lastUsed === 'slack'}
                           />
                         </div>
-                      </motion.div>
+                      </m.div>
                     )}
                   </AnimatePresence>
                   {data?.emailCodesEnabled && (
@@ -278,17 +279,17 @@ export function LoginPage() {
                     </div>
                   )}
                 </div>
-              </motion.div>
+              </m.div>
             )}
             {(data?.signupEnabled || data?.approvedSignupOpen) && !onPasswordStep && (
-              <motion.div key="sign-up" {...besidePassword}>
+              <m.div key="sign-up" {...besidePassword}>
                 <Text className="text-center">
                   Don’t have an account?{' '}
                   <BigLink to={withNext('/register', params)}>
                     <Strong>Sign up</Strong>
                   </BigLink>
                 </Text>
-              </motion.div>
+              </m.div>
             )}
           </AnimatePresence>
         </form>

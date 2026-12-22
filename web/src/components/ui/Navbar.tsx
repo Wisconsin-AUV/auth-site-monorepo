@@ -1,5 +1,6 @@
 import * as Headless from '@headlessui/react'
-import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
+import { AnimatePresence, LayoutGroup } from 'motion/react'
+import * as m from 'motion/react-m'
 import React, { forwardRef, useEffect, useId, useState } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import { clsx } from 'clsx'
@@ -94,7 +95,7 @@ export const NavbarItem = forwardRef(function NavbarItem(
     <span className={clsx(className, 'relative')}>
       <AnimatePresence>
         {current && (
-          <motion.span
+          <m.span
             layoutId="current-indicator"
             className={clsx([
               'absolute inset-x-2 -bottom-2.5 h-0.5',
@@ -153,7 +154,7 @@ export const NavbarAlert = forwardRef<HTMLButtonElement, NavbarAlertProps>(
     }, [autoOpen])
 
     return (
-      <motion.div
+      <m.div
         className={clsx(
           'relative flex items-center overflow-hidden rounded-lg p-2 text-base font-medium text-zinc-950 sm:text-sm',
           'dark:text-white dark:hover:bg-white/5',
@@ -164,7 +165,7 @@ export const NavbarAlert = forwardRef<HTMLButtonElement, NavbarAlertProps>(
       >
         <Headless.Button {...props} className="flex cursor-default items-center gap-2" ref={ref}>
           <span className={clsx(['size-6 sm:size-4', flash && 'animate-pulse'])}>{icon}</span>
-          <motion.span
+          <m.span
             initial={{ width: 0, opacity: 0 }}
             animate={{
               width: isExpanded || isHovered ? 'auto' : 0,
@@ -174,9 +175,9 @@ export const NavbarAlert = forwardRef<HTMLButtonElement, NavbarAlertProps>(
             className="overflow-hidden whitespace-nowrap"
           >
             {text}
-          </motion.span>
+          </m.span>
         </Headless.Button>
-      </motion.div>
+      </m.div>
     )
   },
 )

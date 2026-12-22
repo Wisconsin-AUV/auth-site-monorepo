@@ -1,5 +1,6 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { useInfiniteQuery, useQuery } from '@connectrpc/connect-query'
+import { keepPreviousData } from '@tanstack/react-query'
 import { useState } from 'react'
 import { UserLink } from '@/components/UserLink'
 import { Avatar } from '@/components/ui/Avatar'
@@ -7,7 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { QueryError } from '@/components/ui/Callout'
 import { Combobox, ComboboxLabel, ComboboxOption } from '@/components/ui/Combobox'
 import { Heading } from '@/components/ui/Heading'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { PageSpinner } from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import {
   Table,
@@ -19,6 +20,7 @@ import {
 } from '@/components/ui/Table'
 import { AuditService } from '@/gen/wisconsinauv/auth/v1/audit_pb'
 import { summarize } from '@/lib/audit'
+import { auditPages } from '@/lib/pageData'
 import { formatRelative } from '@/lib/format'
 
 const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' })
@@ -39,7 +41,7 @@ export function AuditPage() {
     useInfiniteQuery(
       AuditService.method.listAuditLog,
       { actorId, actionPrefix, pageToken: '' },
-      { pageParamKey: 'pageToken', getNextPageParam: (p) => p.nextPageToken || undefined },
+      { ...auditPages, placeholderData: keepPreviousData },
     )
   const actors = filters.data?.actors ?? []
   const entries = data?.pages.flatMap((p) => p.entries) ?? []
@@ -85,9 +87,7 @@ export function AuditPage() {
       </div>
 
       {isPending ? (
-        <div className="flex justify-center py-16">
-          <LoadingSpinner />
-        </div>
+        <PageSpinner />
       ) : error ? (
         <QueryError title="Could not load the audit log" error={error} className="mt-8" />
       ) : entries.length === 0 ? (

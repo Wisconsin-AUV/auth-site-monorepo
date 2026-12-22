@@ -1,4 +1,5 @@
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence } from 'motion/react'
+import * as m from 'motion/react-m'
 import { useUIStore } from '@/store/useUIStore'
 import { Notification } from './Notification'
 
@@ -14,7 +15,7 @@ export function FlashMessageRender() {
     >
       <AnimatePresence>
         {flashes.map((flash) => (
-          <motion.div
+          <m.div
             key={flash.id}
             layout
             className="flex w-full max-w-sm"
@@ -24,7 +25,7 @@ export function FlashMessageRender() {
             transition={{ duration: 0.2 }}
           >
             <Notification flash={flash} onClose={() => removeFlash(flash.id)} />
-          </motion.div>
+          </m.div>
         ))}
       </AnimatePresence>
     </div>

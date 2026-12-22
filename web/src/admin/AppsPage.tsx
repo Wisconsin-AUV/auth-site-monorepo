@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/Dialog'
 import { FieldGroup } from '@/components/ui/Fieldset'
 import { Heading } from '@/components/ui/Heading'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { PageSpinner } from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import {
   Table,
@@ -126,9 +126,7 @@ export function AppsPage() {
       </div>
 
       {isPending ? (
-        <div className="flex justify-center py-16">
-          <LoadingSpinner />
-        </div>
+        <PageSpinner />
       ) : error ? (
         <QueryError title="Could not load apps" error={error} className="mt-8" />
       ) : data.apps.length === 0 ? (

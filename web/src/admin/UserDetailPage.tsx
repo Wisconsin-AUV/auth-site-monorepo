@@ -13,13 +13,14 @@ import {
   DescriptionTerm,
 } from '@/components/ui/DescriptionList'
 import { Heading, Subheading } from '@/components/ui/Heading'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import LoadingSpinner, { PageSpinner } from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { AuditService } from '@/gen/wisconsinauv/auth/v1/audit_pb'
 import { SessionService } from '@/gen/wisconsinauv/auth/v1/session_pb'
 import { UserService, type User } from '@/gen/wisconsinauv/auth/v1/user_pb'
 import { useUser } from '@/lib/auth'
 import { summarize } from '@/lib/audit'
+import { userActivity } from '@/lib/pageData'
 import { useRevokeSession } from '@/lib/sessions'
 import { UserAccess } from './UserAccess'
 import { UserActions } from './UserActions'
@@ -46,11 +47,10 @@ function Sessions({ user }: { user: User }) {
 }
 
 function Activity({ user }: { user: User }) {
-  const { data, isPending, error } = useQuery(AuditService.method.listAuditLog, {
-    targetType: 'user',
-    targetId: user.id,
-    pageSize: 20,
-  })
+  const { data, isPending, error } = useQuery(
+    AuditService.method.listAuditLog,
+    userActivity(user.id),
+  )
   if (isPending) return <LoadingSpinner className="mt-6 size-6 text-gray-500" />
   if (error) return <QueryError title="Could not load activity" error={error} className="mt-6" />
   if (data.entries.length === 0) {
@@ -89,9 +89,7 @@ export function UserDetailPage() {
       <BackLink to="/admin/users">Users</BackLink>
 
       {isPending ? (
-        <div className="flex justify-center py-16">
-          <LoadingSpinner />
-        </div>
+        <PageSpinner />
       ) : error ? (
         <QueryError title="Could not load the user" error={error} className="mt-8" />
       ) : !user ? (

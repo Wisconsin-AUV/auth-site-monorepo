@@ -18,3 +18,13 @@ export default function LoadingSpinner({ className }: { className?: string }) {
     </svg>
   )
 }
+
+// For a page or tab that is loading. It waits a moment before it shows, since a spinner that flashes
+// by makes a quick load feel slower.
+export function PageSpinner({ className = 'py-16' }: { className?: string }) {
+  return (
+    <div className={clsx(className, 'animate-appear flex items-center justify-center')}>
+      <LoadingSpinner />
+    </div>
+  )
+}

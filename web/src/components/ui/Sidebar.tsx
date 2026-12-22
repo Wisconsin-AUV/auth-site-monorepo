@@ -1,6 +1,7 @@
 import * as Headless from '@headlessui/react'
 import { clsx } from 'clsx'
-import { LayoutGroup, motion } from 'motion/react'
+import { LayoutGroup } from 'motion/react'
+import * as m from 'motion/react-m'
 import React, { forwardRef, useId } from 'react'
 import { NavLink } from 'react-router'
 import { TouchTarget } from './Button'
@@ -28,12 +29,9 @@ export function SidebarHeader({ className, ...props }: React.ComponentPropsWitho
   )
 }
 
-export function SidebarBody({
-  className,
-  ...props
-}: React.ComponentPropsWithoutRef<typeof motion.div>) {
+export function SidebarBody({ className, ...props }: React.ComponentPropsWithoutRef<typeof m.div>) {
   return (
-    <motion.div
+    <m.div
       {...props}
       layoutScroll
       className={clsx(
@@ -128,7 +126,7 @@ export const SidebarItem = forwardRef(function SidebarItem(
   return (
     <span className={clsx(className, 'relative')}>
       {current && (
-        <motion.span
+        <m.span
           layoutId="current-indicator"
           className="absolute inset-y-2 -left-4 w-0.5 rounded-full bg-zinc-950 dark:bg-white"
         />

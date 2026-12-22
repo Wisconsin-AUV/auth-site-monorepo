@@ -13,7 +13,7 @@ import { FormError } from '@/components/ui/Callout'
 import { Description, Field, Label, LabelRow } from '@/components/ui/Fieldset'
 import { Heading } from '@/components/ui/Heading'
 import { Input } from '@/components/ui/Input'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { PageSpinner } from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { Strong, Text } from '@/components/ui/Text'
 import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
@@ -96,11 +96,7 @@ function Register({
   )
 
   if (invite && checked.isPending) {
-    return (
-      <div className="flex justify-center py-16">
-        <LoadingSpinner />
-      </div>
-    )
+    return <PageSpinner />
   }
 
   if (checked.error) {

@@ -1,13 +1,9 @@
 import { useEffect } from 'react'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { PageSpinner } from '@/components/ui/LoadingSpinner'
 import { leaveTo } from '@/lib/leave'
 
 export function FullPageSpinner() {
-  return (
-    <div className="flex h-svh items-center justify-center">
-      <LoadingSpinner />
-    </div>
-  )
+  return <PageSpinner className="h-svh" />
 }
 
 // Loads another page in place of this app.

@@ -22,3 +22,4 @@ All notable changes to this project are documented here. The format follows
 - Emails when your password or email changes
 - On localhost, `AUTH_TEST_ACCOUNTS` adds one-click sign-in as a test account with any of an app's roles, and `/test-accounts` has links for scripts and coding agents
 - The audit log shows sign-ups and what people change on their own accounts
+- Pages load faster: smaller downloads, the session comes with the page, and links load what they open when you point at them
