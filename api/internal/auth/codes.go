@@ -17,10 +17,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
-	"github.com/wauv/krill/api/internal/db"
-	"github.com/wauv/krill/api/internal/email"
-	"github.com/wauv/krill/api/internal/rpc"
+	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/email"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/rpc"
 )
 
 const (
@@ -191,7 +191,7 @@ func (s *Service) SendPasswordReset(ctx context.Context, q *db.Queries, u db.Use
 	return s.sendCode(ctx, q, u, u.Email, purposeReset, true, s.origin(ctx))
 }
 
-func (s *Service) SendVerificationCode(ctx context.Context, req *krillv1.SendVerificationCodeRequest) (*krillv1.SendVerificationCodeResponse, error) {
+func (s *Service) SendVerificationCode(ctx context.Context, req *authv1.SendVerificationCodeRequest) (*authv1.SendVerificationCodeResponse, error) {
 	sess, _ := SessionFrom(ctx)
 	to := verifyTarget(sess.User)
 	if to == "" {
@@ -208,10 +208,10 @@ func (s *Service) SendVerificationCode(ctx context.Context, req *krillv1.SendVer
 	if err := tx.Commit(ctx); err != nil {
 		return nil, rpc.Internal(err, "commit")
 	}
-	return &krillv1.SendVerificationCodeResponse{}, nil
+	return &authv1.SendVerificationCodeResponse{}, nil
 }
 
-func (s *Service) VerifyEmail(ctx context.Context, req *krillv1.VerifyEmailRequest) (*krillv1.VerifyEmailResponse, error) {
+func (s *Service) VerifyEmail(ctx context.Context, req *authv1.VerifyEmailRequest) (*authv1.VerifyEmailResponse, error) {
 	sess, _ := SessionFrom(ctx)
 	code, ok := normalizeCode(req.GetCode())
 	if !ok {
@@ -241,20 +241,24 @@ func (s *Service) VerifyEmail(ctx context.Context, req *krillv1.VerifyEmailReque
 		}
 		return nil, rpc.Internal(err, "verify email")
 	}
+	out, err := ToProto(ctx, q, user)
+	if err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, rpc.Internal(err, "commit")
 	}
-	return &krillv1.VerifyEmailResponse{User: ToProto(user)}, nil
+	return &authv1.VerifyEmailResponse{User: out}, nil
 }
 
-func (s *Service) RequestPasswordReset(ctx context.Context, req *krillv1.RequestPasswordResetRequest) (*krillv1.RequestPasswordResetResponse, error) {
+func (s *Service) RequestPasswordReset(ctx context.Context, req *authv1.RequestPasswordResetRequest) (*authv1.RequestPasswordResetResponse, error) {
 	if err := s.requestCode(ctx, req.GetLogin(), purposeReset); err != nil {
 		return nil, err
 	}
-	return &krillv1.RequestPasswordResetResponse{}, nil
+	return &authv1.RequestPasswordResetResponse{}, nil
 }
 
-func (s *Service) ResetPassword(ctx context.Context, req *krillv1.ResetPasswordRequest) (*krillv1.ResetPasswordResponse, error) {
+func (s *Service) ResetPassword(ctx context.Context, req *authv1.ResetPasswordRequest) (*authv1.ResetPasswordResponse, error) {
 	if err := s.checkCodeFailLimit(ctx); err != nil {
 		return nil, err
 	}
@@ -269,7 +273,7 @@ func (s *Service) ResetPassword(ctx context.Context, req *krillv1.ResetPasswordR
 		return nil, rpc.Internal(err, "hash password")
 	}
 	user, err := s.redeemCode(ctx, req.GetLogin(), req.GetCode(), purposeReset, func(q *db.Queries, id uuid.UUID) error {
-		if _, err := q.SetUserPassword(ctx, db.SetUserPasswordParams{ID: id, PasswordHash: text(hash)}); err != nil {
+		if err := q.SetPassword(ctx, db.SetPasswordParams{UserID: id, Hash: hash}); err != nil {
 			return fmt.Errorf("set password: %w", err)
 		}
 		if err := q.DeleteUserSessions(ctx, id); err != nil {
@@ -281,12 +285,12 @@ func (s *Service) ResetPassword(ctx context.Context, req *krillv1.ResetPasswordR
 		return nil, err
 	}
 	setCookie(ctx, s.opts().Cookies.LastLogin("password"))
-	return &krillv1.ResetPasswordResponse{User: ToProto(user)}, nil
+	return &authv1.ResetPasswordResponse{User: user}, nil
 }
 
 // CheckResetCode lets the reset form confirm the code before asking for a new
 // password. The code stays valid for ResetPassword.
-func (s *Service) CheckResetCode(ctx context.Context, req *krillv1.CheckResetCodeRequest) (*krillv1.CheckResetCodeResponse, error) {
+func (s *Service) CheckResetCode(ctx context.Context, req *authv1.CheckResetCodeRequest) (*authv1.CheckResetCodeResponse, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return nil, rpc.Internal(err, "begin")
@@ -295,23 +299,23 @@ func (s *Service) CheckResetCode(ctx context.Context, req *krillv1.CheckResetCod
 	if _, err := s.matchCode(ctx, tx, req.GetLogin(), req.GetCode(), purposeReset, true); err != nil {
 		return nil, err
 	}
-	return &krillv1.CheckResetCodeResponse{}, nil
+	return &authv1.CheckResetCodeResponse{}, nil
 }
 
-func (s *Service) RequestSignInCode(ctx context.Context, req *krillv1.RequestSignInCodeRequest) (*krillv1.RequestSignInCodeResponse, error) {
+func (s *Service) RequestSignInCode(ctx context.Context, req *authv1.RequestSignInCodeRequest) (*authv1.RequestSignInCodeResponse, error) {
 	if err := s.requestCode(ctx, req.GetLogin(), purposeSignIn); err != nil {
 		return nil, err
 	}
-	return &krillv1.RequestSignInCodeResponse{}, nil
+	return &authv1.RequestSignInCodeResponse{}, nil
 }
 
-func (s *Service) SignInWithCode(ctx context.Context, req *krillv1.SignInWithCodeRequest) (*krillv1.SignInWithCodeResponse, error) {
+func (s *Service) SignInWithCode(ctx context.Context, req *authv1.SignInWithCodeRequest) (*authv1.SignInWithCodeResponse, error) {
 	user, err := s.redeemCode(ctx, req.GetLogin(), req.GetCode(), purposeSignIn, nil)
 	if err != nil {
 		return nil, err
 	}
 	setCookie(ctx, s.opts().Cookies.LastLogin("code"))
-	return &krillv1.SignInWithCodeResponse{User: ToProto(user)}, nil
+	return &authv1.SignInWithCodeResponse{User: user}, nil
 }
 
 // requestCode emails a password reset or sign-in code to the account. It
@@ -361,36 +365,40 @@ func (s *Service) sendAlone(ctx context.Context, user db.User, purpose string, f
 
 // redeemCode checks a code sent by requestCode and signs the account in,
 // running then first in the same transaction.
-func (s *Service) redeemCode(ctx context.Context, login, rawCode, purpose string, then func(q *db.Queries, id uuid.UUID) error) (db.User, error) {
+func (s *Service) redeemCode(ctx context.Context, login, rawCode, purpose string, then func(q *db.Queries, id uuid.UUID) error) (*authv1.User, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return db.User{}, rpc.Internal(err, "begin")
+		return nil, rpc.Internal(err, "begin")
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	user, err := s.matchCode(ctx, tx, login, rawCode, purpose, false)
 	if err != nil {
-		return db.User{}, err
+		return nil, err
 	}
 	q := s.q.WithTx(tx)
 	if then != nil {
 		if err := then(q, user.ID); err != nil {
-			return db.User{}, rpc.Internal(err, "use code")
+			return nil, rpc.Internal(err, "use code")
 		}
 	}
 	// The code proves the email is theirs.
 	if user, err = q.MarkEmailVerified(ctx, user.ID); err != nil {
-		return db.User{}, rpc.Internal(err, "verify email")
+		return nil, rpc.Internal(err, "verify email")
 	}
 	cookie, err := s.opts().Cookies.StartSession(ctx, q, user.ID)
 	if err != nil {
-		return db.User{}, rpc.Internal(err, "start session")
+		return nil, rpc.Internal(err, "start session")
+	}
+	out, err := ToProto(ctx, q, user)
+	if err != nil {
+		return nil, err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return db.User{}, rpc.Internal(err, "commit")
+		return nil, rpc.Internal(err, "commit")
 	}
 	s.accountLimit.clear(strings.ToLower(strings.TrimSpace(login)))
 	setCookie(ctx, cookie)
-	return user, nil
+	return out, nil
 }
 
 // matchCode finds the account a code sent by requestCode belongs to. Every

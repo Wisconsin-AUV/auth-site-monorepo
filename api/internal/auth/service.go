@@ -14,11 +14,11 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
-	"github.com/wauv/krill/api/gen/krill/v1/krillv1connect"
-	"github.com/wauv/krill/api/internal/db"
-	"github.com/wauv/krill/api/internal/email"
-	"github.com/wauv/krill/api/internal/rpc"
+	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1/authv1connect"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/email"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/rpc"
 )
 
 var errBadLogin = connect.NewError(connect.CodeUnauthenticated, errors.New("incorrect username or password"))
@@ -40,7 +40,7 @@ type Options struct {
 }
 
 type Service struct {
-	krillv1connect.UnimplementedAuthServiceHandler
+	authv1connect.UnimplementedAuthServiceHandler
 	pool *pgxpool.Pool
 	q    *db.Queries
 	opts func() Options
@@ -79,19 +79,21 @@ func setCookie(ctx context.Context, c *http.Cookie) {
 	}
 }
 
-func (s *Service) GetSession(ctx context.Context, _ *krillv1.GetSessionRequest) (*krillv1.GetSessionResponse, error) {
-	out := &krillv1.GetSessionResponse{
-		SlackEnabled:   s.opts().SlackEnabled,
-		SignupEnabled:  s.opts().AllowSignup,
-		TeamName:       s.opts().TeamName,
-		AllPermissions: PermissionInfos(),
-		Roles:          RoleInfos(),
+func (s *Service) GetSession(ctx context.Context, _ *authv1.GetSessionRequest) (*authv1.GetSessionResponse, error) {
+	out := &authv1.GetSessionResponse{
+		SlackEnabled:  s.opts().SlackEnabled,
+		SignupEnabled: s.opts().AllowSignup,
+		TeamName:      s.opts().TeamName,
 
 		EmailVerificationRequired: s.opts().RequireVerifiedEmail,
 		EmailCodesEnabled:         s.opts().Mailer != nil,
 	}
 	if sess, ok := SessionFrom(ctx); ok {
-		out.User = ToProto(sess.User)
+		user, err := ToProto(ctx, s.q, sess.User)
+		if err != nil {
+			return nil, err
+		}
+		out.User = user
 	}
 	if !out.SignupEnabled {
 		n, err := s.q.CountUsers(ctx)
@@ -110,7 +112,7 @@ func (s *Service) GetSession(ctx context.Context, _ *krillv1.GetSessionRequest) 
 	return out, nil
 }
 
-func (s *Service) Login(ctx context.Context, req *krillv1.LoginRequest) (*krillv1.LoginResponse, error) {
+func (s *Service) Login(ctx context.Context, req *authv1.LoginRequest) (*authv1.LoginResponse, error) {
 	login := strings.ToLower(strings.TrimSpace(req.GetLogin()))
 	ip := s.clientIP(ctx)
 	for _, l := range []struct {
@@ -129,27 +131,32 @@ func (s *Service) Login(ctx context.Context, req *krillv1.LoginRequest) (*krillv
 	}
 
 	user, err := s.q.GetUserByLogin(ctx, login)
-	if err != nil {
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return nil, rpc.Internal(err, "load user")
-		}
-		_, _ = CheckPassword(dummyHash, req.GetPassword())
-		return nil, fail()
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, rpc.Internal(err, "load user")
 	}
-	if !user.PasswordHash.Valid {
-		_, _ = CheckPassword(dummyHash, req.GetPassword())
-		return nil, fail()
+	// An unknown login still looks up and checks a password, so it takes as
+	// long to reject as a wrong password on a real account.
+	hash, err := s.q.GetPasswordHash(ctx, user.ID)
+	hasPassword := err == nil
+	if errors.Is(err, pgx.ErrNoRows) {
+		hash = dummyHash
+	} else if err != nil {
+		return nil, rpc.Internal(err, "load password")
 	}
-	ok, err := CheckPassword(user.PasswordHash.String, req.GetPassword())
+	ok, err := CheckPassword(hash, req.GetPassword())
 	if err != nil {
 		return nil, rpc.Internal(err, "check password")
 	}
-	if !ok {
+	if !ok || !hasPassword {
 		return nil, fail()
 	}
 	s.accountLimit.clear(login)
 	if user.Disabled {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("this account is disabled"))
+	}
+	out, err := ToProto(ctx, s.q, user)
+	if err != nil {
+		return nil, err
 	}
 	cookie, err := s.opts().Cookies.StartSession(ctx, s.q, user.ID)
 	if err != nil {
@@ -157,7 +164,7 @@ func (s *Service) Login(ctx context.Context, req *krillv1.LoginRequest) (*krillv
 	}
 	setCookie(ctx, cookie)
 	setCookie(ctx, s.opts().Cookies.LastLogin("password"))
-	return &krillv1.LoginResponse{User: ToProto(user)}, nil
+	return &authv1.LoginResponse{User: out}, nil
 }
 
 func (s *Service) clientIP(ctx context.Context) string {
@@ -183,7 +190,7 @@ func clientIP(peer string, h http.Header, header string) string {
 	return host
 }
 
-func (s *Service) Register(ctx context.Context, req *krillv1.RegisterRequest) (*krillv1.RegisterResponse, error) {
+func (s *Service) Register(ctx context.Context, req *authv1.RegisterRequest) (*authv1.RegisterResponse, error) {
 	ip := s.clientIP(ctx)
 	if blocked, wait := s.signupLimit.blocked(ip); blocked {
 		return nil, tooMany("sign-ups with taken details", wait)
@@ -212,7 +219,7 @@ func (s *Service) Register(ctx context.Context, req *krillv1.RegisterRequest) (*
 		return nil, signupError(err)
 	}
 	user, err := q.CreateUser(ctx, db.CreateUserParams{
-		Name: p.Name, Username: p.Username, Email: p.Email, PasswordHash: text(hash), Role: g.role,
+		Name: p.Name, Username: p.Username, Email: p.Email, Admin: g.admin,
 	})
 	if err != nil {
 		if dup := DuplicateError(err); dup != nil {
@@ -220,6 +227,9 @@ func (s *Service) Register(ctx context.Context, req *krillv1.RegisterRequest) (*
 			return nil, dup
 		}
 		return nil, rpc.Internal(err, "create user")
+	}
+	if err := q.SetPassword(ctx, db.SetPasswordParams{UserID: user.ID, Hash: hash}); err != nil {
+		return nil, rpc.Internal(err, "set password")
 	}
 	if err := g.record(ctx, q, user.ID); err != nil {
 		return nil, rpc.Internal(err, "redeem invite")
@@ -234,12 +244,16 @@ func (s *Service) Register(ctx context.Context, req *krillv1.RegisterRequest) (*
 	if err != nil {
 		return nil, rpc.Internal(err, "start session")
 	}
+	out, err := ToProto(ctx, q, user)
+	if err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, rpc.Internal(err, "commit")
 	}
 	setCookie(ctx, cookie)
 	setCookie(ctx, s.opts().Cookies.LastLogin("password"))
-	return &krillv1.RegisterResponse{User: ToProto(user)}, nil
+	return &authv1.RegisterResponse{User: out}, nil
 }
 
 func signupError(err error) error {
@@ -255,17 +269,17 @@ func signupError(err error) error {
 	return rpc.Internal(err, "check sign-up")
 }
 
-func (s *Service) Logout(ctx context.Context, _ *krillv1.LogoutRequest) (*krillv1.LogoutResponse, error) {
+func (s *Service) Logout(ctx context.Context, _ *authv1.LogoutRequest) (*authv1.LogoutResponse, error) {
 	if sess, ok := SessionFrom(ctx); ok {
 		if err := s.q.DeleteSession(ctx, sess.TokenHash); err != nil {
 			return nil, rpc.Internal(err, "delete session")
 		}
 	}
 	setCookie(ctx, s.opts().Cookies.Clear())
-	return &krillv1.LogoutResponse{}, nil
+	return &authv1.LogoutResponse{}, nil
 }
 
-func (s *Service) UpdateProfile(ctx context.Context, req *krillv1.UpdateProfileRequest) (*krillv1.UpdateProfileResponse, error) {
+func (s *Service) UpdateProfile(ctx context.Context, req *authv1.UpdateProfileRequest) (*authv1.UpdateProfileResponse, error) {
 	sess, _ := SessionFrom(ctx)
 	current := sess.User
 	p, err := NormalizeProfile(req.GetName(), req.GetUsername(), req.GetEmail())
@@ -329,16 +343,24 @@ func (s *Service) UpdateProfile(ctx context.Context, req *krillv1.UpdateProfileR
 			return nil, err
 		}
 	}
+	out, err := ToProto(ctx, q, user)
+	if err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, rpc.Internal(err, "commit")
 	}
-	return &krillv1.UpdateProfileResponse{User: ToProto(user)}, nil
+	return &authv1.UpdateProfileResponse{User: out}, nil
 }
 
-func (s *Service) ChangePassword(ctx context.Context, req *krillv1.ChangePasswordRequest) (*krillv1.ChangePasswordResponse, error) {
+func (s *Service) ChangePassword(ctx context.Context, req *authv1.ChangePasswordRequest) (*authv1.ChangePasswordResponse, error) {
 	sess, _ := SessionFrom(ctx)
-	if sess.User.PasswordHash.Valid {
-		ok, err := CheckPassword(sess.User.PasswordHash.String, req.GetCurrentPassword())
+	current, err := s.q.GetPasswordHash(ctx, sess.User.ID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, rpc.Internal(err, "load password")
+	}
+	if err == nil {
+		ok, err := CheckPassword(current, req.GetCurrentPassword())
 		if err != nil {
 			return nil, rpc.Internal(err, "check password")
 		}
@@ -360,7 +382,7 @@ func (s *Service) ChangePassword(ctx context.Context, req *krillv1.ChangePasswor
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := s.q.WithTx(tx)
-	if _, err := q.SetUserPassword(ctx, db.SetUserPasswordParams{ID: sess.User.ID, PasswordHash: text(hash)}); err != nil {
+	if err := q.SetPassword(ctx, db.SetPasswordParams{UserID: sess.User.ID, Hash: hash}); err != nil {
 		return nil, rpc.Internal(err, "set password")
 	}
 	if err := q.DeleteOtherSessions(ctx, db.DeleteOtherSessionsParams{UserID: sess.User.ID, TokenHash: sess.TokenHash}); err != nil {
@@ -372,5 +394,5 @@ func (s *Service) ChangePassword(ctx context.Context, req *krillv1.ChangePasswor
 	if err := tx.Commit(ctx); err != nil {
 		return nil, rpc.Internal(err, "commit")
 	}
-	return &krillv1.ChangePasswordResponse{}, nil
+	return &authv1.ChangePasswordResponse{}, nil
 }

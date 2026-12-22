@@ -8,17 +8,17 @@ import (
 
 	"connectrpc.com/connect"
 
-	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
-	"github.com/wauv/krill/api/gen/krill/v1/krillv1connect"
-	"github.com/wauv/krill/api/internal/auth"
-	"github.com/wauv/krill/api/internal/email"
-	"github.com/wauv/krill/api/internal/rpc"
-	"github.com/wauv/krill/api/internal/settings"
+	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1/authv1connect"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/email"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/rpc"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/settings"
 )
 
 // SettingsCheck tries the saved Slack and email settings.
 type SettingsCheck struct {
-	krillv1connect.UnimplementedSettingsCheckServiceHandler
+	authv1connect.UnimplementedSettingsCheckServiceHandler
 	slack    *auth.Slack
 	settings *settings.Store
 	mailer   func() email.Sender
@@ -28,8 +28,8 @@ func NewSettingsCheck(slack *auth.Slack, store *settings.Store, mailer func() em
 	return &SettingsCheck{slack: slack, settings: store, mailer: mailer}
 }
 
-func slackResult(c auth.SlackCheck) *krillv1.GetSlackTestResultResponse {
-	return &krillv1.GetSlackTestResultResponse{
+func slackResult(c auth.SlackCheck) *authv1.GetSlackTestResultResponse {
+	return &authv1.GetSlackTestResultResponse{
 		Problem:        c.Problem,
 		Detail:         c.Detail,
 		RedirectUrl:    c.RedirectURL,
@@ -40,26 +40,26 @@ func slackResult(c auth.SlackCheck) *krillv1.GetSlackTestResultResponse {
 	}
 }
 
-func (s *SettingsCheck) CheckSlackCredentials(ctx context.Context, _ *krillv1.CheckSlackCredentialsRequest) (*krillv1.CheckSlackCredentialsResponse, error) {
+func (s *SettingsCheck) CheckSlackCredentials(ctx context.Context, _ *authv1.CheckSlackCredentialsRequest) (*authv1.CheckSlackCredentialsResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	c := s.slack.CheckCredentials(ctx)
-	return &krillv1.CheckSlackCredentialsResponse{Problem: c.Problem, Detail: c.Detail, RedirectUrl: c.RedirectURL}, nil
+	return &authv1.CheckSlackCredentialsResponse{Problem: c.Problem, Detail: c.Detail, RedirectUrl: c.RedirectURL}, nil
 }
 
-func (s *SettingsCheck) StartSlackTest(ctx context.Context, _ *krillv1.StartSlackTestRequest) (*krillv1.StartSlackTestResponse, error) {
+func (s *SettingsCheck) StartSlackTest(ctx context.Context, _ *authv1.StartSlackTestRequest) (*authv1.StartSlackTestResponse, error) {
 	url, id, c := s.slack.StartTest(auth.CallerID(ctx))
-	if c.Problem != krillv1.SlackProblem_SLACK_PROBLEM_UNSPECIFIED {
+	if c.Problem != authv1.SlackProblem_SLACK_PROBLEM_UNSPECIFIED {
 		err := connect.NewError(connect.CodeFailedPrecondition, errors.New("fix the Slack settings first"))
 		if d, derr := connect.NewErrorDetail(slackResult(c)); derr == nil {
 			err.AddDetail(d)
 		}
 		return nil, err
 	}
-	return &krillv1.StartSlackTestResponse{AuthorizeUrl: url, TestId: id, RedirectUrl: c.RedirectURL}, nil
+	return &authv1.StartSlackTestResponse{AuthorizeUrl: url, TestId: id, RedirectUrl: c.RedirectURL}, nil
 }
 
-func (s *SettingsCheck) GetSlackTestResult(ctx context.Context, req *krillv1.GetSlackTestResultRequest) (*krillv1.GetSlackTestResultResponse, error) {
+func (s *SettingsCheck) GetSlackTestResult(ctx context.Context, req *authv1.GetSlackTestResultRequest) (*authv1.GetSlackTestResultResponse, error) {
 	return slackResult(s.slack.TestResult(auth.CallerID(ctx), req.GetTestId())), nil
 }
 
@@ -76,14 +76,14 @@ func (s *SettingsCheck) sample(ctx context.Context) email.Sample {
 	}
 }
 
-func (s *SettingsCheck) ListEmailPreviews(ctx context.Context, _ *krillv1.ListEmailPreviewsRequest) (*krillv1.ListEmailPreviewsResponse, error) {
+func (s *SettingsCheck) ListEmailPreviews(ctx context.Context, _ *authv1.ListEmailPreviewsRequest) (*authv1.ListEmailPreviewsResponse, error) {
 	previews, err := email.Previews(s.sample(ctx))
 	if err != nil {
 		return nil, rpc.Internal(err, "render emails")
 	}
-	out := make([]*krillv1.EmailPreview, len(previews))
+	out := make([]*authv1.EmailPreview, len(previews))
 	for i, p := range previews {
-		out[i] = &krillv1.EmailPreview{
+		out[i] = &authv1.EmailPreview{
 			Name:    p.Name,
 			Label:   p.Label,
 			Subject: p.Message.Subject,
@@ -91,10 +91,10 @@ func (s *SettingsCheck) ListEmailPreviews(ctx context.Context, _ *krillv1.ListEm
 			Text:    p.Message.Text,
 		}
 	}
-	return &krillv1.ListEmailPreviewsResponse{Emails: out}, nil
+	return &authv1.ListEmailPreviewsResponse{Emails: out}, nil
 }
 
-func (s *SettingsCheck) SendEmailPreview(ctx context.Context, req *krillv1.SendEmailPreviewRequest) (*krillv1.SendEmailPreviewResponse, error) {
+func (s *SettingsCheck) SendEmailPreview(ctx context.Context, req *authv1.SendEmailPreviewRequest) (*authv1.SendEmailPreviewResponse, error) {
 	mailer := s.mailer()
 	if mailer == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("set a Resend API key first"))
@@ -108,5 +108,5 @@ func (s *SettingsCheck) SendEmailPreview(ctx context.Context, req *krillv1.SendE
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("email was not sent: %w", err))
 	}
 	_, logged := mailer.(email.Log)
-	return &krillv1.SendEmailPreviewResponse{To: sample.To, Logged: logged}, nil
+	return &authv1.SendEmailPreviewResponse{To: sample.To, Logged: logged}, nil
 }

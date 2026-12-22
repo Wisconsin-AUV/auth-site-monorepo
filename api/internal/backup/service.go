@@ -17,14 +17,14 @@ import (
 	"github.com/riverqueue/river/rivermigrate"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
-	"github.com/wauv/krill/api/gen/krill/v1/krillv1connect"
-	"github.com/wauv/krill/api/internal/audit"
-	"github.com/wauv/krill/api/internal/auth"
-	"github.com/wauv/krill/api/internal/config"
-	"github.com/wauv/krill/api/internal/db"
-	"github.com/wauv/krill/api/internal/rpc"
-	"github.com/wauv/krill/api/internal/storage"
+	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1/authv1connect"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/audit"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/config"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/rpc"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/storage"
 )
 
 const (
@@ -35,7 +35,7 @@ const (
 )
 
 type Service struct {
-	krillv1connect.UnimplementedDatabaseServiceHandler
+	authv1connect.UnimplementedDatabaseServiceHandler
 	pool     *pgxpool.Pool
 	q        *db.Queries
 	store    *storage.Store
@@ -58,15 +58,15 @@ func ts(t pgtype.Timestamptz) *timestamppb.Timestamp {
 	return timestamppb.New(t.Time)
 }
 
-var statuses = map[string]krillv1.JobStatus{
-	"queued":  krillv1.JobStatus_JOB_STATUS_QUEUED,
-	"running": krillv1.JobStatus_JOB_STATUS_RUNNING,
-	"done":    krillv1.JobStatus_JOB_STATUS_DONE,
-	"failed":  krillv1.JobStatus_JOB_STATUS_FAILED,
+var statuses = map[string]authv1.BackupStatus{
+	"queued":  authv1.BackupStatus_BACKUP_STATUS_QUEUED,
+	"running": authv1.BackupStatus_BACKUP_STATUS_RUNNING,
+	"done":    authv1.BackupStatus_BACKUP_STATUS_DONE,
+	"failed":  authv1.BackupStatus_BACKUP_STATUS_FAILED,
 }
 
-func (s *Service) GetDatabase(ctx context.Context, _ *krillv1.GetDatabaseRequest) (*krillv1.GetDatabaseResponse, error) {
-	out := &krillv1.GetDatabaseResponse{}
+func (s *Service) GetDatabase(ctx context.Context, _ *authv1.GetDatabaseRequest) (*authv1.GetDatabaseResponse, error) {
+	out := &authv1.GetDatabaseResponse{}
 	size, err := s.q.DatabaseSize(ctx)
 	if err != nil {
 		return nil, rpc.Internal(err, "database size")
@@ -99,7 +99,7 @@ func (s *Service) GetDatabase(ctx context.Context, _ *krillv1.GetDatabaseRequest
 }
 
 // tables reads the system catalogs directly, since sqlc doesn't know them.
-func (s *Service) tables(ctx context.Context) ([]*krillv1.TableStats, error) {
+func (s *Service) tables(ctx context.Context) ([]*authv1.TableStats, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT n.nspname, c.relname, c.reltuples::bigint,
 			pg_total_relation_size(c.oid), pg_indexes_size(c.oid)
@@ -112,9 +112,9 @@ func (s *Service) tables(ctx context.Context) ([]*krillv1.TableStats, error) {
 	if err != nil {
 		return nil, err
 	}
-	var out []*krillv1.TableStats
+	var out []*authv1.TableStats
 	for rows.Next() {
-		var t krillv1.TableStats
+		var t authv1.TableStats
 		var total, index int64
 		if err := rows.Scan(&t.Schema, &t.Name, &t.Rows, &total, &index); err != nil {
 			return nil, err
@@ -140,8 +140,8 @@ func (s *Service) tables(ctx context.Context) ([]*krillv1.TableStats, error) {
 	return out, nil
 }
 
-func (s *Service) backupProto(b db.Backup, by string) *krillv1.Backup {
-	return &krillv1.Backup{
+func (s *Service) backupProto(b db.Backup, by string) *authv1.Backup {
+	return &authv1.Backup{
 		Id:         b.ID,
 		Status:     statuses[b.Status],
 		Scheduled:  b.Scheduled,
@@ -154,7 +154,7 @@ func (s *Service) backupProto(b db.Backup, by string) *krillv1.Backup {
 	}
 }
 
-func (s *Service) ListBackups(ctx context.Context, _ *krillv1.ListBackupsRequest) (*krillv1.ListBackupsResponse, error) {
+func (s *Service) ListBackups(ctx context.Context, _ *authv1.ListBackupsRequest) (*authv1.ListBackupsResponse, error) {
 	rows, err := s.q.ListBackups(ctx)
 	if err != nil {
 		return nil, rpc.Internal(err, "list backups")
@@ -165,8 +165,8 @@ func (s *Service) ListBackups(ctx context.Context, _ *krillv1.ListBackupsRequest
 	if name := now.Location().String(); name != "Local" {
 		zone = name
 	}
-	out := &krillv1.ListBackupsResponse{
-		Schedule: &krillv1.BackupSchedule{
+	out := &authv1.ListBackupsResponse{
+		Schedule: &authv1.BackupSchedule{
 			Hour:     int32(cfg.BackupHour), //nolint:gosec // an hour of the day
 			Keep:     int32(cfg.BackupKeep), //nolint:gosec // a small setting
 			TimeZone: zone,
@@ -175,7 +175,7 @@ func (s *Service) ListBackups(ctx context.Context, _ *krillv1.ListBackupsRequest
 	if cfg.BackupHour >= 0 {
 		out.Schedule.NextAt = timestamppb.New(nextDue(now, cfg.BackupHour))
 	}
-	if err := Available(); err != nil {
+	if err := Available(s.store); err != nil {
 		out.Unavailable = err.Error()
 	}
 	for _, r := range rows {
@@ -188,8 +188,8 @@ func (s *Service) ListBackups(ctx context.Context, _ *krillv1.ListBackupsRequest
 	return out, nil
 }
 
-func (s *Service) CreateBackup(ctx context.Context, _ *krillv1.CreateBackupRequest) (*krillv1.CreateBackupResponse, error) {
-	if err := Available(); err != nil {
+func (s *Service) CreateBackup(ctx context.Context, _ *authv1.CreateBackupRequest) (*authv1.CreateBackupResponse, error) {
+	if err := Available(s.store); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	tx, err := s.pool.Begin(ctx)
@@ -217,16 +217,19 @@ func (s *Service) CreateBackup(ctx context.Context, _ *krillv1.CreateBackupReque
 		return nil, rpc.Internal(err, "commit")
 	}
 	sess, _ := auth.SessionFrom(ctx)
-	return &krillv1.CreateBackupResponse{Backup: s.backupProto(b, sess.User.Name)}, nil
+	return &authv1.CreateBackupResponse{Backup: s.backupProto(b, sess.User.Name)}, nil
 }
 
-func (s *Service) GetBackupDownload(ctx context.Context, req *krillv1.GetBackupDownloadRequest) (*krillv1.GetBackupDownloadResponse, error) {
+func (s *Service) GetBackupDownload(ctx context.Context, req *authv1.GetBackupDownloadRequest) (*authv1.GetBackupDownloadResponse, error) {
 	b, err := s.q.GetBackup(ctx, req.GetId())
 	if err != nil {
 		return nil, rpc.DBError(err, "backup")
 	}
 	if b.Status != "done" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("backup is not finished"))
+	}
+	if s.store == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, ErrNoBucket)
 	}
 	url, err := s.store.PresignGet(ctx, b.ObjectKey, downloadExpiry, filename(b.ObjectKey))
 	if err != nil {
@@ -242,10 +245,13 @@ func (s *Service) GetBackupDownload(ctx context.Context, req *krillv1.GetBackupD
 	if err != nil {
 		return nil, rpc.Internal(err, "record audit entry")
 	}
-	return &krillv1.GetBackupDownloadResponse{Url: url}, nil
+	return &authv1.GetBackupDownloadResponse{Url: url}, nil
 }
 
-func (s *Service) DeleteBackup(ctx context.Context, req *krillv1.DeleteBackupRequest) (*krillv1.DeleteBackupResponse, error) {
+func (s *Service) DeleteBackup(ctx context.Context, req *authv1.DeleteBackupRequest) (*authv1.DeleteBackupResponse, error) {
+	if s.store == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, ErrNoBucket)
+	}
 	err := remove(ctx, s.pool, s.store, req.GetId(), nil)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("backup not found or still running"))
@@ -253,5 +259,5 @@ func (s *Service) DeleteBackup(ctx context.Context, req *krillv1.DeleteBackupReq
 	if err != nil {
 		return nil, rpc.Internal(err, "delete backup")
 	}
-	return &krillv1.DeleteBackupResponse{}, nil
+	return &authv1.DeleteBackupResponse{}, nil
 }

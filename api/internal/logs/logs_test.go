@@ -2,12 +2,15 @@ package logs
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"log/slog"
+	"net/http"
 	"strings"
 	"testing"
+	"time"
 
-	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/email"
 )
 
 func TestRedact(t *testing.T) {
@@ -15,17 +18,17 @@ func TestRedact(t *testing.T) {
 		key, value, want string
 	}{
 		{"password", "hunter2", redacted},
-		{"worker_token", "abc", redacted},
-		{"KRILL_RESEND_API_KEY", "re_123", redacted},
+		{"invite_token", "abc", redacted},
+		{"AUTH_RESEND_API_KEY", "re_123", redacted},
 		{"req.Authorization", "Bearer abc", redacted},
-		{"err", "connect postgres://krill:hunter2@db:5432/krill failed", "connect postgres://krill:[redacted]@db:5432/krill failed"},
-		{"url", "http://minio/f.jpg?X-Amz-Credential=AK%2F1&X-Amz-Signature=deadbeef", "http://minio/f.jpg?X-Amz-Credential=[redacted]&X-Amz-Signature=[redacted]"},
+		{"err", "connect postgres://auth:hunter2@db:5432/auth failed", "connect postgres://auth:[redacted]@db:5432/auth failed"},
+		{"url", "http://s3/f.dump?X-Amz-Credential=AK%2F1&X-Amz-Signature=deadbeef", "http://s3/f.dump?X-Amz-Credential=[redacted]&X-Amz-Signature=[redacted]"},
 		{"err", `header "Authorization: Bearer s3cr3t"`, `header "Authorization: Bearer [redacted]"`},
 		{"msg", `config {"api_key": "re_123", "team": "x"}`, `config {"api_key": "[redacted]", "team": "x"}`},
 		// Logged emails have to stay readable in development.
-		{"subject", "123456 is your Krill sign-in code", "123456 is your Krill sign-in code"},
-		{"text", "Enter this code in Krill to sign in:\n\n123456", "Enter this code in Krill to sign in:\n\n123456"},
-		{"key", "videos/1/source", "videos/1/source"},
+		{"subject", "123456 is your Wisconsin AUV sign-in code", "123456 is your Wisconsin AUV sign-in code"},
+		{"text", "Enter this code in Wisconsin AUV to sign in:\n\n123456", "Enter this code in Wisconsin AUV to sign in:\n\n123456"},
+		{"key", "backups/auth.dump", "backups/auth.dump"},
 	}
 	for _, tt := range tests {
 		if got := redactAttr(tt.key, tt.value); got != tt.want {
@@ -34,69 +37,47 @@ func TestRedact(t *testing.T) {
 	}
 }
 
-func TestHandlerKeepsStdoutAndBuffers(t *testing.T) {
+func TestHandlerRedacts(t *testing.T) {
 	var out bytes.Buffer
-	buf := NewBuffer(10)
-	inner := slog.NewJSONHandler(&out, nil)
-	log := slog.New(NewHandler(inner, buf)).With("job", 7).WithGroup("req").With("token", "abc")
-	log.Debug("dropped")
-	log.Info("hello", "err", errors.New("boom"), slog.Group("db", "password", "pw", "rows", 3))
+	log := slog.New(NewHandler(&out)).With("job", 7).WithGroup("req").With("token", "abc")
+	log.Info("sign in with token=abc", "err", errors.New("dial postgres://auth:hunter2@db failed"),
+		slog.Group("db", "password", "pw", "rows", 3), "header", http.Header{"Authorization": {"Bearer s3cr3t"}})
 
-	var plain bytes.Buffer
-	slog.New(slog.NewJSONHandler(&plain, nil)).With("job", 7).WithGroup("req").With("token", "abc").
-		Info("hello", "err", errors.New("boom"), slog.Group("db", "password", "pw", "rows", 3))
-	// Strip the times, which differ.
-	trim := func(s string) string {
-		_, after, _ := strings.Cut(s, `"level"`)
-		return after
+	var got struct {
+		Level, Msg string
+		Job        int
+		Req        struct {
+			Token, Err, Header string
+			DB                 struct {
+				Password string
+				Rows     int
+			}
+		}
 	}
-	if trim(out.String()) != trim(plain.String()) {
-		t.Errorf("stdout changed:\n got %s\nwant %s", out.String(), plain.String())
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("%v: %s", err, out.String())
 	}
-
-	records, _ := buf.List(0, func(*krillv1.LogRecord) bool { return true }, 10)
-	if len(records) != 1 {
-		t.Fatalf("%d records, want 1", len(records))
+	if got.Level != "INFO" || got.Job != 7 || got.Req.DB.Rows != 3 || got.Req.Err != "dial postgres://auth:[redacted]@db failed" {
+		t.Errorf("log = %s", out.String())
 	}
-	got := map[string]string{}
-	for _, a := range records[0].GetAttrs() {
-		got[a.GetKey()] = a.GetValue()
-	}
-	want := map[string]string{"job": "7", "req.token": redacted, "req.err": "boom", "req.db.password": redacted, "req.db.rows": "3"}
-	for k, v := range want {
-		if got[k] != v {
-			t.Errorf("attr %s = %q, want %q", k, got[k], v)
+	for _, secret := range []string{"abc", "hunter2", "pw", "s3cr3t"} {
+		if strings.Contains(out.String(), secret) {
+			t.Errorf("logged %q: %s", secret, out.String())
 		}
 	}
 }
 
-func TestBufferKeepsNewestAndSkipsResent(t *testing.T) {
-	b := NewBuffer(3)
-	rec := func(seq int64, msg string) *krillv1.LogRecord {
-		return &krillv1.LogRecord{Seq: seq, Message: msg, Level: krillv1.LogLevel_LOG_LEVEL_INFO}
+// Without a Resend key, the log is how a developer gets their codes and links.
+func TestLoggedEmailsStayReadable(t *testing.T) {
+	emails, err := email.Previews(email.Sample{To: "bucky@wisc.edu", Name: "Bucky", Username: "bucky", Team: "Wisconsin AUV", PublicURL: "http://localhost:5173", Now: time.Now()})
+	if err != nil {
+		t.Fatal(err)
 	}
-	b.Ingest([]*krillv1.LogRecord{rec(1, "a"), rec(2, "b")})
-	// A heartbeat whose response was lost sends 2 again.
-	b.Ingest([]*krillv1.LogRecord{rec(2, "b"), rec(3, "c"), rec(4, "d"), rec(5, "e")})
-	all := func(*krillv1.LogRecord) bool { return true }
-	messages := func(rs []*krillv1.LogRecord) string {
-		var s []string
-		for _, r := range rs {
-			s = append(s, r.GetMessage())
+	for _, e := range emails {
+		for key, value := range map[string]string{"subject": e.Message.Subject, "text": e.Message.Text} {
+			if got := redactAttr(key, value); got != value {
+				t.Errorf("%s %s was redacted: %s", e.Name, key, got)
+			}
 		}
-		return strings.Join(s, "")
-	}
-	if got, last := b.List(0, all, 10); messages(got) != "cde" || last != 5 {
-		t.Errorf("List = %q, %d", messages(got), last)
-	}
-	if got, _ := b.List(3, all, 10); messages(got) != "de" {
-		t.Errorf("after 3 = %q", messages(got))
-	}
-	if got, _ := b.List(0, all, 2); messages(got) != "de" {
-		t.Errorf("limit 2 = %q", messages(got))
-	}
-	match := matcher(krillv1.LogLevel_LOG_LEVEL_UNSPECIFIED, "C")
-	if got, _ := b.List(0, match, 10); messages(got) != "c" {
-		t.Errorf("query = %q", messages(got))
 	}
 }

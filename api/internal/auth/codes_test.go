@@ -12,9 +12,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
-	"github.com/wauv/krill/api/internal/db"
-	"github.com/wauv/krill/api/internal/email"
+	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/email"
 )
 
 type inbox chan email.Message
@@ -58,9 +58,9 @@ func otherCode(code string) string {
 
 func testService(t *testing.T) (*Service, inbox) {
 	t.Helper()
-	url := os.Getenv("KRILL_TEST_DATABASE_URL")
+	url := os.Getenv("AUTH_TEST_DATABASE_URL")
 	if url == "" {
-		t.Skip("KRILL_TEST_DATABASE_URL is not set")
+		t.Skip("AUTH_TEST_DATABASE_URL is not set")
 	}
 	pool, err := pgxpool.New(t.Context(), url)
 	if err != nil {
@@ -78,7 +78,7 @@ func testUser(t *testing.T, s *Service, verified bool) db.User {
 	t.Helper()
 	name := "t" + strings.ReplaceAll(uuid.NewString(), "-", "")[:16]
 	u, err := s.q.CreateUser(t.Context(), db.CreateUserParams{
-		Name: name, Username: name, Email: name + "@wisc.edu", Role: "labeler",
+		Name: name, Username: name, Email: name + "@wisc.edu",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -113,27 +113,27 @@ func TestVerifyEmail(t *testing.T) {
 	u := testUser(t, s, false)
 	ctx := sessionCtx(t, s, u.ID)
 
-	if _, err := s.SendVerificationCode(ctx, &krillv1.SendVerificationCodeRequest{}); err != nil {
+	if _, err := s.SendVerificationCode(ctx, &authv1.SendVerificationCodeRequest{}); err != nil {
 		t.Fatal(err)
 	}
 	code := mail.code(t, u.Email)
 
 	// Opening the page again keeps the code that is already in the inbox.
-	if _, err := s.SendVerificationCode(ctx, &krillv1.SendVerificationCodeRequest{}); err != nil {
+	if _, err := s.SendVerificationCode(ctx, &authv1.SendVerificationCodeRequest{}); err != nil {
 		t.Fatal(err)
 	}
 	mail.empty(t)
-	_, err := s.SendVerificationCode(ctx, &krillv1.SendVerificationCodeRequest{Resend: true})
+	_, err := s.SendVerificationCode(ctx, &authv1.SendVerificationCodeRequest{Resend: true})
 	wantCode(t, err, connect.CodeResourceExhausted)
 
-	res, err := s.VerifyEmail(ctx, &krillv1.VerifyEmailRequest{Code: code[:3] + " " + code[3:]})
+	res, err := s.VerifyEmail(ctx, &authv1.VerifyEmailRequest{Code: code[:3] + " " + code[3:]})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !res.GetUser().GetEmailVerified() {
 		t.Error("email not verified")
 	}
-	_, err = s.VerifyEmail(ctx, &krillv1.VerifyEmailRequest{Code: code})
+	_, err = s.VerifyEmail(ctx, &authv1.VerifyEmailRequest{Code: code})
 	wantCode(t, err, connect.CodeInvalidArgument)
 }
 
@@ -141,7 +141,7 @@ func TestWrongCodesUseUpTheCode(t *testing.T) {
 	s, mail := testService(t)
 	u := testUser(t, s, false)
 	ctx := sessionCtx(t, s, u.ID)
-	if _, err := s.SendVerificationCode(ctx, &krillv1.SendVerificationCodeRequest{}); err != nil {
+	if _, err := s.SendVerificationCode(ctx, &authv1.SendVerificationCodeRequest{}); err != nil {
 		t.Fatal(err)
 	}
 	code := mail.code(t, u.Email)
@@ -149,10 +149,10 @@ func TestWrongCodesUseUpTheCode(t *testing.T) {
 	// Each wrong guess returns an error, so this also checks the count
 	// survives the handler's failed response.
 	for range maxCodeAttempts {
-		_, err := s.VerifyEmail(ctx, &krillv1.VerifyEmailRequest{Code: otherCode(code)})
+		_, err := s.VerifyEmail(ctx, &authv1.VerifyEmailRequest{Code: otherCode(code)})
 		wantCode(t, err, connect.CodeInvalidArgument)
 	}
-	_, err := s.VerifyEmail(ctx, &krillv1.VerifyEmailRequest{Code: code})
+	_, err := s.VerifyEmail(ctx, &authv1.VerifyEmailRequest{Code: code})
 	wantCode(t, err, connect.CodeInvalidArgument)
 }
 
@@ -162,7 +162,7 @@ func TestChangeVerifiedEmail(t *testing.T) {
 	ctx := sessionCtx(t, s, u.ID)
 	next := "new-" + u.Email
 
-	res, err := s.UpdateProfile(ctx, &krillv1.UpdateProfileRequest{Name: u.Name, Username: u.Username, Email: next})
+	res, err := s.UpdateProfile(ctx, &authv1.UpdateProfileRequest{Name: u.Name, Username: u.Username, Email: next})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +172,7 @@ func TestChangeVerifiedEmail(t *testing.T) {
 	code := mail.code(t, next)
 
 	ctx = sessionCtx(t, s, u.ID)
-	verified, err := s.VerifyEmail(ctx, &krillv1.VerifyEmailRequest{Code: code})
+	verified, err := s.VerifyEmail(ctx, &authv1.VerifyEmailRequest{Code: code})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ func TestEmailChangeCodeOnlyVerifiesItsAddress(t *testing.T) {
 	u := testUser(t, s, true)
 	ctx := sessionCtx(t, s, u.ID)
 	first := "first-" + u.Email
-	if _, err := s.UpdateProfile(ctx, &krillv1.UpdateProfileRequest{Name: u.Name, Username: u.Username, Email: first}); err != nil {
+	if _, err := s.UpdateProfile(ctx, &authv1.UpdateProfileRequest{Name: u.Name, Username: u.Username, Email: first}); err != nil {
 		t.Fatal(err)
 	}
 	code := mail.code(t, first)
@@ -196,7 +196,7 @@ func TestEmailChangeCodeOnlyVerifiesItsAddress(t *testing.T) {
 	if _, err := s.q.SetPendingEmail(t.Context(), db.SetPendingEmailParams{ID: u.ID, PendingEmail: text("second-" + u.Email)}); err != nil {
 		t.Fatal(err)
 	}
-	_, err := s.VerifyEmail(sessionCtx(t, s, u.ID), &krillv1.VerifyEmailRequest{Code: code})
+	_, err := s.VerifyEmail(sessionCtx(t, s, u.ID), &authv1.VerifyEmailRequest{Code: code})
 	wantCode(t, err, connect.CodeInvalidArgument)
 }
 
@@ -204,38 +204,38 @@ func TestResetPassword(t *testing.T) {
 	s, mail := testService(t)
 	u := testUser(t, s, false)
 
-	if _, err := s.RequestPasswordReset(t.Context(), &krillv1.RequestPasswordResetRequest{Login: "nobody-" + u.Username}); err != nil {
+	if _, err := s.RequestPasswordReset(t.Context(), &authv1.RequestPasswordResetRequest{Login: "nobody-" + u.Username}); err != nil {
 		t.Fatal(err)
 	}
 	mail.empty(t)
 
-	if _, err := s.RequestPasswordReset(t.Context(), &krillv1.RequestPasswordResetRequest{Login: u.Username}); err != nil {
+	if _, err := s.RequestPasswordReset(t.Context(), &authv1.RequestPasswordResetRequest{Login: u.Username}); err != nil {
 		t.Fatal(err)
 	}
 	code := mail.code(t, u.Email)
 
-	_, err := s.CheckResetCode(t.Context(), &krillv1.CheckResetCodeRequest{Login: u.Username, Code: otherCode(code)})
+	_, err := s.CheckResetCode(t.Context(), &authv1.CheckResetCodeRequest{Login: u.Username, Code: otherCode(code)})
 	wantCode(t, err, connect.CodeInvalidArgument)
 	// Checking a right code leaves it for the reset itself.
-	if _, err := s.CheckResetCode(t.Context(), &krillv1.CheckResetCodeRequest{Login: u.Username, Code: code}); err != nil {
+	if _, err := s.CheckResetCode(t.Context(), &authv1.CheckResetCodeRequest{Login: u.Username, Code: code}); err != nil {
 		t.Fatal(err)
 	}
 
 	const password = "Correct-horse-9"
-	_, err = s.ResetPassword(t.Context(), &krillv1.ResetPasswordRequest{Login: u.Email, Code: otherCode(code), NewPassword: password})
+	_, err = s.ResetPassword(t.Context(), &authv1.ResetPasswordRequest{Login: u.Email, Code: otherCode(code), NewPassword: password})
 	wantCode(t, err, connect.CodeInvalidArgument)
-	res, err := s.ResetPassword(t.Context(), &krillv1.ResetPasswordRequest{Login: u.Email, Code: code, NewPassword: password})
+	res, err := s.ResetPassword(t.Context(), &authv1.ResetPasswordRequest{Login: u.Email, Code: code, NewPassword: password})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !res.GetUser().GetHasPassword() || !res.GetUser().GetEmailVerified() {
 		t.Errorf("user = %v", res.GetUser())
 	}
-	got, err := s.q.GetUser(t.Context(), u.ID)
+	hash, err := s.q.GetPasswordHash(t.Context(), u.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := CheckPassword(got.PasswordHash.String, password); err != nil || !ok {
+	if ok, err := CheckPassword(hash, password); err != nil || !ok {
 		t.Error("password not set")
 	}
 }
@@ -244,24 +244,24 @@ func TestSignInWithCode(t *testing.T) {
 	s, mail := testService(t)
 	u := testUser(t, s, false)
 
-	if _, err := s.RequestSignInCode(t.Context(), &krillv1.RequestSignInCodeRequest{Login: u.Email}); err != nil {
+	if _, err := s.RequestSignInCode(t.Context(), &authv1.RequestSignInCodeRequest{Login: u.Email}); err != nil {
 		t.Fatal(err)
 	}
 	code := mail.code(t, u.Email)
 	// A second request within the cooldown answers the same and sends nothing.
-	if _, err := s.RequestSignInCode(t.Context(), &krillv1.RequestSignInCodeRequest{Login: u.Email}); err != nil {
+	if _, err := s.RequestSignInCode(t.Context(), &authv1.RequestSignInCodeRequest{Login: u.Email}); err != nil {
 		t.Fatal(err)
 	}
 	mail.empty(t)
 
-	res, err := s.SignInWithCode(t.Context(), &krillv1.SignInWithCodeRequest{Login: u.Username, Code: code})
+	res, err := s.SignInWithCode(t.Context(), &authv1.SignInWithCodeRequest{Login: u.Username, Code: code})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if res.GetUser().GetId() != u.ID.String() || !res.GetUser().GetEmailVerified() {
 		t.Errorf("user = %v", res.GetUser())
 	}
-	_, err = s.SignInWithCode(t.Context(), &krillv1.SignInWithCodeRequest{Login: u.Username, Code: code})
+	_, err = s.SignInWithCode(t.Context(), &authv1.SignInWithCodeRequest{Login: u.Username, Code: code})
 	wantCode(t, err, connect.CodeInvalidArgument)
 }
 
@@ -271,15 +271,15 @@ func TestCodesDontRevealAccounts(t *testing.T) {
 	missing := "nobody-" + u.Username
 
 	for _, login := range []string{u.Username, missing} {
-		if _, err := s.RequestSignInCode(t.Context(), &krillv1.RequestSignInCodeRequest{Login: login}); err != nil {
+		if _, err := s.RequestSignInCode(t.Context(), &authv1.RequestSignInCodeRequest{Login: login}); err != nil {
 			t.Errorf("request for %s: %v", login, err)
 		}
 	}
 	code := mail.code(t, u.Email)
 	mail.empty(t)
 
-	_, wrong := s.SignInWithCode(t.Context(), &krillv1.SignInWithCodeRequest{Login: u.Username, Code: otherCode(code)})
-	_, unknown := s.SignInWithCode(t.Context(), &krillv1.SignInWithCodeRequest{Login: missing, Code: code})
+	_, wrong := s.SignInWithCode(t.Context(), &authv1.SignInWithCodeRequest{Login: u.Username, Code: otherCode(code)})
+	_, unknown := s.SignInWithCode(t.Context(), &authv1.SignInWithCodeRequest{Login: missing, Code: code})
 	if wrong == nil || unknown == nil || wrong.Error() != unknown.Error() {
 		t.Errorf("wrong code: %v, unknown account: %v", wrong, unknown)
 	}
@@ -288,17 +288,17 @@ func TestCodesDontRevealAccounts(t *testing.T) {
 func TestWrongCodesLockOutTheClient(t *testing.T) {
 	s, mail := testService(t)
 	u := testUser(t, s, true)
-	if _, err := s.RequestSignInCode(t.Context(), &krillv1.RequestSignInCodeRequest{Login: u.Username}); err != nil {
+	if _, err := s.RequestSignInCode(t.Context(), &authv1.RequestSignInCodeRequest{Login: u.Username}); err != nil {
 		t.Fatal(err)
 	}
 	code := mail.code(t, u.Email)
 
 	// Guessing across made-up accounts counts the same as guessing one.
 	for i := range 10 {
-		_, err := s.SignInWithCode(t.Context(), &krillv1.SignInWithCodeRequest{Login: fmt.Sprintf("nobody%d", i), Code: code})
+		_, err := s.SignInWithCode(t.Context(), &authv1.SignInWithCodeRequest{Login: fmt.Sprintf("nobody%d", i), Code: code})
 		wantCode(t, err, connect.CodeInvalidArgument)
 	}
-	_, err := s.SignInWithCode(t.Context(), &krillv1.SignInWithCodeRequest{Login: u.Username, Code: code})
+	_, err := s.SignInWithCode(t.Context(), &authv1.SignInWithCodeRequest{Login: u.Username, Code: code})
 	wantCode(t, err, connect.CodeResourceExhausted)
 }
 

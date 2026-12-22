@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/wauv/krill/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
 )
 
 var (
@@ -42,18 +42,18 @@ type signupRules struct {
 	emailDomain string
 }
 
-// grant is the role a new account gets, and what to record once it exists.
+// grant is what a new account gets, and what to record once it exists.
 type grant struct {
-	role   string
+	admin  bool
 	redeem func(ctx context.Context, q *db.Queries, userID uuid.UUID) error
 }
 
-// grantSignup decides whether an account with email may sign up and with
-// which role. An invite token, then a pre-approved email, sets the role and
-// skips the rules; failing both, the rules apply and the account is a
-// labeler. Without checkApproved a pre-approval is ignored, for emails Slack
-// hasn't verified. Nobody signs up as an admin without an invite; the first
-// admin is made on the server with `krill user role`.
+// grantSignup decides whether an account with email may sign up and whether
+// it is an admin. An invite token, then a pre-approved email, decides that and
+// skips the rules; failing both, the rules apply and the account is not an
+// admin. Without checkApproved a pre-approval is ignored, for emails Slack
+// hasn't verified. The first admin is made on the server with
+// `auth user create`.
 //
 // It runs in the sign-up's transaction. A used invite or pre-approval stays
 // locked until it commits, so it can't be used twice at once.
@@ -78,7 +78,7 @@ func grantSignup(ctx context.Context, q *db.Queries, rules signupRules, token, e
 			return grant{}, fmt.Errorf("use invite: %w", err)
 		}
 		return grant{
-			role: inv.Role,
+			admin: inv.Admin,
 			redeem: func(ctx context.Context, q *db.Queries, userID uuid.UUID) error {
 				return q.AddInviteUse(ctx, db.AddInviteUseParams{InviteID: inv.ID, UserID: userID})
 			},
@@ -89,7 +89,7 @@ func grantSignup(ctx context.Context, q *db.Queries, rules signupRules, token, e
 		approved, err := q.LockApprovedEmail(ctx, email)
 		if err == nil {
 			return grant{
-				role: approved.Role,
+				admin: approved.Admin,
 				redeem: func(ctx context.Context, q *db.Queries, userID uuid.UUID) error {
 					return q.UseApprovedEmail(ctx, db.UseApprovedEmailParams{Email: email, UsedBy: pgtype.UUID{Bytes: userID, Valid: true}})
 				},
@@ -106,7 +106,7 @@ func grantSignup(ctx context.Context, q *db.Queries, rules signupRules, token, e
 	if !open {
 		return grant{}, errClosed
 	}
-	return grant{role: "labeler"}, nil
+	return grant{}, nil
 }
 
 type errDomain struct{ domain string }

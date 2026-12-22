@@ -6,19 +6,18 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
-	"github.com/wauv/krill/api/gen/krill/v1/krillv1connect"
-	"github.com/wauv/krill/api/internal/audit"
-	"github.com/wauv/krill/api/internal/auth"
-	"github.com/wauv/krill/api/internal/db"
-	"github.com/wauv/krill/api/internal/rpc"
+	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1/authv1connect"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/audit"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/rpc"
 )
 
 var errSelf = connect.NewError(connect.CodeFailedPrecondition,
-	errors.New("you can't change your own role, disable, or delete yourself; ask another admin"))
+	errors.New("you can't remove your own admin access, deactivate, or delete yourself; ask another admin"))
 
 // PasswordResetter emails a user a password reset code with the caller's
 // transaction.
@@ -27,7 +26,7 @@ type PasswordResetter interface {
 }
 
 type Service struct {
-	krillv1connect.UnimplementedUserServiceHandler
+	authv1connect.UnimplementedUserServiceHandler
 	pool   *pgxpool.Pool
 	q      *db.Queries
 	resets PasswordResetter
@@ -64,28 +63,19 @@ func record(ctx context.Context, q *db.Queries, action string, u db.User, detail
 	return nil
 }
 
-func (s *Service) ListUsers(ctx context.Context, _ *krillv1.ListUsersRequest) (*krillv1.ListUsersResponse, error) {
+func (s *Service) ListUsers(ctx context.Context, _ *authv1.ListUsersRequest) (*authv1.ListUsersResponse, error) {
 	rows, err := s.q.ListUsers(ctx)
 	if err != nil {
 		return nil, rpc.Internal(err, "list users")
 	}
-	counts, err := s.q.CountActiveSessions(ctx)
-	if err != nil {
-		return nil, rpc.Internal(err, "count sessions")
+	out := make([]*authv1.User, len(rows))
+	for i, r := range rows {
+		out[i] = auth.ListedToProto(r)
 	}
-	sessions := make(map[uuid.UUID]int32, len(counts))
-	for _, c := range counts {
-		sessions[c.UserID] = c.Sessions
-	}
-	out := make([]*krillv1.User, len(rows))
-	for i, u := range rows {
-		out[i] = auth.ToProto(u)
-		out[i].ActiveSessions = sessions[u.ID]
-	}
-	return &krillv1.ListUsersResponse{Users: out}, nil
+	return &authv1.ListUsersResponse{Users: out}, nil
 }
 
-func (s *Service) UpdateUser(ctx context.Context, req *krillv1.UpdateUserRequest) (*krillv1.UpdateUserResponse, error) {
+func (s *Service) UpdateUser(ctx context.Context, req *authv1.UpdateUserRequest) (*authv1.UpdateUserResponse, error) {
 	id, err := target(ctx, req.GetId())
 	if err != nil {
 		return nil, err
@@ -101,19 +91,12 @@ func (s *Service) UpdateUser(ctx context.Context, req *krillv1.UpdateUserRequest
 	if err != nil {
 		return nil, rpc.DBError(err, "user")
 	}
-	if req.Role != nil {
-		name, ok := auth.RoleName(req.GetRole())
-		if !ok {
-			return nil, rpc.Invalid("unknown role")
+	if req.Admin != nil && req.GetAdmin() != u.Admin {
+		if u, err = q.SetUserAdmin(ctx, db.SetUserAdminParams{ID: id, Admin: req.GetAdmin()}); err != nil {
+			return nil, rpc.Internal(err, "set admin")
 		}
-		if name != u.Role {
-			from := u.Role
-			if u, err = q.SetUserRole(ctx, db.SetUserRoleParams{ID: id, Role: name}); err != nil {
-				return nil, rpc.Internal(err, "set role")
-			}
-			if err := record(ctx, q, audit.UserRole, u, audit.Change(from, name)); err != nil {
-				return nil, err
-			}
+		if err := record(ctx, q, audit.UserAdmin, u, audit.Change(!u.Admin, u.Admin)); err != nil {
+			return nil, err
 		}
 	}
 	if req.Disabled != nil && req.GetDisabled() != u.Disabled {
@@ -126,13 +109,17 @@ func (s *Service) UpdateUser(ctx context.Context, req *krillv1.UpdateUserRequest
 			return nil, err
 		}
 	}
+	out, err := auth.ToProto(ctx, q, u)
+	if err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, rpc.Internal(err, "commit")
 	}
-	return &krillv1.UpdateUserResponse{User: auth.ToProto(u)}, nil
+	return &authv1.UpdateUserResponse{User: out}, nil
 }
 
-func (s *Service) SetUserPassword(ctx context.Context, req *krillv1.SetUserPasswordRequest) (*krillv1.SetUserPasswordResponse, error) {
+func (s *Service) SetUserPassword(ctx context.Context, req *authv1.SetUserPasswordRequest) (*authv1.SetUserPasswordResponse, error) {
 	id, err := uuid.Parse(req.GetId())
 	if err != nil {
 		return nil, rpc.Invalid("invalid user id")
@@ -146,7 +133,7 @@ func (s *Service) SetUserPassword(ctx context.Context, req *krillv1.SetUserPassw
 	}
 
 	err = s.inTx(ctx, id, func(q *db.Queries, u db.User) error {
-		if _, err := q.SetUserPassword(ctx, db.SetUserPasswordParams{ID: id, PasswordHash: pgtype.Text{String: hash, Valid: true}}); err != nil {
+		if err := q.SetPassword(ctx, db.SetPasswordParams{UserID: id, Hash: hash}); err != nil {
 			return rpc.Internal(err, "set password")
 		}
 		if err := q.DeleteUserSessions(ctx, id); err != nil {
@@ -157,10 +144,10 @@ func (s *Service) SetUserPassword(ctx context.Context, req *krillv1.SetUserPassw
 	if err != nil {
 		return nil, err
 	}
-	return &krillv1.SetUserPasswordResponse{}, nil
+	return &authv1.SetUserPasswordResponse{}, nil
 }
 
-func (s *Service) DeleteUser(ctx context.Context, req *krillv1.DeleteUserRequest) (*krillv1.DeleteUserResponse, error) {
+func (s *Service) DeleteUser(ctx context.Context, req *authv1.DeleteUserRequest) (*authv1.DeleteUserResponse, error) {
 	id, err := target(ctx, req.GetId())
 	if err != nil {
 		return nil, err
@@ -174,10 +161,10 @@ func (s *Service) DeleteUser(ctx context.Context, req *krillv1.DeleteUserRequest
 	if err != nil {
 		return nil, err
 	}
-	return &krillv1.DeleteUserResponse{}, nil
+	return &authv1.DeleteUserResponse{}, nil
 }
 
-func (s *Service) SignOutUser(ctx context.Context, req *krillv1.SignOutUserRequest) (*krillv1.SignOutUserResponse, error) {
+func (s *Service) SignOutUser(ctx context.Context, req *authv1.SignOutUserRequest) (*authv1.SignOutUserResponse, error) {
 	id, err := target(ctx, req.GetId())
 	if err != nil {
 		return nil, err
@@ -191,21 +178,23 @@ func (s *Service) SignOutUser(ctx context.Context, req *krillv1.SignOutUserReque
 	if err != nil {
 		return nil, err
 	}
-	return &krillv1.SignOutUserResponse{}, nil
+	return &authv1.SignOutUserResponse{}, nil
 }
 
-func (s *Service) MarkEmailVerified(ctx context.Context, req *krillv1.MarkEmailVerifiedRequest) (*krillv1.MarkEmailVerifiedResponse, error) {
+func (s *Service) MarkEmailVerified(ctx context.Context, req *authv1.MarkEmailVerifiedRequest) (*authv1.MarkEmailVerifiedResponse, error) {
 	id, err := uuid.Parse(req.GetId())
 	if err != nil {
 		return nil, rpc.Invalid("invalid user id")
 	}
-	var out db.User
+	var out *authv1.User
 	err = s.inTx(ctx, id, func(q *db.Queries, u db.User) error {
 		v, err := q.MarkEmailVerified(ctx, id)
 		if err != nil {
 			return rpc.Internal(err, "mark email verified")
 		}
-		out = v
+		if out, err = auth.ToProto(ctx, q, v); err != nil {
+			return err
+		}
 		if u.EmailVerifiedAt.Valid {
 			return nil
 		}
@@ -214,33 +203,24 @@ func (s *Service) MarkEmailVerified(ctx context.Context, req *krillv1.MarkEmailV
 	if err != nil {
 		return nil, err
 	}
-	return &krillv1.MarkEmailVerifiedResponse{User: auth.ToProto(out)}, nil
+	return &authv1.MarkEmailVerifiedResponse{User: out}, nil
 }
 
-type released struct {
-	Sessions int64 `json:"sessions_ended"`
-	Claims   int64 `json:"claims_released"`
-}
-
-// deactivate signs u out everywhere and frees the clips they were working on,
-// so nobody waits on a claim that will never be finished. Their labels keep
-// their name.
-func deactivate(ctx context.Context, q *db.Queries, u db.User) (db.User, released, error) {
-	var r released
+// deactivate signs u out everywhere, returning how many sessions that ended,
+// and drops the codes they could still sign in with.
+func deactivate(ctx context.Context, q *db.Queries, u db.User) (db.User, int64, error) {
 	u, err := q.SetUserDisabled(ctx, db.SetUserDisabledParams{ID: u.ID, Disabled: true})
 	if err != nil {
-		return u, r, rpc.Internal(err, "deactivate")
+		return u, 0, rpc.Internal(err, "deactivate")
 	}
-	if r.Sessions, err = q.EndUserSessions(ctx, u.ID); err != nil {
-		return u, r, rpc.Internal(err, "delete sessions")
-	}
-	if r.Claims, err = q.ReleaseUserClaims(ctx, u.ID); err != nil {
-		return u, r, rpc.Internal(err, "release claims")
+	ended, err := q.EndUserSessions(ctx, u.ID)
+	if err != nil {
+		return u, 0, rpc.Internal(err, "delete sessions")
 	}
 	if err := q.DeleteUserEmailCodes(ctx, u.ID); err != nil {
-		return u, r, rpc.Internal(err, "delete codes")
+		return u, 0, rpc.Internal(err, "delete codes")
 	}
-	return u, r, record(ctx, q, audit.UserDisable, u, r)
+	return u, ended, record(ctx, q, audit.UserDisable, u, map[string]any{"sessions_ended": ended})
 }
 
 func reactivate(ctx context.Context, q *db.Queries, u db.User) (db.User, error) {
@@ -251,24 +231,21 @@ func reactivate(ctx context.Context, q *db.Queries, u db.User) (db.User, error) 
 	return u, record(ctx, q, audit.UserEnable, u, nil)
 }
 
-func (s *Service) DeactivateUser(ctx context.Context, req *krillv1.DeactivateUserRequest) (*krillv1.DeactivateUserResponse, error) {
+func (s *Service) DeactivateUser(ctx context.Context, req *authv1.DeactivateUserRequest) (*authv1.DeactivateUserResponse, error) {
 	id, err := target(ctx, req.GetId())
 	if err != nil {
 		return nil, err
 	}
-	out := &krillv1.DeactivateUserResponse{}
+	out := &authv1.DeactivateUserResponse{}
 	err = s.inTx(ctx, id, func(q *db.Queries, u db.User) error {
-		var r released
+		var err error
 		if !u.Disabled {
-			var err error
-			if u, r, err = deactivate(ctx, q, u); err != nil {
+			if u, out.SessionsEnded, err = deactivate(ctx, q, u); err != nil {
 				return err
 			}
 		}
-		out.User = auth.ToProto(u)
-		out.SessionsEnded = r.Sessions
-		out.ClaimsReleased = r.Claims
-		return nil
+		out.User, err = auth.ToProto(ctx, q, u)
+		return err
 	})
 	if err != nil {
 		return nil, err
@@ -276,28 +253,29 @@ func (s *Service) DeactivateUser(ctx context.Context, req *krillv1.DeactivateUse
 	return out, nil
 }
 
-func (s *Service) ReactivateUser(ctx context.Context, req *krillv1.ReactivateUserRequest) (*krillv1.ReactivateUserResponse, error) {
+func (s *Service) ReactivateUser(ctx context.Context, req *authv1.ReactivateUserRequest) (*authv1.ReactivateUserResponse, error) {
 	id, err := target(ctx, req.GetId())
 	if err != nil {
 		return nil, err
 	}
-	var out db.User
+	var out *authv1.User
 	err = s.inTx(ctx, id, func(q *db.Queries, u db.User) error {
-		out = u
-		if !u.Disabled {
-			return nil
-		}
 		var err error
-		out, err = reactivate(ctx, q, u)
+		if u.Disabled {
+			if u, err = reactivate(ctx, q, u); err != nil {
+				return err
+			}
+		}
+		out, err = auth.ToProto(ctx, q, u)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &krillv1.ReactivateUserResponse{User: auth.ToProto(out)}, nil
+	return &authv1.ReactivateUserResponse{User: out}, nil
 }
 
-func (s *Service) SendPasswordReset(ctx context.Context, req *krillv1.SendPasswordResetRequest) (*krillv1.SendPasswordResetResponse, error) {
+func (s *Service) SendPasswordReset(ctx context.Context, req *authv1.SendPasswordResetRequest) (*authv1.SendPasswordResetResponse, error) {
 	id, err := uuid.Parse(req.GetId())
 	if err != nil {
 		return nil, rpc.Invalid("invalid user id")
@@ -315,7 +293,7 @@ func (s *Service) SendPasswordReset(ctx context.Context, req *krillv1.SendPasswo
 	if err != nil {
 		return nil, err
 	}
-	return &krillv1.SendPasswordResetResponse{}, nil
+	return &authv1.SendPasswordResetResponse{}, nil
 }
 
 // inTx runs fn in a transaction with the user it acts on.

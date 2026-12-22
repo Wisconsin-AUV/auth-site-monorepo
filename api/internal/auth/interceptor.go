@@ -2,38 +2,30 @@ package auth
 
 import (
 	"context"
-	"crypto/subtle"
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/wauv/krill/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
 )
 
 // SessionLookup returns the active user for a session token hash, or
 // pgx.ErrNoRows when the session is missing, expired, or the user is disabled.
 type SessionLookup func(ctx context.Context, tokenHash []byte) (db.User, error)
 
-// Interceptor loads the caller's session and enforces the role policy.
+// Interceptor loads the caller's session and enforces the access policy.
 type Interceptor struct {
 	lookup         SessionLookup
-	workerToken    func() string
-	workerTokens   WorkerTokenLookup
 	verifiedEmail  func() bool
 	clientIPHeader func() string
 }
 
-// NewInterceptor returns an interceptor that also accepts workerToken as a
-// bearer token on worker procedures. An empty token accepts none, unless
-// AcceptWorkerTokens adds saved ones.
-func NewInterceptor(lookup SessionLookup, workerToken func() string) *Interceptor {
+func NewInterceptor(lookup SessionLookup) *Interceptor {
 	return &Interceptor{
 		lookup:         lookup,
-		workerToken:    workerToken,
 		verifiedEmail:  func() bool { return false },
 		clientIPHeader: func() string { return "" },
 	}
@@ -43,13 +35,6 @@ func NewInterceptor(lookup SessionLookup, workerToken func() string) *Intercepto
 // procedures that verify it while required returns true.
 func (i *Interceptor) RequireVerifiedEmail(required func() bool) *Interceptor {
 	i.verifiedEmail = required
-	return i
-}
-
-// AcceptWorkerTokens also accepts the saved worker tokens lookup finds on
-// worker procedures.
-func (i *Interceptor) AcceptWorkerTokens(lookup WorkerTokenLookup) *Interceptor {
-	i.workerTokens = lookup
 	return i
 }
 
@@ -92,13 +77,6 @@ func (i *Interceptor) authorize(ctx context.Context, procedure, peer string, h h
 	if !ok {
 		return ctx, connect.NewError(connect.CodePermissionDenied, fmt.Errorf("%s has no access policy", procedure))
 	}
-	if need == worker {
-		w, err := i.worker(ctx, h)
-		if err != nil {
-			return ctx, err
-		}
-		return context.WithValue(ctx, workerKey{}, w), nil
-	}
 	if token := tokenFromHeader(h); token != "" {
 		hash := hashToken(token)
 		user, err := i.lookup(ctx, hash)
@@ -122,33 +100,8 @@ func (i *Interceptor) authorize(ctx context.Context, procedure, peer string, h h
 	if i.verifiedEmail() && !s.User.EmailVerifiedAt.Valid {
 		return ctx, connect.NewError(connect.CodePermissionDenied, errors.New("verify your email to continue"))
 	}
-	if need != signedIn && !Can(ParseRole(s.User.Role), need) {
-		return ctx, connect.NewError(connect.CodePermissionDenied, fmt.Errorf("you don't have permission to do this (%s)", describe(need)))
+	if need != signedIn && !s.User.Admin {
+		return ctx, connect.NewError(connect.CodePermissionDenied, errors.New("only admins can do this"))
 	}
 	return ctx, nil
-}
-
-var errBadWorkerToken = connect.NewError(connect.CodeUnauthenticated, errors.New("invalid worker token"))
-
-func (i *Interceptor) worker(ctx context.Context, h http.Header) (Worker, error) {
-	token, ok := strings.CutPrefix(h.Get("Authorization"), "Bearer ")
-	if !ok || token == "" {
-		return Worker{}, errBadWorkerToken
-	}
-	if want := i.workerToken(); want != "" && subtle.ConstantTimeCompare([]byte(token), []byte(want)) == 1 {
-		return Worker{TokenName: EnvWorkerToken}, nil
-	}
-	if i.workerTokens == nil {
-		return Worker{}, errBadWorkerToken
-	}
-	// Saved tokens are found by hash, so lookup timing says nothing about
-	// the token itself.
-	t, err := i.workerTokens(ctx, hashToken(token))
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		return Worker{}, errBadWorkerToken
-	case err != nil:
-		return Worker{}, connect.NewError(connect.CodeInternal, fmt.Errorf("load worker token: %w", err))
-	}
-	return Worker{TokenID: t.ID, TokenName: t.Name}, nil
 }

@@ -1,4 +1,4 @@
-// Package settings resolves each KRILL_ setting from the environment, then
+// Package settings resolves each AUTH_ setting from the environment, then
 // the admin panel's saved value, then its default, and applies saved changes
 // without a restart.
 package settings
@@ -15,9 +15,9 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/wauv/krill/api/internal/audit"
-	"github.com/wauv/krill/api/internal/config"
-	"github.com/wauv/krill/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/audit"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/config"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
 )
 
 type Source int

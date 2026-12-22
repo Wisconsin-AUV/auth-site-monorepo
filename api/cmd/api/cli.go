@@ -1,105 +1,273 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
+	"flag"
 	"fmt"
+	"io"
+	"os"
 	"strings"
 
+	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/term"
 
-	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
-	"github.com/wauv/krill/api/internal/audit"
-	"github.com/wauv/krill/api/internal/auth"
-	"github.com/wauv/krill/api/internal/config"
-	"github.com/wauv/krill/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/audit"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/config"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
 )
 
 const usage = `usage:
-  krill                                       start the server
-  krill user role <email or username> <role>  set a user's role: labeler, developer, or admin`
+  auth                                       start the server
+  auth user create <email> --name <name> --username <username> [--admin]
+                                             make an account, asking for its password
+  auth user role <email or username> <role>  set a user's role: user or admin`
 
-// runCommand runs a command typed on the server. Setting a role here is the
-// only way to make the first admin, since sign-up never grants admin without
-// an invite.
+// runCommand runs a command typed on the server. This is how the first admin
+// is made, since sign-up never makes one without an invite.
 func runCommand(ctx context.Context, args []string) error {
-	if len(args) != 4 || args[0] != "user" || args[1] != "role" {
+	if len(args) < 2 || args[0] != "user" {
 		return errors.New(usage)
 	}
-	if err := checkRole(args[3]); err != nil {
-		return err
+	switch args[1] {
+	case "create":
+		return createCommand(ctx, args[2:])
+	case "role":
+		return roleCommand(ctx, args[2:])
 	}
-	databaseURL, ok := config.Env("KRILL_DATABASE_URL")
+	return errors.New(usage)
+}
+
+// openDatabase also migrates, so a command works before the server has ever
+// started.
+func openDatabase(ctx context.Context) (*pgxpool.Pool, error) {
+	databaseURL, ok := config.Env("AUTH_DATABASE_URL")
 	if !ok {
-		return errors.New("KRILL_DATABASE_URL is required")
+		return nil, errors.New("AUTH_DATABASE_URL is required")
 	}
 	pool, err := pgxpool.New(ctx, databaseURL)
 	if err != nil {
-		return fmt.Errorf("connect database: %w", err)
+		return nil, fmt.Errorf("connect database: %w", err)
 	}
-	defer pool.Close()
+	if err := db.Migrate(ctx, pool); err != nil {
+		pool.Close()
+		return nil, err
+	}
+	return pool, nil
+}
 
-	u, from, err := setRole(ctx, pool, args[2], args[3])
+type newUser struct {
+	profile auth.Profile
+	admin   bool
+}
+
+func parseCreate(args []string) (newUser, error) {
+	fs := flag.NewFlagSet("user create", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	name := fs.String("name", "", "")
+	username := fs.String("username", "", "")
+	admin := fs.Bool("admin", false, "")
+	// flag stops at the first argument that isn't one, so parsing again lets
+	// the email come before the flags.
+	if err := fs.Parse(args); err != nil {
+		return newUser{}, fmt.Errorf("%w\n%s", err, usage)
+	}
+	email := fs.Arg(0)
+	if fs.NArg() > 1 {
+		if err := fs.Parse(fs.Args()[1:]); err != nil {
+			return newUser{}, fmt.Errorf("%w\n%s", err, usage)
+		}
+		if fs.NArg() > 0 {
+			return newUser{}, fmt.Errorf("unexpected %q\n%s", fs.Arg(0), usage)
+		}
+	}
+	if email == "" {
+		return newUser{}, errors.New(usage)
+	}
+	p, err := auth.NormalizeProfile(*name, *username, email)
+	if err != nil {
+		return newUser{}, err
+	}
+	return newUser{profile: p, admin: *admin}, nil
+}
+
+func createCommand(ctx context.Context, args []string) error {
+	n, err := parseCreate(args)
 	if err != nil {
 		return err
 	}
-	if from == u.Role {
-		fmt.Printf("%s <%s> is already %s\n", u.Username, u.Email, u.Role)
+	password, err := readPassword()
+	if err != nil {
+		return err
+	}
+	pool, err := openDatabase(ctx)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	u, err := createUser(ctx, pool, n, password)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("created %s <%s> as %s\n", u.Username, u.Email, roleName(u.Admin))
+	return nil
+}
+
+// readPassword asks for a password twice without showing it, or takes one line
+// when input is piped in. It is never an argument, which would leave it in the
+// shell's history and the process list.
+func readPassword() (string, error) {
+	stdin := int(os.Stdin.Fd()) //nolint:gosec // file descriptors are small
+	if !term.IsTerminal(stdin) {
+		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+		if err != nil && !errors.Is(err, io.EOF) {
+			return "", fmt.Errorf("read password: %w", err)
+		}
+		return strings.TrimRight(line, "\r\n"), nil
+	}
+	ask := func(prompt string) (string, error) {
+		fmt.Fprint(os.Stderr, prompt)
+		b, err := term.ReadPassword(stdin)
+		fmt.Fprintln(os.Stderr)
+		if err != nil {
+			return "", fmt.Errorf("read password: %w", err)
+		}
+		return string(b), nil
+	}
+	password, err := ask("Password: ")
+	if err != nil {
+		return "", err
+	}
+	again, err := ask("Password again: ")
+	if err != nil {
+		return "", err
+	}
+	if password != again {
+		return "", errors.New("the passwords don't match")
+	}
+	return password, nil
+}
+
+// createUser makes an account whatever the sign-up settings are. Its email
+// counts as verified, since whoever runs this controls the server.
+func createUser(ctx context.Context, pool *pgxpool.Pool, n newUser, password string) (db.User, error) {
+	if err := auth.ValidatePassword(password); err != nil {
+		return db.User{}, err
+	}
+	hash, err := auth.HashPassword(password)
+	if err != nil {
+		return db.User{}, err
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return db.User{}, fmt.Errorf("begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := db.New(tx)
+
+	u, err := q.CreateUser(ctx, db.CreateUserParams{
+		Name: n.profile.Name, Username: n.profile.Username, Email: n.profile.Email, Admin: n.admin,
+	})
+	if err != nil {
+		var dup *connect.Error
+		if errors.As(auth.DuplicateError(err), &dup) {
+			return db.User{}, errors.New(dup.Message())
+		}
+		return db.User{}, fmt.Errorf("create user: %w", err)
+	}
+	if err := q.SetPassword(ctx, db.SetPasswordParams{UserID: u.ID, Hash: hash}); err != nil {
+		return db.User{}, fmt.Errorf("set password: %w", err)
+	}
+	if u, err = q.MarkEmailVerified(ctx, u.ID); err != nil {
+		return db.User{}, fmt.Errorf("verify email: %w", err)
+	}
+	err = audit.Record(ctx, q, audit.Entry{
+		Action:     audit.UserCreate,
+		TargetType: audit.TargetUser,
+		TargetID:   u.ID.String(),
+		TargetName: u.Name,
+		Details:    map[string]any{"email": u.Email, "admin": u.Admin},
+	})
+	if err != nil {
+		return db.User{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return db.User{}, fmt.Errorf("commit: %w", err)
+	}
+	return u, nil
+}
+
+func roleName(admin bool) string {
+	if admin {
+		return "admin"
+	}
+	return "user"
+}
+
+func roleCommand(ctx context.Context, args []string) error {
+	if len(args) != 2 {
+		return errors.New(usage)
+	}
+	login, role := args[0], args[1]
+	if role != "user" && role != "admin" {
+		return fmt.Errorf("unknown role %q; use user or admin", role)
+	}
+	pool, err := openDatabase(ctx)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	u, changed, err := setAdmin(ctx, pool, login, role == "admin")
+	if err != nil {
+		return err
+	}
+	if changed {
+		fmt.Printf("%s <%s> is now %s, was %s\n", u.Username, u.Email, role, roleName(!u.Admin))
 	} else {
-		fmt.Printf("%s <%s> is now %s, was %s\n", u.Username, u.Email, u.Role, from)
+		fmt.Printf("%s <%s> is already %s\n", u.Username, u.Email, role)
 	}
 	return nil
 }
 
-func checkRole(role string) error {
-	if auth.ParseRole(role) != krillv1.Role_ROLE_UNSPECIFIED {
-		return nil
-	}
-	names := make([]string, len(auth.Roles))
-	for i, r := range auth.Roles {
-		names[i] = r.Name
-	}
-	return fmt.Errorf("unknown role %q; use %s", role, strings.Join(names, ", "))
-}
-
-// setRole gives the user with login a valid role and returns the role they
-// had. The change is audited with no actor, which the audit log shows as
-// System.
-func setRole(ctx context.Context, pool *pgxpool.Pool, login, role string) (db.User, string, error) {
+// setAdmin makes the user with login an admin or not, and reports whether that
+// changed anything.
+func setAdmin(ctx context.Context, pool *pgxpool.Pool, login string, admin bool) (db.User, bool, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
-		return db.User{}, "", fmt.Errorf("begin: %w", err)
+		return db.User{}, false, fmt.Errorf("begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := db.New(tx)
 
 	u, err := q.GetUserByLogin(ctx, strings.ToLower(strings.TrimSpace(login)))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return db.User{}, "", fmt.Errorf("no user has the email or username %q; sign up first", login)
+		return db.User{}, false, fmt.Errorf("no user has the email or username %q; make one with `auth user create`", login)
 	}
 	if err != nil {
-		return db.User{}, "", fmt.Errorf("load user: %w", err)
+		return db.User{}, false, fmt.Errorf("load user: %w", err)
 	}
-	from := u.Role
-	if from == role {
-		return u, from, nil
+	if u.Admin == admin {
+		return u, false, nil
 	}
-	if u, err = q.SetUserRole(ctx, db.SetUserRoleParams{ID: u.ID, Role: role}); err != nil {
-		return db.User{}, "", fmt.Errorf("set role: %w", err)
+	if u, err = q.SetUserAdmin(ctx, db.SetUserAdminParams{ID: u.ID, Admin: admin}); err != nil {
+		return db.User{}, false, fmt.Errorf("set admin: %w", err)
 	}
 	err = audit.Record(ctx, q, audit.Entry{
-		Action:     audit.UserRole,
+		Action:     audit.UserAdmin,
 		TargetType: audit.TargetUser,
 		TargetID:   u.ID.String(),
 		TargetName: u.Name,
-		Details:    audit.Change(from, role),
+		Details:    audit.Change(!admin, admin),
 	})
 	if err != nil {
-		return db.User{}, "", err
+		return db.User{}, false, err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return db.User{}, "", fmt.Errorf("commit: %w", err)
+		return db.User{}, false, fmt.Errorf("commit: %w", err)
 	}
-	return u, from, nil
+	return u, true, nil
 }

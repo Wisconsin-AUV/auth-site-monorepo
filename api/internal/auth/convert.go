@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -10,41 +11,55 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
-	"github.com/wauv/krill/api/internal/db"
+	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/rpc"
 )
 
-func ToProto(u db.User) *krillv1.User {
-	return &krillv1.User{
+func toProto(u db.User, hasPassword, slackLinked bool) *authv1.User {
+	return &authv1.User{
 		Id:          u.ID.String(),
 		Name:        u.Name,
 		Username:    u.Username,
 		Email:       u.Email,
-		Role:        ParseRole(u.Role),
+		Admin:       u.Admin,
 		Disabled:    u.Disabled,
-		HasPassword: u.PasswordHash.Valid,
-		SlackLinked: u.SlackUserID.Valid,
+		HasPassword: hasPassword,
+		SlackLinked: slackLinked,
 		CreatedAt:   timestamp(u.CreatedAt),
 		LastLoginAt: timestamp(u.LastLoginAt),
-		Permissions: Granted(ParseRole(u.Role)),
 
 		EmailVerified: u.EmailVerifiedAt.Valid,
 		PendingEmail:  u.PendingEmail.String,
 	}
 }
 
-// PublicProfile is the part of a user everyone can see.
-func PublicProfile(id uuid.UUID, name, username, role string, createdAt pgtype.Timestamptz) *krillv1.Profile {
-	return &krillv1.Profile{
+// ToProto loads how u can sign in and returns the whole account.
+func ToProto(ctx context.Context, q *db.Queries, u db.User) (*authv1.User, error) {
+	m, err := q.GetSignInMethods(ctx, u.ID)
+	if err != nil {
+		return nil, rpc.Internal(err, "load sign-in methods")
+	}
+	return toProto(u, m.HasPassword, m.SlackLinked), nil
+}
+
+func ListedToProto(r db.ListUsersRow) *authv1.User {
+	u := toProto(r.User, r.HasPassword, r.SlackLinked)
+	u.ActiveSessions = r.ActiveSessions
+	return u
+}
+
+// PublicProfile is the part of a user shown next to what they did.
+func PublicProfile(id uuid.UUID, name, username string, createdAt pgtype.Timestamptz) *authv1.Profile {
+	return &authv1.Profile{
 		Id:        id.String(),
 		Name:      name,
 		Username:  username,
-		Role:      ParseRole(role),
 		CreatedAt: timestamppb.New(createdAt.Time),
 	}
 }
 
-// DuplicateError turns a unique violation on users into an AlreadyExists
+// DuplicateError turns a unique violation on an account into an AlreadyExists
 // error naming the field. It returns nil for any other error.
 func DuplicateError(err error) error {
 	var pgErr *pgconn.PgError
@@ -57,7 +72,7 @@ func DuplicateError(err error) error {
 		msg = "that username is taken"
 	case "users_email_key":
 		msg = "an account with that email already exists"
-	case "users_slack_user_id_key":
+	case "identities_pkey", "identities_user_id_provider_key":
 		msg = "that Slack account is linked to another user"
 	}
 	return connect.NewError(connect.CodeAlreadyExists, errors.New(msg))

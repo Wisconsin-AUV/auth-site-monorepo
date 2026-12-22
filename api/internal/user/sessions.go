@@ -11,16 +11,16 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
-	"github.com/wauv/krill/api/gen/krill/v1/krillv1connect"
-	"github.com/wauv/krill/api/internal/audit"
-	"github.com/wauv/krill/api/internal/auth"
-	"github.com/wauv/krill/api/internal/db"
-	"github.com/wauv/krill/api/internal/rpc"
+	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1/authv1connect"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/audit"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/rpc"
 )
 
 type SessionService struct {
-	krillv1connect.UnimplementedSessionServiceHandler
+	authv1connect.UnimplementedSessionServiceHandler
 	pool *pgxpool.Pool
 	q    *db.Queries
 }
@@ -29,10 +29,10 @@ func NewSessionService(pool *pgxpool.Pool) *SessionService {
 	return &SessionService{pool: pool, q: db.New(pool)}
 }
 
-func sessionProto(r db.ListSessionsRow) *krillv1.Session {
-	return &krillv1.Session{
+func sessionProto(r db.ListSessionsRow) *authv1.Session {
+	return &authv1.Session{
 		Id:         r.ID.String(),
-		User:       auth.PublicProfile(r.UserID, r.UserName, r.Username, r.Role, r.UserCreatedAt),
+		User:       auth.PublicProfile(r.UserID, r.UserName, r.Username, r.UserCreatedAt),
 		Ip:         r.Ip,
 		Device:     auth.DescribeDevice(r.UserAgent),
 		UserAgent:  r.UserAgent,
@@ -43,7 +43,7 @@ func sessionProto(r db.ListSessionsRow) *krillv1.Session {
 	}
 }
 
-func (s *SessionService) list(ctx context.Context, userID pgtype.UUID) ([]*krillv1.Session, error) {
+func (s *SessionService) list(ctx context.Context, userID pgtype.UUID) ([]*authv1.Session, error) {
 	sess, _ := auth.SessionFrom(ctx)
 	// Not nil, which would be NULL and make current NULL too.
 	current := append([]byte{}, sess.TokenHash...)
@@ -51,14 +51,14 @@ func (s *SessionService) list(ctx context.Context, userID pgtype.UUID) ([]*krill
 	if err != nil {
 		return nil, rpc.Internal(err, "list sessions")
 	}
-	out := make([]*krillv1.Session, len(rows))
+	out := make([]*authv1.Session, len(rows))
 	for i, r := range rows {
 		out[i] = sessionProto(r)
 	}
 	return out, nil
 }
 
-func (s *SessionService) ListSessions(ctx context.Context, req *krillv1.ListSessionsRequest) (*krillv1.ListSessionsResponse, error) {
+func (s *SessionService) ListSessions(ctx context.Context, req *authv1.ListSessionsRequest) (*authv1.ListSessionsResponse, error) {
 	var userID pgtype.UUID
 	if req.GetUserId() != "" {
 		id, err := uuid.Parse(req.GetUserId())
@@ -71,29 +71,29 @@ func (s *SessionService) ListSessions(ctx context.Context, req *krillv1.ListSess
 	if err != nil {
 		return nil, err
 	}
-	return &krillv1.ListSessionsResponse{Sessions: out}, nil
+	return &authv1.ListSessionsResponse{Sessions: out}, nil
 }
 
-func (s *SessionService) ListMySessions(ctx context.Context, _ *krillv1.ListMySessionsRequest) (*krillv1.ListMySessionsResponse, error) {
+func (s *SessionService) ListMySessions(ctx context.Context, _ *authv1.ListMySessionsRequest) (*authv1.ListMySessionsResponse, error) {
 	out, err := s.list(ctx, pgtype.UUID{Bytes: auth.CallerID(ctx), Valid: true})
 	if err != nil {
 		return nil, err
 	}
-	return &krillv1.ListMySessionsResponse{Sessions: out}, nil
+	return &authv1.ListMySessionsResponse{Sessions: out}, nil
 }
 
-func (s *SessionService) RevokeSession(ctx context.Context, req *krillv1.RevokeSessionRequest) (*krillv1.RevokeSessionResponse, error) {
+func (s *SessionService) RevokeSession(ctx context.Context, req *authv1.RevokeSessionRequest) (*authv1.RevokeSessionResponse, error) {
 	if err := s.revoke(ctx, req.GetId(), pgtype.UUID{}); err != nil {
 		return nil, err
 	}
-	return &krillv1.RevokeSessionResponse{}, nil
+	return &authv1.RevokeSessionResponse{}, nil
 }
 
-func (s *SessionService) RevokeMySession(ctx context.Context, req *krillv1.RevokeMySessionRequest) (*krillv1.RevokeMySessionResponse, error) {
+func (s *SessionService) RevokeMySession(ctx context.Context, req *authv1.RevokeMySessionRequest) (*authv1.RevokeMySessionResponse, error) {
 	if err := s.revoke(ctx, req.GetId(), pgtype.UUID{Bytes: auth.CallerID(ctx), Valid: true}); err != nil {
 		return nil, err
 	}
-	return &krillv1.RevokeMySessionResponse{}, nil
+	return &authv1.RevokeMySessionResponse{}, nil
 }
 
 var errCurrentSession = connect.NewError(connect.CodeFailedPrecondition, errors.New("sign out to end this session"))

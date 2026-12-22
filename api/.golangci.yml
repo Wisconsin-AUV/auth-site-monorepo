@@ -19,4 +19,4 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/wauv/krill
+        - github.com/Wisconsin-AUV/auth-site-monorepo

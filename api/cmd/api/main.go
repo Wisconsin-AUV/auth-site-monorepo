@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"net/http"
 	"os"
 	"os/signal"
@@ -20,48 +19,23 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/riverqueue/river/rivermigrate"
-	"github.com/riverqueue/river/rivertype"
 
-	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
-	"github.com/wauv/krill/api/gen/krill/v1/krillv1connect"
-	"github.com/wauv/krill/api/internal/admin"
-	"github.com/wauv/krill/api/internal/annotation"
-	"github.com/wauv/krill/api/internal/audit"
-	"github.com/wauv/krill/api/internal/auth"
-	"github.com/wauv/krill/api/internal/backup"
-	"github.com/wauv/krill/api/internal/boxsize"
-	"github.com/wauv/krill/api/internal/camera"
-	"github.com/wauv/krill/api/internal/clip"
-	"github.com/wauv/krill/api/internal/compute"
-	"github.com/wauv/krill/api/internal/config"
-	"github.com/wauv/krill/api/internal/content"
-	"github.com/wauv/krill/api/internal/db"
-	"github.com/wauv/krill/api/internal/depth"
-	"github.com/wauv/krill/api/internal/distractor"
-	"github.com/wauv/krill/api/internal/email"
-	"github.com/wauv/krill/api/internal/embedding"
-	"github.com/wauv/krill/api/internal/export"
-	"github.com/wauv/krill/api/internal/gold"
-	"github.com/wauv/krill/api/internal/health"
-	"github.com/wauv/krill/api/internal/ingest"
-	"github.com/wauv/krill/api/internal/insight"
-	"github.com/wauv/krill/api/internal/invite"
-	"github.com/wauv/krill/api/internal/jobmeta"
-	"github.com/wauv/krill/api/internal/logs"
-	"github.com/wauv/krill/api/internal/pipeline"
-	"github.com/wauv/krill/api/internal/queue"
-	"github.com/wauv/krill/api/internal/review"
-	"github.com/wauv/krill/api/internal/rpc"
-	"github.com/wauv/krill/api/internal/settings"
-	"github.com/wauv/krill/api/internal/stats"
-	"github.com/wauv/krill/api/internal/storage"
-	"github.com/wauv/krill/api/internal/storagescan"
-	"github.com/wauv/krill/api/internal/taxonomy"
-	"github.com/wauv/krill/api/internal/tracker"
-	"github.com/wauv/krill/api/internal/trash"
-	"github.com/wauv/krill/api/internal/user"
-	"github.com/wauv/krill/api/internal/video"
-	"github.com/wauv/krill/api/internal/web"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1/authv1connect"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/admin"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/audit"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/backup"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/config"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/email"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/health"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/invite"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/logs"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/rpc"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/settings"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/storage"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/user"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/web"
 )
 
 // version is set at build time with -ldflags "-X main.version=$(git
@@ -105,22 +79,20 @@ func main() {
 	if version == "dev" {
 		version = commitVersion()
 	}
-	logHub := logs.NewHub()
-	logger := slog.New(logs.NewHandler(slog.NewJSONHandler(os.Stdout, nil), logHub.API()))
-	slog.SetDefault(logger)
+	slog.SetDefault(slog.New(logs.NewHandler(os.Stdout)))
 
-	if err := run(logHub); err != nil {
+	if err := run(); err != nil {
 		slog.Error("api exited", "err", err)
 		os.Exit(1)
 	}
 }
 
-func run(logHub *logs.Hub) error {
+func run() error {
 	// Everything else can be saved in the database, so it is parsed once
 	// the database is reachable.
-	databaseURL, ok := config.Env("KRILL_DATABASE_URL")
+	databaseURL, ok := config.Env("AUTH_DATABASE_URL")
 	if !ok {
-		return errors.New("KRILL_DATABASE_URL is required")
+		return errors.New("AUTH_DATABASE_URL is required")
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -151,210 +123,78 @@ func run(logHub *logs.Hub) error {
 	if _, err := migrator.Migrate(ctx, rivermigrate.DirectionUp, nil); err != nil {
 		return fmt.Errorf("migrate river: %w", err)
 	}
-	// Only one API process runs ingest, so anything still processing at boot
-	// was cut off by a restart and will never finish.
-	if n, err := db.New(pool).FailInterruptedIngests(ctx); err != nil {
-		return fmt.Errorf("fail interrupted ingests: %w", err)
-	} else if n > 0 {
-		slog.Warn("marked interrupted ingests as failed", "count", n)
-	}
-	if n, err := db.New(pool).StopInterruptedRecorrections(ctx); err != nil {
-		return fmt.Errorf("stop interrupted re-corrections: %w", err)
-	} else if n > 0 {
-		slog.Warn("stopped interrupted re-corrections", "count", n)
-	}
-	if n, err := db.New(pool).FailInterruptedDatasets(ctx); err != nil {
-		return fmt.Errorf("fail interrupted exports: %w", err)
-	} else if n > 0 {
-		slog.Warn("marked interrupted exports as failed", "count", n)
-	}
-	if n, err := db.New(pool).FailInterruptedStorageScans(ctx); err != nil {
-		return fmt.Errorf("fail interrupted storage scans: %w", err)
-	} else if n > 0 {
-		slog.Warn("marked interrupted storage scans as failed", "count", n)
-	}
+	// Only one API process runs, so a backup still running at boot was cut off
+	// by a restart.
 	if n, err := db.New(pool).FailInterruptedBackups(ctx); err != nil {
 		return fmt.Errorf("fail interrupted backups: %w", err)
 	} else if n > 0 {
 		slog.Warn("marked interrupted backups as failed", "count", n)
 	}
-	if n, err := db.New(pool).FailInterruptedTrainingRuns(ctx); err != nil {
-		return fmt.Errorf("fail interrupted training: %w", err)
-	} else if n > 0 {
-		slog.Warn("marked interrupted training runs as failed", "count", n)
-	}
-	if n, err := db.New(pool).FailInterruptedPrelabelRuns(ctx); err != nil {
-		return fmt.Errorf("fail interrupted pre-labeling: %w", err)
-	} else if n > 0 {
-		slog.Warn("marked interrupted pre-label runs as failed", "count", n)
-	}
-	if n, err := db.New(pool).FailInterruptedModelTrials(ctx); err != nil {
-		return fmt.Errorf("fail interrupted model trials: %w", err)
-	} else if n > 0 {
-		slog.Warn("marked interrupted model trials as failed", "count", n)
-	}
 	if ok, err := db.New(pool).AdminExists(ctx); err != nil {
 		return fmt.Errorf("check for an admin: %w", err)
 	} else if !ok {
-		slog.Warn("no admin yet; sign up, then run `krill user role <your email> admin` on the server")
+		slog.Warn("no admin yet; run `auth user create <your email> --name <name> --username <username> --admin` on the server")
 	}
 
-	store, err := storage.New(ctx, storage.Config{
-		Endpoint:       cfg.S3Endpoint,
-		PublicEndpoint: cfg.S3PublicEndpoint,
-		Bucket:         cfg.S3Bucket,
-		AccessKey:      cfg.S3AccessKey,
-		SecretKey:      cfg.S3SecretKey,
-	})
-	if err != nil {
-		return err
-	}
-
-	dispatcher := tracker.NewDispatcher()
-	nodes := compute.NewRegistry()
-	go nodes.SampleAPI(ctx, version)
-	embedAtIngest := func() bool {
-		if !live.Load().cfg.EmbedAtIngest {
-			return false
+	var store *storage.Store
+	if cfg.S3Endpoint != "" {
+		store, err = storage.New(storage.Config{
+			Endpoint:       cfg.S3Endpoint,
+			PublicEndpoint: cfg.S3PublicEndpoint,
+			Bucket:         cfg.S3Bucket,
+			AccessKey:      cfg.S3AccessKey,
+			SecretKey:      cfg.S3SecretKey,
+		})
+		if err != nil {
+			return err
 		}
-		return workersEnabled(pool, live.Load().cfg.WorkerToken)
 	}
-	depthAtIngest := func() bool { return workersEnabled(pool, live.Load().cfg.WorkerToken) }
-	workers := river.NewWorkers()
-	river.AddWorker(workers, ingest.NewWorker(pool, store, embedAtIngest, depthAtIngest))
-	river.AddWorker(workers, ingest.NewRecorrectWorker(pool, store, embedAtIngest, depthAtIngest, annotation.MoveLabels))
-	river.AddWorker(workers, ingest.NewBlurWorker(pool, store))
-	river.AddWorker(workers, export.NewWorker(pool, store, version, tracker.NewStereo(pool, store, dispatcher)))
-	river.AddWorker(workers, distractor.NewWorker(pool, store))
-	river.AddWorker(workers, tracker.NewWorker(pool, store, dispatcher))
-	river.AddWorker(workers, tracker.NewExemplarWorker(pool, store, dispatcher))
-	river.AddWorker(workers, tracker.NewEmbedWorker(pool, store, dispatcher))
-	river.AddWorker(workers, embedding.NewDeleteWorker(pool, store))
-	river.AddWorker(workers, embedding.NewCleanupWorker(pool, store,
-		func() int { return live.Load().cfg.EmbedRetentionDays },
-		func() ([]string, error) { return embedding.CurrentModels(nodes.Workers(), live.Load().cfg.SamModel) }))
-	embedCap := func() int64 { return live.Load().cfg.EmbedCapBytes() }
-	river.AddWorker(workers, embedding.NewCapWorker(pool, store, embedCap))
-	river.AddWorker(workers, tracker.NewOrientWorker(pool, store, dispatcher))
-	river.AddWorker(workers, tracker.NewDepthWorker(pool, store, dispatcher))
-	river.AddWorker(workers, boxsize.NewWorker(pool, store))
+
 	liveConfig := func() config.Config { return live.Load().cfg }
-	river.AddWorker(workers, storagescan.NewScanWorker(pool, store))
-	river.AddWorker(workers, storagescan.NewCleanupWorker(pool, store))
+	workers := river.NewWorkers()
 	river.AddWorker(workers, backup.NewWorker(pool, store, databaseURL, liveConfig))
-	river.AddWorker(workers, backup.NewScheduleWorker(pool, liveConfig))
-	trashRetention := func() int { return live.Load().cfg.TrashRetentionDays }
-	river.AddWorker(workers, trash.NewPurgeWorker(db.New(pool), store))
-	river.AddWorker(workers, trash.NewAutoPurgeWorker(pool, trashRetention))
-	pipe := pipeline.New(pipeline.Deps{
-		Pool:       pool,
-		Store:      store,
-		Dispatcher: dispatcher,
-		Config:     liveConfig,
-		Version:    version,
-	})
-	pipe.AddWorkers(workers)
-	queues := map[string]river.QueueConfig{
-		river.QueueDefault:    {MaxWorkers: 2},
-		ingest.Queue:          {MaxWorkers: 1},
-		distractor.Queue:      {MaxWorkers: 1},
-		annotation.TrackQueue: {MaxWorkers: 1},
-		ingest.EmbedQueue:     {MaxWorkers: 1},
-		depth.Queue:           {MaxWorkers: 1},
-		taxonomy.OrientQueue:  {MaxWorkers: 1},
-		storagescan.Queue:     {MaxWorkers: 1},
-		backup.Queue:          {MaxWorkers: 1},
-	}
-	maps.Copy(queues, pipeline.Queues())
+	river.AddWorker(workers, backup.NewScheduleWorker(pool, store, liveConfig))
 	jobs, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
-		Logger:     slog.Default(),
-		Queues:     queues,
-		Workers:    workers,
-		Middleware: []rivertype.Middleware{&jobmeta.StartedBy{}},
-		PeriodicJobs: append([]*river.PeriodicJob{
+		Logger:  slog.Default(),
+		Queues:  map[string]river.QueueConfig{backup.Queue: {MaxWorkers: 1}},
+		Workers: workers,
+		PeriodicJobs: []*river.PeriodicJob{
 			river.NewPeriodicJob(river.PeriodicInterval(backup.ScheduleInterval), func() (river.JobArgs, *river.InsertOpts) {
 				return backup.ScheduleArgs{}, nil
 			}, &river.PeriodicJobOpts{RunOnStart: true}),
-			trash.AutoPurgeJob(),
-			embedding.CleanupJob(),
-			ingest.BlurJob(),
-		}, pipeline.PeriodicJobs()...),
+		},
 	})
 	if err != nil {
 		return fmt.Errorf("create job client: %w", err)
 	}
-	pipe.SetJobs(jobs)
 	if err := jobs.Start(ctx); err != nil {
 		return fmt.Errorf("start jobs: %w", err)
 	}
 
-	goldRouting := func() review.GoldRouting { return live.Load().gold }
 	rpcOpts := connect.WithInterceptors(
 		rpc.ErrorInterceptor{},
-		auth.NewInterceptor(auth.LookupSessions(db.New(pool)), func() string { return live.Load().cfg.WorkerToken }).
+		auth.NewInterceptor(auth.LookupSessions(db.New(pool))).
 			RequireVerifiedEmail(func() bool { return live.Load().auth.RequireVerifiedEmail }).
-			TrustClientIPHeader(func() string { return live.Load().cfg.ClientIPHeader }).
-			AcceptWorkerTokens(db.New(pool).UseWorkerToken),
+			TrustClientIPHeader(func() string { return live.Load().cfg.ClientIPHeader }),
 	)
 	mux := http.NewServeMux()
-	mux.Handle(krillv1connect.NewHealthServiceHandler(health.NewService(version), rpcOpts))
+	mux.Handle(authv1connect.NewHealthServiceHandler(health.NewService(version), rpcOpts))
 	authService := auth.NewService(pool, func() auth.Options { return live.Load().auth })
-	mux.Handle(krillv1connect.NewAuthServiceHandler(authService, rpcOpts))
+	mux.Handle(authv1connect.NewAuthServiceHandler(authService, rpcOpts))
 	slack := auth.NewSlack(pool, func() auth.SlackConfig { return live.Load().slack }, cookies)
 	mux.HandleFunc("GET /auth/slack/login", slack.Login)
 	mux.HandleFunc("GET /auth/slack/callback", slack.Callback)
-	mux.Handle(krillv1connect.NewVideoServiceHandler(video.NewService(pool, store, jobs, embedAtIngest), rpcOpts))
-	embedOpened := embedding.NewOnDemand(pool, jobs,
-		func() bool { return workersEnabled(pool, live.Load().cfg.WorkerToken) },
-		func() ([]string, error) { return embedding.CurrentModels(nodes.Workers(), live.Load().cfg.SamModel) })
-	mux.Handle(krillv1connect.NewClipServiceHandler(clip.NewService(pool, store, jobs).WithEmbedding(embedOpened), rpcOpts))
-	mux.Handle(krillv1connect.NewQueueServiceHandler(queue.NewService(pool, store).WithEmbedding(embedOpened), rpcOpts))
-	mux.Handle(krillv1connect.NewLabelServiceHandler(taxonomy.NewService(pool, store, jobs), rpcOpts))
-	mux.Handle(krillv1connect.NewAnnotationServiceHandler(annotation.NewService(pool, store, jobs, goldRouting), rpcOpts))
-	mux.Handle(krillv1connect.NewWorkerServiceHandler(tracker.NewService(pool, dispatcher, nodes).
-		WithModel(func() string { return live.Load().cfg.SamModel }).
-		WithLogs(logHub), rpcOpts))
-	exportDefaults := func() *krillv1.ExportOptions { return export.Defaults(live.Load().cfg) }
-	mux.Handle(krillv1connect.NewExportServiceHandler(export.NewService(pool, store, jobs, exportDefaults), rpcOpts))
-	mux.Handle(krillv1connect.NewUserServiceHandler(user.NewService(pool, authService), rpcOpts))
-	mux.Handle(krillv1connect.NewStatsServiceHandler(stats.NewService(pool), rpcOpts))
-	mux.Handle(krillv1connect.NewGoldServiceHandler(gold.NewService(pool, store, goldRouting), rpcOpts))
-	mux.Handle(krillv1connect.NewReviewServiceHandler(review.NewService(pool, store), rpcOpts))
-	mux.Handle(krillv1connect.NewAdminServiceHandler(admin.NewService(admin.Deps{
-		Pool:       pool,
-		Store:      store,
-		Settings:   settingsStore,
-		Nodes:      nodes,
-		Dispatcher: dispatcher,
-		Mailer:     func() email.Sender { return live.Load().auth.Mailer },
-		Version:    version,
-	}), rpcOpts))
-	mux.Handle(krillv1connect.NewAuditServiceHandler(audit.NewService(pool), rpcOpts))
-	mux.Handle(krillv1connect.NewSettingsCheckServiceHandler(admin.NewSettingsCheck(slack, settingsStore,
-		func() email.Sender { return live.Load().auth.Mailer }), rpcOpts))
-	mux.Handle(krillv1connect.NewInsightServiceHandler(insight.NewService(pool, settingsStore), rpcOpts))
-	mux.Handle(krillv1connect.NewSessionServiceHandler(user.NewSessionService(pool), rpcOpts))
-	mux.Handle(krillv1connect.NewInviteServiceHandler(invite.NewService(pool, func() invite.Options {
+	mailer := func() email.Sender { return live.Load().auth.Mailer }
+	mux.Handle(authv1connect.NewUserServiceHandler(user.NewService(pool, authService), rpcOpts))
+	mux.Handle(authv1connect.NewSessionServiceHandler(user.NewSessionService(pool), rpcOpts))
+	mux.Handle(authv1connect.NewInviteServiceHandler(invite.NewService(pool, func() invite.Options {
 		rt := live.Load()
 		return invite.Options{Mailer: rt.auth.Mailer, PublicURL: cfg.PublicURL, TeamName: rt.cfg.TeamName}
 	}), rpcOpts))
-	mux.Handle(krillv1connect.NewComputeServiceHandler(admin.NewComputeService(admin.ComputeDeps{
-		Pool:       pool,
-		Jobs:       jobs,
-		Settings:   settingsStore,
-		Nodes:      nodes,
-		Dispatcher: dispatcher,
-	}), rpcOpts))
-	mux.Handle(krillv1connect.NewStorageServiceHandler(storagescan.NewService(pool, jobs).WithEmbeddings(store, embedCap), rpcOpts))
-	mux.Handle(krillv1connect.NewDatabaseServiceHandler(backup.NewService(pool, store, jobs, liveConfig), rpcOpts))
-	mux.Handle(krillv1connect.NewLogServiceHandler(logs.NewService(logHub), rpcOpts))
-	mux.Handle(krillv1connect.NewContentServiceHandler(content.NewService(pool, store, jobs, nodes, trashRetention).
-		WithModel(func() string { return live.Load().cfg.SamModel }), rpcOpts))
-	mux.Handle(krillv1connect.NewPipelineServiceHandler(pipeline.NewService(pipe), rpcOpts))
-	mux.Handle(krillv1connect.NewPipelineWorkerServiceHandler(pipeline.NewWorkerService(pipe), rpcOpts))
-	mux.Handle(krillv1connect.NewDistractorServiceHandler(distractor.NewService(pool, store, jobs), rpcOpts))
-	mux.Handle(krillv1connect.NewCameraServiceHandler(camera.NewService(pool), rpcOpts))
-	mux.Handle(krillv1connect.NewDepthServiceHandler(depth.NewService(pool, store, jobs), rpcOpts))
+	mux.Handle(authv1connect.NewAuditServiceHandler(audit.NewService(pool), rpcOpts))
+	mux.Handle(authv1connect.NewAdminServiceHandler(admin.NewService(settingsStore, mailer), rpcOpts))
+	mux.Handle(authv1connect.NewSettingsCheckServiceHandler(admin.NewSettingsCheck(slack, settingsStore, mailer), rpcOpts))
+	mux.Handle(authv1connect.NewDatabaseServiceHandler(backup.NewService(pool, store, jobs, liveConfig), rpcOpts))
 	if cfg.WebDir != "" {
 		// No method in the pattern: "GET /" would conflict with the RPC routes.
 		mux.Handle("/", web.Handler(cfg.WebDir))
@@ -393,28 +233,11 @@ func run(logHub *logs.Hub) error {
 	return nil
 }
 
-// workersEnabled reports whether any GPU worker can authenticate, so jobs
-// only wait on workers that could exist.
-func workersEnabled(pool *pgxpool.Pool, envToken string) bool {
-	if envToken != "" {
-		return true
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	n, err := db.New(pool).CountActiveWorkerTokens(ctx)
-	if err != nil {
-		slog.Warn("count worker tokens", "err", err)
-		return false
-	}
-	return n > 0
-}
-
 // runtime is what the services need from one version of the config.
 type runtime struct {
 	cfg   config.Config
 	auth  auth.Options
 	slack auth.SlackConfig
-	gold  review.GoldRouting
 }
 
 func newRuntime(cfg config.Config, cookies auth.Cookies) *runtime {
@@ -449,6 +272,5 @@ func newRuntime(cfg config.Config, cookies auth.Cookies) *runtime {
 
 			ClientIPHeader: cfg.ClientIPHeader,
 		},
-		gold: review.GoldRouting{Threshold: cfg.GoldReviewThreshold, MinAttempts: cfg.GoldReviewMinAttempts},
 	}
 }

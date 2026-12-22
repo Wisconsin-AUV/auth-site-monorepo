@@ -18,10 +18,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
-	"github.com/wauv/krill/api/internal/audit"
-	"github.com/wauv/krill/api/internal/config"
-	"github.com/wauv/krill/api/internal/db"
-	"github.com/wauv/krill/api/internal/storage"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/audit"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/config"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/storage"
 )
 
 // Queue runs one backup at a time.
@@ -36,7 +36,7 @@ func create(ctx context.Context, tx pgx.Tx, jobs *river.Client[pgx.Tx], schedule
 	if _, err := rand.Read(suffix); err != nil {
 		return db.Backup{}, fmt.Errorf("generate key: %w", err)
 	}
-	key := storage.BackupKey(fmt.Sprintf("krill-%s-%s.dump", time.Now().UTC().Format("20060102-150405"), hex.EncodeToString(suffix)))
+	key := fmt.Sprintf("backups/auth-%s-%s.dump", time.Now().UTC().Format("20060102-150405"), hex.EncodeToString(suffix))
 	b, err := db.New(tx).CreateBackup(ctx, db.CreateBackupParams{
 		Scheduled: scheduled,
 		ObjectKey: key,
@@ -158,7 +158,7 @@ func remove(ctx context.Context, pool *pgxpool.Pool, store *storage.Store, id in
 		return err
 	}
 	if err := store.Remove(ctx, b.ObjectKey); err != nil {
-		// The row is gone, so a storage scan will find the object.
+		// The row is gone, so the object has to be removed by hand.
 		slog.Error("remove backup object", "backup_id", id, "err", err)
 	}
 	return nil
@@ -180,16 +180,17 @@ const ScheduleInterval = 10 * time.Minute
 type ScheduleWorker struct {
 	river.WorkerDefaults[ScheduleArgs]
 	pool     *pgxpool.Pool
+	store    *storage.Store
 	settings func() config.Config
 }
 
-func NewScheduleWorker(pool *pgxpool.Pool, settings func() config.Config) *ScheduleWorker {
-	return &ScheduleWorker{pool: pool, settings: settings}
+func NewScheduleWorker(pool *pgxpool.Pool, store *storage.Store, settings func() config.Config) *ScheduleWorker {
+	return &ScheduleWorker{pool: pool, store: store, settings: settings}
 }
 
 func (w *ScheduleWorker) Work(ctx context.Context, _ *river.Job[ScheduleArgs]) error {
 	hour := w.settings().BackupHour
-	if hour < 0 || Available() != nil {
+	if hour < 0 || Available(w.store) != nil {
 		return nil
 	}
 	last, err := db.New(w.pool).LastScheduledBackupAt(ctx)

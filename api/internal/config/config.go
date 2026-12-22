@@ -23,8 +23,9 @@ const (
 type Config struct {
 	Addr        string
 	DatabaseURL string
-	S3Endpoint  string
-	// S3PublicEndpoint is the MinIO address browsers use for presigned URLs.
+	// S3Endpoint is where backups are kept. Empty turns them off.
+	S3Endpoint string
+	// S3PublicEndpoint is the address browsers use for presigned URLs.
 	S3PublicEndpoint string
 	S3Bucket         string
 	S3AccessKey      string
@@ -35,8 +36,7 @@ type Config struct {
 	// PublicURL is where browsers reach the app. Cookies are marked Secure
 	// when it is HTTPS.
 	PublicURL string
-	// AllowSignup lets anyone register as a labeler. The first account can
-	// always register.
+	// AllowSignup lets anyone register. The first account always can.
 	AllowSignup bool
 	// SignupEmailDomain limits password sign-up to emails at this domain.
 	// Empty allows any email.
@@ -52,69 +52,14 @@ type Config struct {
 	SlackClientID     string
 	SlackClientSecret string
 	SlackTeamID       string
-	// WorkerToken authenticates GPU workers, as do tokens saved in the
-	// database.
-	WorkerToken string
-	// EmbedAtIngest has the GPU worker compute SAM image embeddings for every
-	// clip after ingest, as long as some worker token exists. Clips are
-	// embedded when someone opens them either way.
-	EmbedAtIngest bool
-	// EmbedRetentionDays is how long a clip's embeddings are kept after they
-	// were last used. 0 keeps them however long they go unused.
-	EmbedRetentionDays int
-	// EmbedCapGB caps what all clips' embeddings take, in GiB, which the admin
-	// panel shows as GB. 0 means no cap.
-	EmbedCapGB float64
 	// ClientIPHeader is trusted for the client's address when set. Only set it
 	// when every request comes through the proxy that writes it.
 	ClientIPHeader string
-	// A labeler's work goes to review while their mean score over recent gold
-	// checks is below GoldReviewThreshold, once they have answered at least
-	// GoldReviewMinAttempts checks.
-	GoldReviewThreshold   float64
-	GoldReviewMinAttempts int
-	// UpdateCheck has the API look up the latest release on GitHub.
-	UpdateCheck bool
-	// StuckClaimDays is how long a claimed clip goes without edits before the
-	// admin panel lists it as stuck.
-	StuckClaimDays int
-	// SamModel is the Hugging Face model GPU workers track with, unless a
-	// worker pins its own.
-	SamModel string
 	// BackupHour is the hour of the day scheduled backups run, or -1 when
 	// they're off. BackupKeep is how many scheduled backups are kept.
 	BackupHour int
 	BackupKeep int
-	// TrashRetentionDays is how long trashed videos and clips are kept before
-	// they are purged. 0 keeps them until someone purges them.
-	TrashRetentionDays int
-	// The export defaults prefill the export form and build the datasets
-	// scheduled retrains train on.
-	ExportValFraction   float64
-	ExportStride        int
-	ExportDedup         bool
-	ExportDedupDistance int
-	// RetrainHour is when a scheduled retrain may start, or -1 for never. It
-	// only starts once RetrainMinNewLabels verified boxes were added or
-	// changed since the last run.
-	RetrainHour         int
-	RetrainMinNewLabels int
-	RetrainModel        string
-	RetrainEpochs       int
-	RetrainImageSize    int
-	RetrainBatch        int
-	// RetrainAutoPin pins a scheduled run's model when it scores better on
-	// the held-out test videos than the pinned one.
-	RetrainAutoPin     bool
-	PrelabelConfidence float64
 }
-
-// Export limits, shared by the settings and each export's own options.
-const (
-	MaxExportValFraction   = 0.5
-	MaxExportStride        = 100
-	MaxExportDedupDistance = 16
-)
 
 // Lookup returns a setting's raw value, or false when nothing sets it and
 // its default applies.
@@ -151,55 +96,33 @@ func Load() (Config, error) {
 func Parse(lookup Lookup) (Config, error) {
 	p := parser{lookup: lookup}
 	cfg := Config{
-		Addr:                  p.str("KRILL_API_ADDR"),
-		DatabaseURL:           p.str("KRILL_DATABASE_URL"),
-		S3Endpoint:            p.str("KRILL_S3_ENDPOINT"),
-		S3PublicEndpoint:      p.str("KRILL_S3_PUBLIC_ENDPOINT"),
-		S3Bucket:              p.str("KRILL_S3_BUCKET"),
-		S3AccessKey:           p.str("KRILL_S3_ACCESS_KEY"),
-		S3SecretKey:           p.str("KRILL_S3_SECRET_KEY"),
-		WebDir:                p.str("KRILL_WEB_DIR"),
-		PublicURL:             strings.TrimRight(p.str("KRILL_PUBLIC_URL"), "/"),
-		TeamName:              p.str("KRILL_TEAM_NAME"),
-		AllowSignup:           p.bool("KRILL_ALLOW_SIGNUP"),
-		SignupEmailDomain:     strings.ToLower(p.str("KRILL_SIGNUP_EMAIL_DOMAIN")),
-		EmailVerification:     EmailVerification(p.choice("KRILL_EMAIL_VERIFICATION")),
-		ResendAPIKey:          p.str("KRILL_RESEND_API_KEY"),
-		EmailFrom:             p.str("KRILL_EMAIL_FROM"),
-		SlackClientID:         p.str("KRILL_SLACK_CLIENT_ID"),
-		SlackClientSecret:     p.str("KRILL_SLACK_CLIENT_SECRET"),
-		SlackTeamID:           p.str("KRILL_SLACK_TEAM_ID"),
-		WorkerToken:           p.str("KRILL_WORKER_TOKEN"),
-		EmbedAtIngest:         p.bool("KRILL_EMBED_AT_INGEST"),
-		EmbedRetentionDays:    p.int("KRILL_EMBED_RETENTION_DAYS"),
-		EmbedCapGB:            p.float("KRILL_EMBED_CAP_GB"),
-		ClientIPHeader:        p.str("KRILL_CLIENT_IP_HEADER"),
-		GoldReviewThreshold:   p.float("KRILL_GOLD_REVIEW_THRESHOLD"),
-		GoldReviewMinAttempts: p.int("KRILL_GOLD_REVIEW_MIN_ATTEMPTS"),
-		UpdateCheck:           p.bool("KRILL_UPDATE_CHECK"),
-		StuckClaimDays:        p.int("KRILL_STUCK_CLAIM_DAYS"),
-		SamModel:              p.choice("KRILL_SAM_MODEL"),
-		BackupHour:            p.hour("KRILL_BACKUP_SCHEDULE"),
-		BackupKeep:            p.int("KRILL_BACKUP_KEEP"),
-		TrashRetentionDays:    p.int("KRILL_TRASH_RETENTION_DAYS"),
-		ExportValFraction:     p.float("KRILL_EXPORT_VAL_FRACTION"),
-		ExportStride:          p.int("KRILL_EXPORT_STRIDE"),
-		ExportDedup:           p.bool("KRILL_EXPORT_DEDUP"),
-		ExportDedupDistance:   p.int("KRILL_EXPORT_DEDUP_DISTANCE"),
-		RetrainHour:           p.hour("KRILL_RETRAIN_HOUR"),
-		RetrainMinNewLabels:   p.int("KRILL_RETRAIN_MIN_NEW_LABELS"),
-		RetrainModel:          p.choice("KRILL_RETRAIN_MODEL"),
-		RetrainEpochs:         p.int("KRILL_RETRAIN_EPOCHS"),
-		RetrainImageSize:      p.int("KRILL_RETRAIN_IMAGE_SIZE"),
-		RetrainBatch:          p.int("KRILL_RETRAIN_BATCH"),
-		RetrainAutoPin:        p.bool("KRILL_RETRAIN_AUTO_PIN"),
-		PrelabelConfidence:    p.float("KRILL_PRELABEL_CONFIDENCE"),
+		Addr:              p.str("AUTH_API_ADDR"),
+		DatabaseURL:       p.str("AUTH_DATABASE_URL"),
+		S3Endpoint:        p.str("AUTH_S3_ENDPOINT"),
+		S3PublicEndpoint:  p.str("AUTH_S3_PUBLIC_ENDPOINT"),
+		S3Bucket:          p.str("AUTH_S3_BUCKET"),
+		S3AccessKey:       p.str("AUTH_S3_ACCESS_KEY"),
+		S3SecretKey:       p.str("AUTH_S3_SECRET_KEY"),
+		WebDir:            p.str("AUTH_WEB_DIR"),
+		PublicURL:         strings.TrimRight(p.str("AUTH_PUBLIC_URL"), "/"),
+		TeamName:          p.str("AUTH_TEAM_NAME"),
+		AllowSignup:       p.bool("AUTH_ALLOW_SIGNUP"),
+		SignupEmailDomain: strings.ToLower(p.str("AUTH_SIGNUP_EMAIL_DOMAIN")),
+		EmailVerification: EmailVerification(p.choice("AUTH_EMAIL_VERIFICATION")),
+		ResendAPIKey:      p.str("AUTH_RESEND_API_KEY"),
+		EmailFrom:         p.str("AUTH_EMAIL_FROM"),
+		SlackClientID:     p.str("AUTH_SLACK_CLIENT_ID"),
+		SlackClientSecret: p.str("AUTH_SLACK_CLIENT_SECRET"),
+		SlackTeamID:       p.str("AUTH_SLACK_TEAM_ID"),
+		ClientIPHeader:    p.str("AUTH_CLIENT_IP_HEADER"),
+		BackupHour:        p.hour("AUTH_BACKUP_SCHEDULE"),
+		BackupKeep:        p.int("AUTH_BACKUP_KEEP"),
 	}
 	if p.err != nil {
 		return Config{}, p.err
 	}
 	if cfg.TeamName == "" {
-		cfg.TeamName = defaults["KRILL_TEAM_NAME"]
+		cfg.TeamName = defaults["AUTH_TEAM_NAME"]
 	}
 	if cfg.S3PublicEndpoint == "" {
 		cfg.S3PublicEndpoint = cfg.S3Endpoint
@@ -213,95 +136,32 @@ func Parse(lookup Lookup) (Config, error) {
 
 func (c Config) validate() error {
 	if c.DatabaseURL == "" {
-		return invalid("KRILL_DATABASE_URL", "is required")
+		return invalid("AUTH_DATABASE_URL", "is required")
 	}
-	if c.GoldReviewThreshold < 0 || c.GoldReviewThreshold > 1 {
-		return invalid("KRILL_GOLD_REVIEW_THRESHOLD", "must be between 0 and 1")
-	}
-	if c.GoldReviewMinAttempts < 1 {
-		return invalid("KRILL_GOLD_REVIEW_MIN_ATTEMPTS", "must be at least 1")
-	}
-	if c.StuckClaimDays < 1 {
-		return invalid("KRILL_STUCK_CLAIM_DAYS", "must be at least 1")
-	}
-	if c.TrashRetentionDays < 0 {
-		return invalid("KRILL_TRASH_RETENTION_DAYS", "must not be negative")
-	}
-	if c.EmbedRetentionDays < 0 {
-		return invalid("KRILL_EMBED_RETENTION_DAYS", "must not be negative")
-	}
-	if c.EmbedCapGB < 0 {
-		return invalid("KRILL_EMBED_CAP_GB", "must not be negative")
-	}
-	if err := c.validatePipeline(); err != nil {
-		return err
-	}
-	if strings.HasPrefix(c.PublicURL, "https://") && !strings.HasPrefix(c.S3PublicEndpoint, "https://") {
-		return invalid("KRILL_S3_PUBLIC_ENDPOINT", "must be HTTPS when KRILL_PUBLIC_URL is")
+	if c.S3Endpoint != "" && strings.HasPrefix(c.PublicURL, "https://") && !strings.HasPrefix(c.S3PublicEndpoint, "https://") {
+		return invalid("AUTH_S3_PUBLIC_ENDPOINT", "must be HTTPS when AUTH_PUBLIC_URL is")
 	}
 	if c.SlackClientID != "" {
 		if c.SlackClientSecret == "" {
-			return invalid("KRILL_SLACK_CLIENT_SECRET", "is required with a Slack client ID")
+			return invalid("AUTH_SLACK_CLIENT_SECRET", "is required with a Slack client ID")
 		}
 		if c.SlackTeamID == "" {
-			return invalid("KRILL_SLACK_TEAM_ID", "is required with a Slack client ID")
+			return invalid("AUTH_SLACK_TEAM_ID", "is required with a Slack client ID")
 		}
 	}
 	if c.ResendAPIKey != "" && c.EmailFrom == "" {
-		return invalid("KRILL_EMAIL_FROM", "is required with a Resend API key")
+		return invalid("AUTH_EMAIL_FROM", "is required with a Resend API key")
 	}
 	if c.EmailVerification == VerifyCode && !c.CanEmail() {
-		return invalid("KRILL_RESEND_API_KEY", "is required to send verification codes")
+		return invalid("AUTH_RESEND_API_KEY", "is required to send verification codes")
 	}
 	if c.BackupKeep < 1 {
-		return invalid("KRILL_BACKUP_KEEP", "must be at least 1")
-	}
-	return nil
-}
-
-func (c Config) validatePipeline() error {
-	if c.ExportValFraction < 0 || c.ExportValFraction > MaxExportValFraction {
-		return invalid("KRILL_EXPORT_VAL_FRACTION", "must be between 0 and %.1f", MaxExportValFraction)
-	}
-	if c.ExportStride < 1 || c.ExportStride > MaxExportStride {
-		return invalid("KRILL_EXPORT_STRIDE", "must be between 1 and %d", MaxExportStride)
-	}
-	if c.ExportDedupDistance < 1 || c.ExportDedupDistance > MaxExportDedupDistance {
-		return invalid("KRILL_EXPORT_DEDUP_DISTANCE", "must be between 1 and %d", MaxExportDedupDistance)
-	}
-	if c.RetrainMinNewLabels < 0 {
-		return invalid("KRILL_RETRAIN_MIN_NEW_LABELS", "must not be negative")
-	}
-	if err := CheckTraining(c.RetrainEpochs, c.RetrainImageSize, c.RetrainBatch); err != nil {
-		return err
-	}
-	if c.PrelabelConfidence < 0.01 || c.PrelabelConfidence > 0.99 {
-		return invalid("KRILL_PRELABEL_CONFIDENCE", "must be between 0.01 and 0.99")
-	}
-	return nil
-}
-
-// CheckTraining checks a training run's settings. Errors name the setting
-// that holds each default.
-func CheckTraining(epochs, imageSize, batch int) error {
-	if epochs < 1 || epochs > 1000 {
-		return invalid("KRILL_RETRAIN_EPOCHS", "must be between 1 and 1000")
-	}
-	if imageSize < 320 || imageSize > 1920 || imageSize%32 != 0 {
-		return invalid("KRILL_RETRAIN_IMAGE_SIZE", "must be a multiple of 32 from 320 to 1920")
-	}
-	if batch < 1 || batch > 256 {
-		return invalid("KRILL_RETRAIN_BATCH", "must be between 1 and 256")
+		return invalid("AUTH_BACKUP_KEEP", "must be at least 1")
 	}
 	return nil
 }
 
 // CanEmail reports whether the API can send email, for real or to its log.
-// EmbedCapBytes is EmbedCapGB in bytes.
-func (c Config) EmbedCapBytes() int64 {
-	return int64(c.EmbedCapGB * (1 << 30))
-}
-
 func (c Config) CanEmail() bool {
 	return c.ResendAPIKey != "" || c.LogEmails
 }
@@ -356,14 +216,6 @@ func (p *parser) int(key string) int {
 	v, err := strconv.Atoi(p.raw(key))
 	if err != nil {
 		p.fail(invalid(key, "must be a whole number"))
-	}
-	return v
-}
-
-func (p *parser) float(key string) float64 {
-	v, err := strconv.ParseFloat(p.raw(key), 64)
-	if err != nil {
-		p.fail(invalid(key, "must be a number"))
 	}
 	return v
 }

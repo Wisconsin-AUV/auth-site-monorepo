@@ -11,8 +11,8 @@ import (
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 
-	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
-	"github.com/wauv/krill/api/internal/db"
+	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
 )
 
 // closedService has sign-up closed to everyone outside wisc.edu, and to them
@@ -28,7 +28,7 @@ func closedService(t *testing.T) *Service {
 }
 
 type inviteSpec struct {
-	role     string
+	admin    bool
 	maxUses  int32
 	expires  time.Duration
 	revoked  bool
@@ -42,7 +42,7 @@ func testInvite(t *testing.T, s *Service, spec inviteSpec) string {
 		t.Fatal(err)
 	}
 	inv, err := s.q.CreateInvite(t.Context(), db.CreateInviteParams{
-		TokenHash: hash, Role: spec.role, MaxUses: spec.maxUses,
+		TokenHash: hash, Admin: spec.admin, MaxUses: spec.maxUses,
 		ExpiresAt: timestamptz(time.Now().Add(spec.expires)),
 	})
 	if err != nil {
@@ -62,17 +62,17 @@ func testInvite(t *testing.T, s *Service, spec inviteSpec) string {
 	return token
 }
 
-func registration(email, token string) *krillv1.RegisterRequest {
+func registration(email, token string) *authv1.RegisterRequest {
 	name := "t" + strings.ReplaceAll(uuid.NewString(), "-", "")[:16]
 	if email == "" {
 		email = name + "@example.com"
 	}
-	return &krillv1.RegisterRequest{
+	return &authv1.RegisterRequest{
 		Name: name, Username: name, Email: email, Password: "Correct-Horse-9", InviteToken: token,
 	}
 }
 
-func cleanupUser(t *testing.T, s *Service, res *krillv1.RegisterResponse) {
+func cleanupUser(t *testing.T, s *Service, res *authv1.RegisterResponse) {
 	t.Helper()
 	if res == nil {
 		return
@@ -81,7 +81,7 @@ func cleanupUser(t *testing.T, s *Service, res *krillv1.RegisterResponse) {
 }
 
 // On a fresh instance the first account gets past closed sign-up, but only
-// as a labeler, and the next one is turned away.
+// without admin access, and the next one is turned away.
 func TestFirstAccountIsNotAdmin(t *testing.T) {
 	s, _ := testService(t)
 	ctx := t.Context()
@@ -100,10 +100,10 @@ func TestFirstAccountIsNotAdmin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if g.role != "labeler" {
-		t.Fatalf("first account role = %q, want labeler", g.role)
+	if g.admin {
+		t.Fatal("the first account to sign up became an admin")
 	}
-	if _, err := q.CreateUser(ctx, db.CreateUserParams{Name: "first", Username: "first", Email: "first@example.com", Role: g.role}); err != nil {
+	if _, err := q.CreateUser(ctx, db.CreateUserParams{Name: "first", Username: "first", Email: "first@example.com", Admin: g.admin}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := grantSignup(ctx, q, closed, "", "second@example.com", false); !errors.Is(err, errClosed) {
@@ -122,14 +122,14 @@ func TestInviteSignsUpPastClosedSignup(t *testing.T) {
 	cleanupUser(t, s, res)
 	wantCode(t, err, connect.CodePermissionDenied)
 
-	token := testInvite(t, s, inviteSpec{role: "developer", maxUses: 2, expires: time.Hour, usesLeft: 2})
+	token := testInvite(t, s, inviteSpec{admin: true, maxUses: 2, expires: time.Hour, usesLeft: 2})
 	res, err = s.Register(t.Context(), registration("", token))
 	cleanupUser(t, s, res)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.GetUser().GetRole() != krillv1.Role_ROLE_DEVELOPER {
-		t.Errorf("role = %v, want the invite's", res.GetUser().GetRole())
+	if !res.GetUser().GetAdmin() {
+		t.Error("an admin invite made an account without admin access")
 	}
 	var uses, recorded int
 	err = s.pool.QueryRow(t.Context(), `
@@ -146,11 +146,11 @@ func TestInviteSignsUpPastClosedSignup(t *testing.T) {
 func TestDeadInvitesAreRejected(t *testing.T) {
 	s := closedService(t)
 	for name, spec := range map[string]inviteSpec{
-		"expired":   {role: "labeler", maxUses: 1, expires: -time.Minute, usesLeft: 1},
-		"revoked":   {role: "labeler", maxUses: 1, expires: time.Hour, usesLeft: 1, revoked: true},
-		"used up":   {role: "labeler", maxUses: 3, expires: time.Hour, usesLeft: 0},
+		"expired":   {maxUses: 1, expires: -time.Minute, usesLeft: 1},
+		"revoked":   {maxUses: 1, expires: time.Hour, usesLeft: 1, revoked: true},
+		"used up":   {maxUses: 3, expires: time.Hour, usesLeft: 0},
 		"made up":   {},
-		"truncated": {role: "labeler", maxUses: 1, expires: time.Hour, usesLeft: 1},
+		"truncated": {maxUses: 1, expires: time.Hour, usesLeft: 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			token := "not-a-real-invite-token"
@@ -170,7 +170,7 @@ func TestDeadInvitesAreRejected(t *testing.T) {
 // Two people racing for the last use of an invite: only one gets in.
 func TestInviteLastUseCantBeShared(t *testing.T) {
 	s := closedService(t)
-	token := testInvite(t, s, inviteSpec{role: "labeler", maxUses: 1, expires: time.Hour, usesLeft: 1})
+	token := testInvite(t, s, inviteSpec{maxUses: 1, expires: time.Hour, usesLeft: 1})
 
 	const racers = 8
 	var wg sync.WaitGroup
@@ -200,12 +200,12 @@ func TestInviteLastUseCantBeShared(t *testing.T) {
 func TestApprovedEmailSignsUpOnce(t *testing.T) {
 	s := closedService(t)
 	email := "t" + strings.ReplaceAll(uuid.NewString(), "-", "")[:12] + "@example.com"
-	if _, err := s.q.AddApprovedEmail(t.Context(), db.AddApprovedEmailParams{Email: email, Role: "developer"}); err != nil {
+	if _, err := s.q.AddApprovedEmail(t.Context(), db.AddApprovedEmailParams{Email: email, Admin: true}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = s.q.RemoveApprovedEmail(context.Background(), email) })
 
-	session, err := s.GetSession(t.Context(), &krillv1.GetSessionRequest{})
+	session, err := s.GetSession(t.Context(), &authv1.GetSessionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,8 +218,8 @@ func TestApprovedEmailSignsUpOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.GetUser().GetRole() != krillv1.Role_ROLE_DEVELOPER {
-		t.Errorf("role = %v, want the approval's", res.GetUser().GetRole())
+	if !res.GetUser().GetAdmin() {
+		t.Error("an admin approval made an account without admin access")
 	}
 	if _, err := s.q.DeleteUser(t.Context(), uuid.MustParse(res.GetUser().GetId())); err != nil {
 		t.Fatal(err)
@@ -230,10 +230,10 @@ func TestApprovedEmailSignsUpOnce(t *testing.T) {
 	wantCode(t, err, connect.CodeInvalidArgument)
 }
 
-func TestSlackSignUpTakesInviteRole(t *testing.T) {
+func TestSlackSignUpTakesInvite(t *testing.T) {
 	s := closedService(t)
 	slack := NewSlack(s.pool, func() SlackConfig { return SlackConfig{TeamID: "T1"} }, Cookies{})
-	token := testInvite(t, s, inviteSpec{role: "admin", maxUses: 1, expires: time.Hour, usesLeft: 1})
+	token := testInvite(t, s, inviteSpec{admin: true, maxUses: 1, expires: time.Hour, usesLeft: 1})
 	name := "t" + strings.ReplaceAll(uuid.NewString(), "-", "")[:12]
 	id := slackIdentity{Sub: "U" + name, TeamID: "T1", Name: name, Email: name + "@example.com", EmailVerified: true}
 
@@ -245,8 +245,8 @@ func TestSlackSignUpTakesInviteRole(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = s.q.DeleteUser(context.Background(), u.ID) })
-	if u.Role != "admin" {
-		t.Errorf("role = %s, want admin", u.Role)
+	if !u.Admin {
+		t.Error("an admin invite made an account without admin access")
 	}
 
 	other := id

@@ -13,7 +13,7 @@ import (
 func TestTemplatesFillEveryField(t *testing.T) {
 	c := Code{
 		Code: "042137", Minutes: 10, IP: "128.104.24.71", Device: "Firefox on macOS",
-		Time: "14 October 2026, 05:04 UTC", Team: "<b>WAUV</b>", Year: 2026,
+		Time: "14 October 2026, 05:04 UTC", Team: "<b>Team</b>", Year: 2026,
 		Email: "bucky@wisc.edu", Username: "bucky",
 	}
 	for name, build := range map[string]func(string, Code) (Message, error){
@@ -35,7 +35,7 @@ func TestTemplatesFillEveryField(t *testing.T) {
 				}
 			}
 		}
-		if strings.Contains(m.HTML, "<b>WAUV</b>") || !strings.Contains(m.HTML, "&lt;b&gt;WAUV&lt;/b&gt;") {
+		if strings.Contains(m.HTML, "<b>Team</b>") || !strings.Contains(m.HTML, "&lt;b&gt;Team&lt;/b&gt;") {
 			t.Errorf("%s: team name not escaped in HTML", name)
 		}
 		if !strings.HasPrefix(m.Subject, c.Code) {
@@ -47,9 +47,9 @@ func TestTemplatesFillEveryField(t *testing.T) {
 // html/template replaces a URL it doesn't trust in an href, which would leave
 // the invite button going nowhere.
 func TestInviteLinksToTheInvite(t *testing.T) {
-	url := "https://krill.example.com/register?invite=3q2-7wE_AAAA"
+	url := "https://auth.example.com/register?invite=3q2-7wE_AAAA"
 	m, err := InviteEmail("bucky@wisc.edu", Invite{
-		Inviter: "Bucky", Role: "labeler", URL: url, Expires: "on 21 October 2026", Team: "WAUV", Year: 2026,
+		Inviter: "Bucky", URL: url, Expires: "on 21 October 2026", Team: "Wisconsin AUV", Year: 2026,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -74,12 +74,12 @@ func TestResendSend(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	r := NewResend("re_key", "Krill <noreply@krill.camdenrush.com>")
+	r := NewResend("re_key", "Wisconsin AUV <noreply@example.com>")
 	r.baseURL = srv.URL
 	if err := r.Send(context.Background(), Message{To: "bucky@wisc.edu", Subject: "s", HTML: "h", Text: "t"}); err != nil {
 		t.Fatal(err)
 	}
-	if got["from"] != "Krill <noreply@krill.camdenrush.com>" || got["to"].([]any)[0] != "bucky@wisc.edu" {
+	if got["from"] != "Wisconsin AUV <noreply@example.com>" || got["to"].([]any)[0] != "bucky@wisc.edu" {
 		t.Errorf("sent %v", got)
 	}
 
@@ -91,7 +91,7 @@ func TestResendSend(t *testing.T) {
 
 // A template without a preview would be missing from the admin panel.
 func TestEveryTemplateHasAPreview(t *testing.T) {
-	got, err := Previews(Sample{To: "bucky@wisc.edu", Username: "bucky", Team: "WAUV", Now: time.Now()})
+	got, err := Previews(Sample{To: "bucky@wisc.edu", Username: "bucky", Team: "Wisconsin AUV", Now: time.Now()})
 	if err != nil {
 		t.Fatal(err)
 	}

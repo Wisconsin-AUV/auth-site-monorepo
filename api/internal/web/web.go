@@ -10,12 +10,12 @@ import (
 )
 
 // Handler serves files from dir. Unknown paths get index.html so client-side
-// routes like /clips/12 survive a page reload.
+// routes like /admin/users survive a page reload.
 func Handler(dir string) http.Handler {
 	files := http.FileServer(http.Dir(dir))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		clean := path.Clean("/" + r.URL.Path)
-		info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(clean)))
+		info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(clean))) //nolint:gosec // cleaning a rooted path drops every ..
 		if err != nil || info.IsDir() {
 			serveIndex(w, r, dir)
 			return

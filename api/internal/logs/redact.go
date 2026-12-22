@@ -11,7 +11,7 @@ var secretKey = regexp.MustCompile(`(?i)(passw(or)?d|secret|token|api_?key|acces
 // secretText matches secrets inside any text, with the parts to keep around
 // them in the first and second groups.
 var secretText = []*regexp.Regexp{
-	// A password in a URL, like postgres://krill:hunter2@db.
+	// A password in a URL, like postgres://auth:hunter2@db.
 	regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://[^\s:/@]+:)[^\s@/]+(@)`),
 	regexp.MustCompile(`(?i)(bearer\s+)[a-z0-9._~+/=-]+`),
 	// Presigned URLs work for anyone who has them until they expire.

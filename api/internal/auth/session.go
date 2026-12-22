@@ -12,15 +12,15 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/wauv/krill/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
 )
 
 const (
-	CookieName = "krill_session"
+	CookieName = "auth_session"
 	sessionTTL = 30 * 24 * time.Hour
 	// LastLoginCookie names the sign-in method last used on this browser, so
 	// the login page can point it out.
-	LastLoginCookie = "krill_last_login"
+	LastLoginCookie = "auth_last_login"
 	lastLoginTTL    = 365 * 24 * time.Hour
 )
 
@@ -52,7 +52,7 @@ func WithClientIP(ctx context.Context, ip string) context.Context {
 }
 
 // SessionFrom returns the caller's session. It is always set for procedures
-// that require a role.
+// that need one.
 func SessionFrom(ctx context.Context) (Session, bool) {
 	s, ok := ctx.Value(sessionKey{}).(Session)
 	return s, ok

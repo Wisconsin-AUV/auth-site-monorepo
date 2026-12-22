@@ -12,11 +12,11 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
-	"github.com/wauv/krill/api/gen/krill/v1/krillv1connect"
-	"github.com/wauv/krill/api/internal/auth"
-	"github.com/wauv/krill/api/internal/db"
-	"github.com/wauv/krill/api/internal/rpc"
+	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1/authv1connect"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/rpc"
 )
 
 const (
@@ -25,7 +25,7 @@ const (
 )
 
 type Service struct {
-	krillv1connect.UnimplementedAuditServiceHandler
+	authv1connect.UnimplementedAuditServiceHandler
 	q *db.Queries
 }
 
@@ -35,7 +35,7 @@ func NewService(pool *pgxpool.Pool) *Service {
 
 var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
-func (s *Service) ListAuditLog(ctx context.Context, req *krillv1.ListAuditLogRequest) (*krillv1.ListAuditLogResponse, error) {
+func (s *Service) ListAuditLog(ctx context.Context, req *authv1.ListAuditLogRequest) (*authv1.ListAuditLogResponse, error) {
 	size := req.GetPageSize()
 	switch {
 	case size < 0:
@@ -75,12 +75,12 @@ func (s *Service) ListAuditLog(ctx context.Context, req *krillv1.ListAuditLogReq
 	if err != nil {
 		return nil, rpc.Internal(err, "list audit log")
 	}
-	out := &krillv1.ListAuditLogResponse{}
+	out := &authv1.ListAuditLogResponse{}
 	if len(rows) > int(size) {
 		rows = rows[:size]
 		out.NextPageToken = strconv.FormatInt(rows[len(rows)-1].ID, 10)
 	}
-	out.Entries = make([]*krillv1.AuditEntry, len(rows))
+	out.Entries = make([]*authv1.AuditEntry, len(rows))
 	for i, r := range rows {
 		var details map[string]any
 		if err := json.Unmarshal(r.Details, &details); err != nil {
@@ -90,7 +90,7 @@ func (s *Service) ListAuditLog(ctx context.Context, req *krillv1.ListAuditLogReq
 		if err != nil {
 			return nil, rpc.Internal(err, "convert audit details")
 		}
-		e := &krillv1.AuditEntry{
+		e := &authv1.AuditEntry{
 			Id:         r.ID,
 			At:         timestamppb.New(r.At.Time),
 			ActorName:  r.ActorName,
@@ -102,14 +102,14 @@ func (s *Service) ListAuditLog(ctx context.Context, req *krillv1.ListAuditLogReq
 			Ip:         r.Ip,
 		}
 		if r.ActorID.Valid {
-			e.Actor = auth.PublicProfile(r.ActorID.Bytes, r.ActorUserName.String, r.ActorUsername.String, r.ActorRole.String, r.ActorCreatedAt)
+			e.Actor = auth.PublicProfile(r.ActorID.Bytes, r.ActorUserName.String, r.ActorUsername.String, r.ActorCreatedAt)
 		}
 		out.Entries[i] = e
 	}
 	return out, nil
 }
 
-func (s *Service) ListAuditFilters(ctx context.Context, _ *krillv1.ListAuditFiltersRequest) (*krillv1.ListAuditFiltersResponse, error) {
+func (s *Service) ListAuditFilters(ctx context.Context, _ *authv1.ListAuditFiltersRequest) (*authv1.ListAuditFiltersResponse, error) {
 	actions, err := s.q.ListAuditActions(ctx)
 	if err != nil {
 		return nil, rpc.Internal(err, "list audit actions")
@@ -118,9 +118,9 @@ func (s *Service) ListAuditFilters(ctx context.Context, _ *krillv1.ListAuditFilt
 	if err != nil {
 		return nil, rpc.Internal(err, "list audit actors")
 	}
-	actors := make([]*krillv1.Profile, len(users))
+	actors := make([]*authv1.Profile, len(users))
 	for i, u := range users {
-		actors[i] = auth.PublicProfile(u.ID, u.Name, u.Username, u.Role, u.CreatedAt)
+		actors[i] = auth.PublicProfile(u.ID, u.Name, u.Username, u.CreatedAt)
 	}
-	return &krillv1.ListAuditFiltersResponse{Actions: actions, Actors: actors}, nil
+	return &authv1.ListAuditFiltersResponse{Actions: actions, Actors: actors}, nil
 }

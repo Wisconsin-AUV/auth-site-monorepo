@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
+	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
 )
 
 func fakeSlack(t *testing.T, tokenError, teamID string) *Slack {
@@ -24,7 +24,7 @@ func fakeSlack(t *testing.T, tokenError, teamID string) *Slack {
 		case "/api/openid.connect.userInfo":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"ok": true, "sub": "U1", "name": "Bucky",
-				"https://slack.com/team_id": teamID, "https://slack.com/team_name": "WAUV",
+				"https://slack.com/team_id": teamID, "https://slack.com/team_name": "Wisconsin AUV",
 			})
 		default:
 			http.NotFound(w, r)
@@ -32,7 +32,7 @@ func fakeSlack(t *testing.T, tokenError, teamID string) *Slack {
 	}))
 	t.Cleanup(srv.Close)
 	s := NewSlack(nil, func() SlackConfig {
-		return SlackConfig{ClientID: "id", ClientSecret: "secret", TeamID: "T0123", PublicURL: "https://krill.test"}
+		return SlackConfig{ClientID: "id", ClientSecret: "secret", TeamID: "T0123", PublicURL: "https://auth.test"}
 	}, Cookies{Secure: true})
 	s.baseURL = srv.URL
 	return s
@@ -45,19 +45,19 @@ func TestSlackTestDoesNotSignIn(t *testing.T) {
 		name       string
 		tokenError string
 		teamID     string
-		want       krillv1.SlackProblem
+		want       authv1.SlackProblem
 	}{
-		{"works", "", "T0123", krillv1.SlackProblem_SLACK_PROBLEM_UNSPECIFIED},
-		{"wrong workspace", "", "T9999", krillv1.SlackProblem_SLACK_PROBLEM_WRONG_TEAM},
-		{"redirect not registered", "bad_redirect_uri", "", krillv1.SlackProblem_SLACK_PROBLEM_REDIRECT_URL},
-		{"bad secret", "bad_client_secret", "", krillv1.SlackProblem_SLACK_PROBLEM_CLIENT_SECRET},
+		{"works", "", "T0123", authv1.SlackProblem_SLACK_PROBLEM_UNSPECIFIED},
+		{"wrong workspace", "", "T9999", authv1.SlackProblem_SLACK_PROBLEM_WRONG_TEAM},
+		{"redirect not registered", "bad_redirect_uri", "", authv1.SlackProblem_SLACK_PROBLEM_REDIRECT_URL},
+		{"bad secret", "bad_client_secret", "", authv1.SlackProblem_SLACK_PROBLEM_CLIENT_SECRET},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			s := fakeSlack(t, tt.tokenError, tt.teamID)
 			owner := uuid.New()
 			authorize, id, check := s.StartTest(owner)
-			if check.Problem != krillv1.SlackProblem_SLACK_PROBLEM_UNSPECIFIED {
+			if check.Problem != authv1.SlackProblem_SLACK_PROBLEM_UNSPECIFIED {
 				t.Fatalf("start: %v", check.Problem)
 			}
 			loc, err := url.Parse(authorize)
@@ -76,7 +76,7 @@ func TestSlackTestDoesNotSignIn(t *testing.T) {
 					t.Errorf("set a session cookie")
 				}
 			}
-			if got := s.TestResult(uuid.New(), id).Problem; got != krillv1.SlackProblem_SLACK_PROBLEM_EXPIRED {
+			if got := s.TestResult(uuid.New(), id).Problem; got != authv1.SlackProblem_SLACK_PROBLEM_EXPIRED {
 				t.Errorf("another admin read the result: %v", got)
 			}
 			if got := s.TestResult(owner, id).Problem; got != tt.want {

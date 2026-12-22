@@ -44,7 +44,7 @@ func (r *Resend) Send(ctx context.Context, m Message) error {
 	}
 	req.Header.Set("Authorization", "Bearer "+r.apiKey)
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "krill")
+	req.Header.Set("User-Agent", "wisconsin-auv-auth")
 	res, err := r.client.Do(req)
 	if err != nil {
 		return fmt.Errorf("send email: %w", err)

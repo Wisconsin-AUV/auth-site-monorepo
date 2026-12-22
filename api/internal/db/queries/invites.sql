@@ -1,24 +1,24 @@
 -- name: CreateInvite :one
-INSERT INTO invites (token_hash, role, max_uses, note, email, expires_at, created_by)
+INSERT INTO invites (token_hash, admin, max_uses, note, email, expires_at, created_by)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING *;
 
 -- name: ListInvites :many
 SELECT sqlc.embed(i), c.name AS creator_name, c.username AS creator_username,
-    c.role AS creator_role, c.created_at AS creator_created_at
+    c.created_at AS creator_created_at
 FROM invites i
 LEFT JOIN users c ON c.id = i.created_by
 ORDER BY i.created_at DESC, i.id DESC;
 
 -- name: GetInvite :one
 SELECT sqlc.embed(i), c.name AS creator_name, c.username AS creator_username,
-    c.role AS creator_role, c.created_at AS creator_created_at
+    c.created_at AS creator_created_at
 FROM invites i
 LEFT JOIN users c ON c.id = i.created_by
 WHERE i.id = $1;
 
 -- name: ListInviteUses :many
-SELECT iu.invite_id, iu.used_at, u.id, u.name, u.username, u.role, u.created_at
+SELECT iu.invite_id, iu.used_at, u.id, u.name, u.username, u.created_at
 FROM invite_uses iu
 JOIN users u ON u.id = iu.user_id
 WHERE iu.invite_id = ANY(@invite_ids::bigint[])
@@ -43,18 +43,17 @@ INSERT INTO invite_uses (invite_id, user_id) VALUES ($1, $2);
 -- name: ListApprovedEmails :many
 SELECT sqlc.embed(a),
     c.name AS creator_name, c.username AS creator_username,
-    c.role AS creator_role, c.created_at AS creator_created_at,
-    u.name AS user_name, u.username AS user_username,
-    u.role AS user_role, u.created_at AS user_created_at
+    c.created_at AS creator_created_at,
+    u.name AS user_name, u.username AS user_username, u.created_at AS user_created_at
 FROM approved_emails a
 LEFT JOIN users c ON c.id = a.created_by
 LEFT JOIN users u ON u.id = a.used_by
 ORDER BY a.used_at IS NOT NULL, a.created_at DESC, a.email;
 
 -- name: AddApprovedEmail :one
-INSERT INTO approved_emails (email, role, created_by) VALUES ($1, $2, $3)
+INSERT INTO approved_emails (email, admin, created_by) VALUES ($1, $2, $3)
 ON CONFLICT (email) DO UPDATE
-SET role = excluded.role, created_by = excluded.created_by, created_at = now(), used_by = NULL, used_at = NULL
+SET admin = excluded.admin, created_by = excluded.created_by, created_at = now(), used_by = NULL, used_at = NULL
 RETURNING *;
 
 -- name: RemoveApprovedEmail :one

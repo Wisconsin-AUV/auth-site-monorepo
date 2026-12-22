@@ -10,7 +10,7 @@ import (
 
 func testSlack() *Slack {
 	return NewSlack(nil, func() SlackConfig {
-		return SlackConfig{ClientID: "id", ClientSecret: "secret", TeamID: "T1", PublicURL: "https://krill.test"}
+		return SlackConfig{ClientID: "id", ClientSecret: "secret", TeamID: "T1", PublicURL: "https://auth.test"}
 	}, Cookies{Secure: true})
 }
 
@@ -23,7 +23,7 @@ func TestSlackLogin(t *testing.T) {
 		t.Fatal(err)
 	}
 	q := loc.Query()
-	if q.Get("team") != "T1" || q.Get("redirect_uri") != "https://krill.test/auth/slack/callback" {
+	if q.Get("team") != "T1" || q.Get("redirect_uri") != "https://auth.test/auth/slack/callback" {
 		t.Errorf("redirect = %s", loc)
 	}
 	cookies := rec.Result().Cookies()
@@ -47,7 +47,7 @@ func TestSlackCallbackRejectsBadState(t *testing.T) {
 }
 
 func TestSlackTurnedOffStopsSignIn(t *testing.T) {
-	s := NewSlack(nil, func() SlackConfig { return SlackConfig{PublicURL: "https://krill.test"} }, Cookies{Secure: true})
+	s := NewSlack(nil, func() SlackConfig { return SlackConfig{PublicURL: "https://auth.test"} }, Cookies{Secure: true})
 	for _, path := range []string{"/auth/slack/login", "/auth/slack/callback?code=c&state=s"} {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)

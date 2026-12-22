@@ -2,7 +2,7 @@
 SELECT
     s.id, s.ip, s.user_agent, s.created_at, s.last_seen_at, s.expires_at,
     s.token_hash = @current::bytea AS current,
-    u.id AS user_id, u.name AS user_name, u.username, u.role, u.created_at AS user_created_at
+    u.id AS user_id, u.name AS user_name, u.username, u.created_at AS user_created_at
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.expires_at > now()

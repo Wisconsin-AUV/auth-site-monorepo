@@ -35,11 +35,8 @@ OFFSET $1;
 -- name: LastScheduledBackupAt :one
 SELECT max(created_at)::timestamptz FROM backups WHERE scheduled;
 
--- name: GetLastBackup :one
-SELECT * FROM backups WHERE status IN ('done', 'failed') ORDER BY created_at DESC, id DESC LIMIT 1;
-
--- name: GetLastSuccessfulBackup :one
-SELECT * FROM backups WHERE status = 'done' ORDER BY created_at DESC, id DESC LIMIT 1;
-
 -- name: ServerVersion :one
 SELECT current_setting('server_version')::text;
+
+-- name: DatabaseSize :one
+SELECT pg_database_size(current_database())::bigint;

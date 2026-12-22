@@ -33,8 +33,7 @@ var previews = []struct {
 	{"invite", "Invite", func(s Sample) (Message, error) {
 		return InviteEmail(s.To, Invite{
 			Inviter: s.Name,
-			Role:    "labeler",
-			URL:     s.PublicURL + "/register?invite=krill_inv_preview",
+			URL:     s.PublicURL + "/register?invite=preview",
 			Expires: "on " + s.Now.AddDate(0, 0, 7).UTC().Format("2 January 2006"),
 			Team:    s.Team,
 			Year:    s.Now.Year(),

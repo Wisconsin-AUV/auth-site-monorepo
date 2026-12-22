@@ -18,13 +18,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
-	"github.com/wauv/krill/api/gen/krill/v1/krillv1connect"
-	"github.com/wauv/krill/api/internal/audit"
-	"github.com/wauv/krill/api/internal/auth"
-	"github.com/wauv/krill/api/internal/db"
-	"github.com/wauv/krill/api/internal/email"
-	"github.com/wauv/krill/api/internal/rpc"
+	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1/authv1connect"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/audit"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/email"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/rpc"
 )
 
 const (
@@ -42,7 +42,7 @@ type Options struct {
 }
 
 type Service struct {
-	krillv1connect.UnimplementedInviteServiceHandler
+	authv1connect.UnimplementedInviteServiceHandler
 	pool *pgxpool.Pool
 	q    *db.Queries
 	opts func() Options
@@ -52,24 +52,24 @@ func NewService(pool *pgxpool.Pool, opts func() Options) *Service {
 	return &Service{pool: pool, q: db.New(pool), opts: opts}
 }
 
-func state(i db.Invite, now time.Time) krillv1.InviteState {
+func state(i db.Invite, now time.Time) authv1.InviteState {
 	switch {
 	case i.RevokedAt.Valid:
-		return krillv1.InviteState_INVITE_STATE_REVOKED
+		return authv1.InviteState_INVITE_STATE_REVOKED
 	case i.Uses >= i.MaxUses:
-		return krillv1.InviteState_INVITE_STATE_USED_UP
+		return authv1.InviteState_INVITE_STATE_USED_UP
 	case !i.ExpiresAt.Time.After(now):
-		return krillv1.InviteState_INVITE_STATE_EXPIRED
+		return authv1.InviteState_INVITE_STATE_EXPIRED
 	}
-	return krillv1.InviteState_INVITE_STATE_ACTIVE
+	return authv1.InviteState_INVITE_STATE_ACTIVE
 }
 
 // profile is a user joined with LEFT JOIN, unset when the user is gone.
-func profile(id pgtype.UUID, name, username, role pgtype.Text, createdAt pgtype.Timestamptz) *krillv1.Profile {
+func profile(id pgtype.UUID, name, username pgtype.Text, createdAt pgtype.Timestamptz) *authv1.Profile {
 	if !id.Valid || !name.Valid {
 		return nil
 	}
-	return auth.PublicProfile(id.Bytes, name.String, username.String, role.String, createdAt)
+	return auth.PublicProfile(id.Bytes, name.String, username.String, createdAt)
 }
 
 func timestamp(t pgtype.Timestamptz) *timestamppb.Timestamp {
@@ -79,10 +79,10 @@ func timestamp(t pgtype.Timestamptz) *timestamppb.Timestamp {
 	return timestamppb.New(t.Time)
 }
 
-func toProto(i db.Invite, creator *krillv1.Profile, uses []*krillv1.InviteUse) *krillv1.Invite {
-	return &krillv1.Invite{
+func toProto(i db.Invite, creator *authv1.Profile, uses []*authv1.InviteUse) *authv1.Invite {
+	return &authv1.Invite{
 		Id:        i.ID,
-		Role:      auth.ParseRole(i.Role),
+		Admin:     i.Admin,
 		MaxUses:   i.MaxUses,
 		Uses:      i.Uses,
 		Note:      i.Note,
@@ -96,22 +96,22 @@ func toProto(i db.Invite, creator *krillv1.Profile, uses []*krillv1.InviteUse) *
 	}
 }
 
-func listUses(ctx context.Context, q *db.Queries, ids []int64) (map[int64][]*krillv1.InviteUse, error) {
+func listUses(ctx context.Context, q *db.Queries, ids []int64) (map[int64][]*authv1.InviteUse, error) {
 	rows, err := q.ListInviteUses(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	out := map[int64][]*krillv1.InviteUse{}
+	out := map[int64][]*authv1.InviteUse{}
 	for _, r := range rows {
-		out[r.InviteID] = append(out[r.InviteID], &krillv1.InviteUse{
-			User:   auth.PublicProfile(r.ID, r.Name, r.Username, r.Role, r.CreatedAt),
+		out[r.InviteID] = append(out[r.InviteID], &authv1.InviteUse{
+			User:   auth.PublicProfile(r.ID, r.Name, r.Username, r.CreatedAt),
 			UsedAt: timestamp(r.UsedAt),
 		})
 	}
 	return out, nil
 }
 
-func (s *Service) ListInvites(ctx context.Context, _ *krillv1.ListInvitesRequest) (*krillv1.ListInvitesResponse, error) {
+func (s *Service) ListInvites(ctx context.Context, _ *authv1.ListInvitesRequest) (*authv1.ListInvitesResponse, error) {
 	rows, err := s.q.ListInvites(ctx)
 	if err != nil {
 		return nil, rpc.Internal(err, "list invites")
@@ -124,39 +124,15 @@ func (s *Service) ListInvites(ctx context.Context, _ *krillv1.ListInvitesRequest
 	if err != nil {
 		return nil, rpc.Internal(err, "list invite uses")
 	}
-	out := make([]*krillv1.Invite, len(rows))
+	out := make([]*authv1.Invite, len(rows))
 	for i, r := range rows {
-		creator := profile(r.Invite.CreatedBy, r.CreatorName, r.CreatorUsername, r.CreatorRole, r.CreatorCreatedAt)
+		creator := profile(r.Invite.CreatedBy, r.CreatorName, r.CreatorUsername, r.CreatorCreatedAt)
 		out[i] = toProto(r.Invite, creator, uses[r.Invite.ID])
 	}
-	return &krillv1.ListInvitesResponse{Invites: out}, nil
+	return &authv1.ListInvitesResponse{Invites: out}, nil
 }
 
-func roleName(r krillv1.Role) (string, error) {
-	if r == krillv1.Role_ROLE_UNSPECIFIED {
-		return "labeler", nil
-	}
-	name, ok := auth.RoleName(r)
-	if !ok {
-		return "", rpc.Invalid("unknown role")
-	}
-	return name, nil
-}
-
-func roleLabel(name string) string {
-	for _, r := range auth.Roles {
-		if r.Name == name {
-			return strings.ToLower(r.Label)
-		}
-	}
-	return name
-}
-
-func (s *Service) CreateInvite(ctx context.Context, req *krillv1.CreateInviteRequest) (*krillv1.CreateInviteResponse, error) {
-	role, err := roleName(req.GetRole())
-	if err != nil {
-		return nil, err
-	}
+func (s *Service) CreateInvite(ctx context.Context, req *authv1.CreateInviteRequest) (*authv1.CreateInviteResponse, error) {
 	if req.GetMaxUses() < 1 || req.GetMaxUses() > maxUses {
 		return nil, rpc.Invalid("uses must be from 1 to %d", maxUses)
 	}
@@ -171,6 +147,7 @@ func (s *Service) CreateInvite(ctx context.Context, req *krillv1.CreateInviteReq
 	opts := s.opts()
 	var to string
 	if req.GetEmail() != "" {
+		var err error
 		if to, err = auth.NormalizeEmail(req.GetEmail()); err != nil {
 			return nil, rpc.Invalid("%s", err)
 		}
@@ -194,7 +171,7 @@ func (s *Service) CreateInvite(ctx context.Context, req *krillv1.CreateInviteReq
 	q := s.q.WithTx(tx)
 	inv, err := q.CreateInvite(ctx, db.CreateInviteParams{
 		TokenHash: hash,
-		Role:      role,
+		Admin:     req.GetAdmin(),
 		MaxUses:   req.GetMaxUses(),
 		Note:      note,
 		Email:     to,
@@ -204,7 +181,7 @@ func (s *Service) CreateInvite(ctx context.Context, req *krillv1.CreateInviteReq
 	if err != nil {
 		return nil, rpc.Internal(err, "create invite")
 	}
-	details := map[string]any{"role": role, "max_uses": inv.MaxUses, "expires_at": expires.UTC().Format(time.RFC3339)}
+	details := map[string]any{"admin": inv.Admin, "max_uses": inv.MaxUses, "expires_at": expires.UTC().Format(time.RFC3339)}
 	if to != "" {
 		details["email"] = to
 	}
@@ -215,7 +192,6 @@ func (s *Service) CreateInvite(ctx context.Context, req *krillv1.CreateInviteReq
 	if to != "" {
 		msg, err := email.InviteEmail(to, email.Invite{
 			Inviter: sess.User.Name,
-			Role:    roleLabel(role),
 			URL:     url,
 			Expires: "on " + expires.UTC().Format("2 January 2006"),
 			Team:    opts.TeamName,
@@ -232,8 +208,8 @@ func (s *Service) CreateInvite(ctx context.Context, req *krillv1.CreateInviteReq
 	if err := tx.Commit(ctx); err != nil {
 		return nil, rpc.Internal(err, "commit")
 	}
-	creator := auth.PublicProfile(sess.User.ID, sess.User.Name, sess.User.Username, sess.User.Role, sess.User.CreatedAt)
-	return &krillv1.CreateInviteResponse{Invite: toProto(inv, creator, nil), Url: url}, nil
+	creator := auth.PublicProfile(sess.User.ID, sess.User.Name, sess.User.Username, sess.User.CreatedAt)
+	return &authv1.CreateInviteResponse{Invite: toProto(inv, creator, nil), Url: url}, nil
 }
 
 func inviteName(i db.Invite) string {
@@ -260,7 +236,7 @@ func record(ctx context.Context, q *db.Queries, action string, i db.Invite, deta
 	return nil
 }
 
-func (s *Service) RevokeInvite(ctx context.Context, req *krillv1.RevokeInviteRequest) (*krillv1.RevokeInviteResponse, error) {
+func (s *Service) RevokeInvite(ctx context.Context, req *authv1.RevokeInviteRequest) (*authv1.RevokeInviteResponse, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return nil, rpc.Internal(err, "begin")
@@ -287,57 +263,53 @@ func (s *Service) RevokeInvite(ctx context.Context, req *krillv1.RevokeInviteReq
 	if err := tx.Commit(ctx); err != nil {
 		return nil, rpc.Internal(err, "commit")
 	}
-	creator := profile(before.Invite.CreatedBy, before.CreatorName, before.CreatorUsername, before.CreatorRole, before.CreatorCreatedAt)
-	return &krillv1.RevokeInviteResponse{Invite: toProto(inv, creator, uses[inv.ID])}, nil
+	creator := profile(before.Invite.CreatedBy, before.CreatorName, before.CreatorUsername, before.CreatorCreatedAt)
+	return &authv1.RevokeInviteResponse{Invite: toProto(inv, creator, uses[inv.ID])}, nil
 }
 
-func (s *Service) CheckInvite(ctx context.Context, req *krillv1.CheckInviteRequest) (*krillv1.CheckInviteResponse, error) {
+func (s *Service) CheckInvite(ctx context.Context, req *authv1.CheckInviteRequest) (*authv1.CheckInviteResponse, error) {
 	token := strings.TrimSpace(req.GetToken())
 	if token == "" {
-		return &krillv1.CheckInviteResponse{}, nil
+		return &authv1.CheckInviteResponse{}, nil
 	}
 	inv, err := s.q.GetInviteByToken(ctx, auth.HashInviteToken(token))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return &krillv1.CheckInviteResponse{}, nil
+		return &authv1.CheckInviteResponse{}, nil
 	}
 	if err != nil {
 		return nil, rpc.Internal(err, "load invite")
 	}
-	if state(inv, time.Now()) != krillv1.InviteState_INVITE_STATE_ACTIVE {
-		return &krillv1.CheckInviteResponse{}, nil
+	if state(inv, time.Now()) != authv1.InviteState_INVITE_STATE_ACTIVE {
+		return &authv1.CheckInviteResponse{}, nil
 	}
-	return &krillv1.CheckInviteResponse{Valid: true, Role: auth.ParseRole(inv.Role), Email: inv.Email}, nil
+	return &authv1.CheckInviteResponse{Valid: true, Admin: inv.Admin, Email: inv.Email}, nil
 }
 
-func approvedProto(r db.ListApprovedEmailsRow) *krillv1.ApprovedEmail {
+func approvedProto(r db.ListApprovedEmailsRow) *authv1.ApprovedEmail {
 	a := r.ApprovedEmail
-	return &krillv1.ApprovedEmail{
+	return &authv1.ApprovedEmail{
 		Email:     a.Email,
-		Role:      auth.ParseRole(a.Role),
-		CreatedBy: profile(a.CreatedBy, r.CreatorName, r.CreatorUsername, r.CreatorRole, r.CreatorCreatedAt),
+		Admin:     a.Admin,
+		CreatedBy: profile(a.CreatedBy, r.CreatorName, r.CreatorUsername, r.CreatorCreatedAt),
 		CreatedAt: timestamp(a.CreatedAt),
-		UsedBy:    profile(a.UsedBy, r.UserName, r.UserUsername, r.UserRole, r.UserCreatedAt),
+		UsedBy:    profile(a.UsedBy, r.UserName, r.UserUsername, r.UserCreatedAt),
 		UsedAt:    timestamp(a.UsedAt),
 	}
 }
 
-func (s *Service) ListApprovedEmails(ctx context.Context, _ *krillv1.ListApprovedEmailsRequest) (*krillv1.ListApprovedEmailsResponse, error) {
+func (s *Service) ListApprovedEmails(ctx context.Context, _ *authv1.ListApprovedEmailsRequest) (*authv1.ListApprovedEmailsResponse, error) {
 	rows, err := s.q.ListApprovedEmails(ctx)
 	if err != nil {
 		return nil, rpc.Internal(err, "list approved emails")
 	}
-	out := make([]*krillv1.ApprovedEmail, len(rows))
+	out := make([]*authv1.ApprovedEmail, len(rows))
 	for i, r := range rows {
 		out[i] = approvedProto(r)
 	}
-	return &krillv1.ListApprovedEmailsResponse{ApprovedEmails: out}, nil
+	return &authv1.ListApprovedEmailsResponse{ApprovedEmails: out}, nil
 }
 
-func (s *Service) AddApprovedEmails(ctx context.Context, req *krillv1.AddApprovedEmailsRequest) (*krillv1.AddApprovedEmailsResponse, error) {
-	role, err := roleName(req.GetRole())
-	if err != nil {
-		return nil, err
-	}
+func (s *Service) AddApprovedEmails(ctx context.Context, req *authv1.AddApprovedEmailsRequest) (*authv1.AddApprovedEmailsResponse, error) {
 	if len(req.GetEmails()) == 0 {
 		return nil, rpc.Invalid("add at least one email")
 	}
@@ -367,7 +339,7 @@ func (s *Service) AddApprovedEmails(ctx context.Context, req *krillv1.AddApprove
 	for _, e := range emails {
 		_, err := q.AddApprovedEmail(ctx, db.AddApprovedEmailParams{
 			Email:     e,
-			Role:      role,
+			Admin:     req.GetAdmin(),
 			CreatedBy: pgtype.UUID{Bytes: sess.User.ID, Valid: sess.User.ID != uuid.Nil},
 		})
 		if err != nil {
@@ -378,7 +350,7 @@ func (s *Service) AddApprovedEmails(ctx context.Context, req *krillv1.AddApprove
 			TargetType: audit.TargetApprovedEmail,
 			TargetID:   e,
 			TargetName: e,
-			Details:    map[string]any{"role": role},
+			Details:    map[string]any{"admin": req.GetAdmin()},
 		})
 		if err != nil {
 			return nil, rpc.Internal(err, "record audit entry")
@@ -391,16 +363,16 @@ func (s *Service) AddApprovedEmails(ctx context.Context, req *krillv1.AddApprove
 	if err := tx.Commit(ctx); err != nil {
 		return nil, rpc.Internal(err, "commit")
 	}
-	var out []*krillv1.ApprovedEmail
+	var out []*authv1.ApprovedEmail
 	for _, r := range rows {
 		if seen[r.ApprovedEmail.Email] {
 			out = append(out, approvedProto(r))
 		}
 	}
-	return &krillv1.AddApprovedEmailsResponse{ApprovedEmails: out}, nil
+	return &authv1.AddApprovedEmailsResponse{ApprovedEmails: out}, nil
 }
 
-func (s *Service) RemoveApprovedEmail(ctx context.Context, req *krillv1.RemoveApprovedEmailRequest) (*krillv1.RemoveApprovedEmailResponse, error) {
+func (s *Service) RemoveApprovedEmail(ctx context.Context, req *authv1.RemoveApprovedEmailRequest) (*authv1.RemoveApprovedEmailResponse, error) {
 	e := strings.ToLower(strings.TrimSpace(req.GetEmail()))
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -425,5 +397,5 @@ func (s *Service) RemoveApprovedEmail(ctx context.Context, req *krillv1.RemoveAp
 	if err := tx.Commit(ctx); err != nil {
 		return nil, rpc.Internal(err, "commit")
 	}
-	return &krillv1.RemoveApprovedEmailResponse{}, nil
+	return &authv1.RemoveApprovedEmailResponse{}, nil
 }

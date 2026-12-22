@@ -5,7 +5,7 @@ VALUES (@actor, @actor_name, @action, @target_type, @target_id, @target_name, @d
 -- name: ListAuditLog :many
 SELECT
     a.id, a.at, a.actor_name, a.action, a.target_type, a.target_id, a.target_name, a.details, a.ip,
-    u.id AS actor_id, u.name AS actor_user_name, u.username AS actor_username, u.role AS actor_role,
+    u.id AS actor_id, u.name AS actor_user_name, u.username AS actor_username,
     u.created_at AS actor_created_at
 FROM audit_log a
 LEFT JOIN users u ON u.id = a.actor
@@ -23,16 +23,3 @@ SELECT DISTINCT action FROM audit_log ORDER BY action;
 SELECT u.* FROM users u
 WHERE EXISTS (SELECT 1 FROM audit_log a WHERE a.actor = u.id)
 ORDER BY u.name, u.username;
-
--- name: GetClipAuditName :one
-SELECT v.name AS video_name, c.idx FROM clips c JOIN videos v ON v.id = c.video_id WHERE c.id = $1;
-
--- name: GetFrameAuditName :one
-SELECT v.name AS video_name, f.idx FROM frames f JOIN videos v ON v.id = f.video_id WHERE f.id = $1;
-
--- name: GetReviewAuditName :one
-SELECT v.name AS video_name, f.idx
-FROM reviews r
-JOIN frames f ON f.id = r.frame_id
-JOIN videos v ON v.id = f.video_id
-WHERE r.id = $1;

@@ -65,4 +65,4 @@ func CheckPassword(hash, password string) (bool, error) {
 
 // dummyHash is checked when a login names no account so that unknown and
 // known usernames take the same time to reject.
-var dummyHash, _ = HashPassword("krill-dummy-password")
+var dummyHash, _ = HashPassword("dummy-password")

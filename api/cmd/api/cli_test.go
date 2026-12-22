@@ -10,53 +10,129 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/wauv/krill/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
 )
 
-func TestSetRolePromotesAndAudits(t *testing.T) {
-	url := os.Getenv("KRILL_TEST_DATABASE_URL")
+func testPool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	url := os.Getenv("AUTH_TEST_DATABASE_URL")
 	if url == "" {
-		t.Skip("KRILL_TEST_DATABASE_URL is not set")
+		t.Skip("AUTH_TEST_DATABASE_URL is not set")
 	}
-	ctx := t.Context()
-	pool, err := pgxpool.New(ctx, url)
+	pool, err := pgxpool.New(t.Context(), url)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	if err := db.Migrate(ctx, pool); err != nil {
+	if err := db.Migrate(t.Context(), pool); err != nil {
 		t.Fatal(err)
 	}
+	return pool
+}
+
+// systemEntry returns the details of the one entry with action on u, which
+// must have no actor.
+func systemEntry(t *testing.T, pool *pgxpool.Pool, action string, u db.User) map[string]any {
+	t.Helper()
+	var raw []byte
+	err := pool.QueryRow(t.Context(), `
+		SELECT details FROM audit_log
+		WHERE action = $1 AND target_id = $2 AND actor IS NULL AND actor_name = ''`, action, u.ID.String()).Scan(&raw)
+	if err != nil {
+		t.Fatalf("no %s entry from System: %v", action, err)
+	}
+	var details map[string]any
+	if err := json.Unmarshal(raw, &details); err != nil {
+		t.Fatal(err)
+	}
+	return details
+}
+
+func TestParseCreate(t *testing.T) {
+	want := newUser{profile: auth.Profile{Name: "Bucky Badger", Username: "bucky", Email: "bucky@wisc.edu"}, admin: true}
+	for _, args := range [][]string{
+		{"Bucky@wisc.edu", "--name", "Bucky Badger", "--username", "bucky", "--admin"},
+		{"--name=Bucky Badger", "--admin", "bucky@wisc.edu", "--username=Bucky"},
+	} {
+		if got, err := parseCreate(args); err != nil || got != want {
+			t.Errorf("parseCreate(%q) = %+v, %v", args, got, err)
+		}
+	}
+	for _, args := range [][]string{
+		{},
+		{"--name", "Bucky", "--username", "bucky"},
+		{"bucky@wisc.edu", "--username", "bucky"},
+		{"bucky@wisc.edu", "--name", "Bucky"},
+		{"bucky@wisc.edu", "--name", "Bucky", "--username", "bucky", "extra"},
+		{"bucky@wisc.edu", "--name", "Bucky", "--username", "bucky", "--password", "Correct-Horse-9"},
+	} {
+		if got, err := parseCreate(args); err == nil {
+			t.Errorf("parseCreate(%q) = %+v, want an error", args, got)
+		}
+	}
+}
+
+func TestCreateUser(t *testing.T) {
+	pool := testPool(t)
 	q := db.New(pool)
 	name := "t" + strings.ReplaceAll(uuid.NewString(), "-", "")[:16]
-	u, err := q.CreateUser(ctx, db.CreateUserParams{Name: name, Username: name, Email: name + "@example.com", Role: "labeler"})
+	n := newUser{profile: auth.Profile{Name: "Bucky", Username: name, Email: name + "@example.com"}, admin: true}
+	const password = "Correct-Horse-9"
+
+	if _, err := createUser(t.Context(), pool, n, "weak"); err == nil {
+		t.Fatal("accepted a weak password")
+	}
+	u, err := createUser(t.Context(), pool, n, password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = q.DeleteUser(context.Background(), u.ID) })
+	if !u.Admin || !u.EmailVerifiedAt.Valid {
+		t.Errorf("user = %+v, want a verified admin", u)
+	}
+	hash, err := q.GetPasswordHash(t.Context(), u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := auth.CheckPassword(hash, password); err != nil || !ok {
+		t.Error("the password doesn't work")
+	}
+	if d := systemEntry(t, pool, "user.create", u); d["email"] != u.Email || d["admin"] != true || strings.Contains(d["email"].(string), password) {
+		t.Errorf("audit details = %v", d)
+	}
+
+	if _, err := createUser(t.Context(), pool, n, password); err == nil || !strings.Contains(err.Error(), "username is taken") {
+		t.Errorf("same username again: err = %v", err)
+	}
+}
+
+func TestSetAdminPromotesAndAudits(t *testing.T) {
+	pool := testPool(t)
+	ctx := t.Context()
+	q := db.New(pool)
+	name := "t" + strings.ReplaceAll(uuid.NewString(), "-", "")[:16]
+	u, err := q.CreateUser(ctx, db.CreateUserParams{Name: name, Username: name, Email: name + "@example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = q.DeleteUser(context.Background(), u.ID) })
 
-	if _, _, err := setRole(ctx, pool, "nobody-"+name+"@example.com", "admin"); err == nil {
+	if _, _, err := setAdmin(ctx, pool, "nobody-"+name+"@example.com", true); err == nil {
 		t.Fatal("promoted a user that doesn't exist")
 	}
 	// Typed the way people type emails, not how they're stored.
-	got, from, err := setRole(ctx, pool, "  "+strings.ToUpper(u.Email)+" ", "admin")
-	if err != nil {
-		t.Fatal(err)
+	login := "  " + strings.ToUpper(u.Email) + " "
+	for _, wantChange := range []bool{true, false} {
+		got, changed, err := setAdmin(ctx, pool, login, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.Admin || changed != wantChange {
+			t.Fatalf("admin = %v, changed = %v, want true and %v", got.Admin, changed, wantChange)
+		}
 	}
-	if got.Role != "admin" || from != "labeler" {
-		t.Fatalf("role = %q from %q, want admin from labeler", got.Role, from)
-	}
-
-	var details []byte
-	err = pool.QueryRow(ctx, `SELECT details FROM audit_log WHERE action = 'user.role' AND target_id = $1`, u.ID.String()).Scan(&details)
-	if err != nil {
-		t.Fatalf("no audit entry: %v", err)
-	}
-	var change map[string]string
-	if err := json.Unmarshal(details, &change); err != nil {
-		t.Fatal(err)
-	}
-	if change["from"] != "labeler" || change["to"] != "admin" {
-		t.Errorf("audit details = %v", change)
+	if d := systemEntry(t, pool, "user.admin", u); d["from"] != false || d["to"] != true {
+		t.Errorf("audit details = %v", d)
 	}
 }

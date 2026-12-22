@@ -15,17 +15,20 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/wauv/krill/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
 )
 
 const (
-	stateCookie = "krill_slack_state"
+	providerSlack = "slack"
+
+	stateCookie = "auth_slack_state"
 	// inviteCookie carries an invite token through Slack's redirect without
 	// sending it to Slack.
-	inviteCookie = "krill_slack_invite"
+	inviteCookie = "auth_slack_invite"
 )
 
 type SlackConfig struct {
@@ -40,11 +43,11 @@ type SlackConfig struct {
 }
 
 // Slack implements Sign in with Slack, which is OpenID Connect and works on
-// free workspaces. Unknown Slack users get an account with the role of the
-// invite they followed or their pre-approved email, or else a labeler one. A
-// Slack user whose verified email matches an account is linked to it. Linking an
-// account whose email was never verified drops its password and sessions,
-// since whoever set them may not own the email.
+// free workspaces. Unknown Slack users get an account, which is an admin only
+// if the invite they followed or their pre-approved email says so. A Slack user
+// whose verified email matches an account is linked to it. Linking an account
+// whose email was never verified drops its password and sessions, since whoever
+// set them may not own the email.
 type Slack struct {
 	cfg     func() SlackConfig
 	pool    *pgxpool.Pool
@@ -282,7 +285,7 @@ func (s *Slack) signIn(ctx context.Context, id slackIdentity, invite string) (*h
 }
 
 func (s *Slack) findOrCreate(ctx context.Context, q *db.Queries, id slackIdentity, invite string) (db.User, error) {
-	user, err := q.GetUserBySlackID(ctx, text(id.Sub))
+	user, err := q.GetUserByIdentity(ctx, db.GetUserByIdentityParams{Provider: providerSlack, Subject: id.Sub})
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return user, err
 	}
@@ -290,21 +293,25 @@ func (s *Slack) findOrCreate(ctx context.Context, q *db.Queries, id slackIdentit
 	if id.EmailVerified {
 		user, err := q.GetUserByEmail(ctx, email)
 		if err == nil {
-			if user.SlackUserID.Valid {
+			methods, err := q.GetSignInMethods(ctx, user.ID)
+			if err != nil {
+				return db.User{}, err
+			}
+			if methods.SlackLinked {
 				return db.User{}, userError("That email belongs to an account linked to a different Slack user.")
 			}
 			if !user.EmailVerifiedAt.Valid {
-				if err := q.ClearPassword(ctx, user.ID); err != nil {
+				if err := q.DeletePassword(ctx, user.ID); err != nil {
 					return db.User{}, err
 				}
 				if err := q.DeleteUserSessions(ctx, user.ID); err != nil {
 					return db.User{}, err
 				}
-				if _, err := q.MarkEmailVerified(ctx, user.ID); err != nil {
+				if user, err = q.MarkEmailVerified(ctx, user.ID); err != nil {
 					return db.User{}, err
 				}
 			}
-			return q.LinkSlack(ctx, db.LinkSlackParams{ID: user.ID, SlackUserID: text(id.Sub)})
+			return user, linkSlack(ctx, q, user.ID, id.Sub)
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return db.User{}, err
@@ -323,7 +330,7 @@ func (s *Slack) findOrCreate(ctx context.Context, q *db.Queries, id slackIdentit
 	if err != nil {
 		return db.User{}, userError("Your Slack profile has no usable email.")
 	}
-	// Anyone in the workspace may sign up, so the rules only decide the role.
+	// Anyone in the workspace may sign up, so this only decides who is an admin.
 	g, err := grantSignup(ctx, q, signupRules{allowSignup: true}, invite, p.Email, id.EmailVerified)
 	if errors.Is(err, errInviteUsed) {
 		return db.User{}, userError("This invite link has expired or been used up.")
@@ -332,12 +339,15 @@ func (s *Slack) findOrCreate(ctx context.Context, q *db.Queries, id slackIdentit
 		return db.User{}, err
 	}
 	user, err = q.CreateUser(ctx, db.CreateUserParams{
-		Name: p.Name, Username: p.Username, Email: p.Email, Role: g.role, SlackUserID: text(id.Sub),
+		Name: p.Name, Username: p.Username, Email: p.Email, Admin: g.admin,
 	})
 	if DuplicateError(err) != nil {
 		return db.User{}, userError("An account with your Slack email already exists. Sign in with your password instead.")
 	}
 	if err != nil {
+		return db.User{}, err
+	}
+	if err := linkSlack(ctx, q, user.ID, id.Sub); err != nil {
 		return db.User{}, err
 	}
 	if err := g.record(ctx, q, user.ID); err != nil {
@@ -347,6 +357,14 @@ func (s *Slack) findOrCreate(ctx context.Context, q *db.Queries, id slackIdentit
 		return user, nil
 	}
 	return q.MarkEmailVerified(ctx, user.ID)
+}
+
+func linkSlack(ctx context.Context, q *db.Queries, userID uuid.UUID, slackID string) error {
+	err := q.AddIdentity(ctx, db.AddIdentityParams{Provider: providerSlack, Subject: slackID, UserID: userID})
+	if err != nil {
+		return fmt.Errorf("link slack: %w", err)
+	}
+	return nil
 }
 
 var usernameStrip = regexp.MustCompile(`[^a-z0-9_.-]`)

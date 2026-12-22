@@ -48,11 +48,11 @@ func TestDue(t *testing.T) {
 
 // pg_dump's arguments are visible to every process on the host.
 func TestConnectionKeepsPasswordOffTheCommandLine(t *testing.T) {
-	dsn, pw := connection("postgres://krill:s3cr%40t@postgres:5432/krill?sslmode=disable")
-	if pw != "s3cr@t" || strings.Contains(dsn, "s3cr") || dsn != "postgres://krill@postgres:5432/krill?sslmode=disable" {
+	dsn, pw := connection("postgres://auth:s3cr%40t@postgres:5432/auth?sslmode=disable")
+	if pw != "s3cr@t" || strings.Contains(dsn, "s3cr") || dsn != "postgres://auth@postgres:5432/auth?sslmode=disable" {
 		t.Errorf("connection = %q, %q", dsn, pw)
 	}
-	if dsn, pw := connection("host=db user=krill"); dsn != "host=db user=krill" || pw != "" {
+	if dsn, pw := connection("host=db user=auth"); dsn != "host=db user=auth" || pw != "" {
 		t.Errorf("key-value connection = %q, %q", dsn, pw)
 	}
 }

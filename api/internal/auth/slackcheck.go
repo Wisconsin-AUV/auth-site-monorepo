@@ -14,7 +14,7 @@ import (
 
 	"github.com/google/uuid"
 
-	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
+	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
 )
 
 // slackError is the error code in a Slack Web API response.
@@ -24,7 +24,7 @@ func (e slackError) Error() string { return string(e) }
 
 // SlackCheck is how a Slack settings test went.
 type SlackCheck struct {
-	Problem krillv1.SlackProblem
+	Problem authv1.SlackProblem
 	// Slack's error code.
 	Detail      string
 	RedirectURL string
@@ -42,28 +42,28 @@ func (c SlackConfig) RedirectURL() string {
 var teamIDPattern = regexp.MustCompile(`^[TE][A-Z0-9]{4,}$`)
 
 // precheck finds settings Slack would refuse without asking it.
-func (c SlackConfig) precheck() krillv1.SlackProblem {
+func (c SlackConfig) precheck() authv1.SlackProblem {
 	switch {
 	case c.ClientID == "":
-		return krillv1.SlackProblem_SLACK_PROBLEM_OFF
+		return authv1.SlackProblem_SLACK_PROBLEM_OFF
 	case !strings.HasPrefix(c.PublicURL, "https://"):
-		return krillv1.SlackProblem_SLACK_PROBLEM_REDIRECT_URL
+		return authv1.SlackProblem_SLACK_PROBLEM_REDIRECT_URL
 	case !teamIDPattern.MatchString(c.TeamID):
-		return krillv1.SlackProblem_SLACK_PROBLEM_TEAM_ID
+		return authv1.SlackProblem_SLACK_PROBLEM_TEAM_ID
 	}
-	return krillv1.SlackProblem_SLACK_PROBLEM_UNSPECIFIED
+	return authv1.SlackProblem_SLACK_PROBLEM_UNSPECIFIED
 }
 
 // credentialProblem maps the error codes Slack uses for a bad client ID or
 // secret on its OAuth methods.
-func credentialProblem(code string) (krillv1.SlackProblem, bool) {
+func credentialProblem(code string) (authv1.SlackProblem, bool) {
 	switch code {
 	case "invalid_client_id":
-		return krillv1.SlackProblem_SLACK_PROBLEM_CLIENT_ID, true
+		return authv1.SlackProblem_SLACK_PROBLEM_CLIENT_ID, true
 	case "bad_client_secret", "invalid_client":
-		return krillv1.SlackProblem_SLACK_PROBLEM_CLIENT_SECRET, true
+		return authv1.SlackProblem_SLACK_PROBLEM_CLIENT_SECRET, true
 	case "bad_redirect_uri":
-		return krillv1.SlackProblem_SLACK_PROBLEM_REDIRECT_URL, true
+		return authv1.SlackProblem_SLACK_PROBLEM_REDIRECT_URL, true
 	}
 	return 0, false
 }
@@ -77,7 +77,7 @@ func credentialProblem(code string) (krillv1.SlackProblem, bool) {
 func (s *Slack) CheckCredentials(ctx context.Context) SlackCheck {
 	cfg := s.cfg()
 	out := SlackCheck{RedirectURL: cfg.redirectURL(), ExpectedTeamID: cfg.TeamID}
-	if out.Problem = cfg.precheck(); out.Problem != krillv1.SlackProblem_SLACK_PROBLEM_UNSPECIFIED {
+	if out.Problem = cfg.precheck(); out.Problem != authv1.SlackProblem_SLACK_PROBLEM_UNSPECIFIED {
 		return out
 	}
 	form := url.Values{
@@ -88,7 +88,7 @@ func (s *Slack) CheckCredentials(ctx context.Context) SlackCheck {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.baseURL+"/api/oauth.v2.exchange",
 		strings.NewReader(form.Encode()))
 	if err != nil {
-		out.Problem, out.Detail = krillv1.SlackProblem_SLACK_PROBLEM_OTHER, err.Error()
+		out.Problem, out.Detail = authv1.SlackProblem_SLACK_PROBLEM_OTHER, err.Error()
 		return out
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -98,7 +98,7 @@ func (s *Slack) CheckCredentials(ctx context.Context) SlackCheck {
 	}
 	if err := s.do(req, &res); err != nil {
 		slog.Warn("check slack credentials", "err", err)
-		out.Problem, out.Detail = krillv1.SlackProblem_SLACK_PROBLEM_UNREACHABLE, err.Error()
+		out.Problem, out.Detail = authv1.SlackProblem_SLACK_PROBLEM_UNREACHABLE, err.Error()
 		return out
 	}
 	if p, ok := credentialProblem(res.Error); ok {
@@ -111,7 +111,7 @@ func (s *Slack) CheckCredentials(ctx context.Context) SlackCheck {
 		"authorization_not_found":
 		return out
 	}
-	out.Problem, out.Detail = krillv1.SlackProblem_SLACK_PROBLEM_OTHER, res.Error
+	out.Problem, out.Detail = authv1.SlackProblem_SLACK_PROBLEM_OTHER, res.Error
 	return out
 }
 
@@ -176,7 +176,7 @@ func (t *slackTests) finish(id string, result SlackCheck) {
 func (s *Slack) StartTest(owner uuid.UUID) (authorizeURL, id string, check SlackCheck) {
 	cfg := s.cfg()
 	check = SlackCheck{RedirectURL: cfg.redirectURL(), ExpectedTeamID: cfg.TeamID}
-	if check.Problem = cfg.precheck(); check.Problem != krillv1.SlackProblem_SLACK_PROBLEM_UNSPECIFIED {
+	if check.Problem = cfg.precheck(); check.Problem != authv1.SlackProblem_SLACK_PROBLEM_UNSPECIFIED {
 		return "", "", check
 	}
 	id, state := rand.Text(), rand.Text()
@@ -197,7 +197,7 @@ func (s *Slack) TestResult(owner uuid.UUID, id string) SlackCheck {
 	if !ok || test.owner != owner || !test.done {
 		cfg := s.cfg()
 		return SlackCheck{
-			Problem:        krillv1.SlackProblem_SLACK_PROBLEM_EXPIRED,
+			Problem:        authv1.SlackProblem_SLACK_PROBLEM_EXPIRED,
 			RedirectURL:    cfg.redirectURL(),
 			ExpectedTeamID: cfg.TeamID,
 		}
@@ -213,11 +213,11 @@ func (s *Slack) finishTest(w http.ResponseWriter, r *http.Request, id string) {
 func (s *Slack) runTest(ctx context.Context, query url.Values) SlackCheck {
 	cfg := s.cfg()
 	out := SlackCheck{RedirectURL: cfg.redirectURL(), ExpectedTeamID: cfg.TeamID}
-	if out.Problem = cfg.precheck(); out.Problem != krillv1.SlackProblem_SLACK_PROBLEM_UNSPECIFIED {
+	if out.Problem = cfg.precheck(); out.Problem != authv1.SlackProblem_SLACK_PROBLEM_UNSPECIFIED {
 		return out
 	}
 	if e := query.Get("error"); e != "" {
-		out.Problem, out.Detail = krillv1.SlackProblem_SLACK_PROBLEM_CANCELLED, e
+		out.Problem, out.Detail = authv1.SlackProblem_SLACK_PROBLEM_CANCELLED, e
 		return out
 	}
 	id, err := s.identity(ctx, cfg, query.Get("code"))
@@ -225,20 +225,20 @@ func (s *Slack) runTest(ctx context.Context, query url.Values) SlackCheck {
 		var code slackError
 		if !errors.As(err, &code) {
 			slog.Warn("slack sign-in test", "err", err)
-			out.Problem, out.Detail = krillv1.SlackProblem_SLACK_PROBLEM_UNREACHABLE, err.Error()
+			out.Problem, out.Detail = authv1.SlackProblem_SLACK_PROBLEM_UNREACHABLE, err.Error()
 			return out
 		}
 		out.Detail = string(code)
 		if p, ok := credentialProblem(string(code)); ok {
 			out.Problem = p
 		} else {
-			out.Problem = krillv1.SlackProblem_SLACK_PROBLEM_OTHER
+			out.Problem = authv1.SlackProblem_SLACK_PROBLEM_OTHER
 		}
 		return out
 	}
 	out.TeamID, out.TeamName, out.UserName = id.TeamID, id.TeamName, id.Name
 	if id.TeamID != cfg.TeamID {
-		out.Problem = krillv1.SlackProblem_SLACK_PROBLEM_WRONG_TEAM
+		out.Problem = authv1.SlackProblem_SLACK_PROBLEM_WRONG_TEAM
 	}
 	return out
 }

@@ -10,9 +10,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	krillv1 "github.com/wauv/krill/api/gen/krill/v1"
-	"github.com/wauv/krill/api/internal/auth"
-	"github.com/wauv/krill/api/internal/db"
+	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
 )
 
 // testSession starts a session for u and returns its ID and token hash.
@@ -37,56 +37,38 @@ func withSession(ctx context.Context, u db.User, hash []byte) context.Context {
 func TestDeactivateUser(t *testing.T) {
 	pool := testPool(t)
 	s := NewService(pool, nil)
-	admin := testUser(t, pool, "admin", "")
-	u := testUser(t, pool, "labeler", "")
+	admin := testAdmin(t, pool)
+	u := testUser(t, pool)
 	_, hash := testSession(t, pool, u, "0")
 
-	var videoID int64
-	err := pool.QueryRow(t.Context(), `
-		WITH v AS (INSERT INTO videos (name, filename, status) VALUES ('v', 'v.mp4', 'ready') RETURNING id),
-		c AS (INSERT INTO clips (video_id, idx, start_frame, frame_count) SELECT id, 0, 0, 1 FROM v RETURNING id, video_id),
-		f AS (INSERT INTO frames (video_id, clip_id, idx, phash, status, status_by) SELECT video_id, id, 0, 0, 'labeled', $1 FROM c),
-		cc AS (INSERT INTO clip_claims (clip_id, user_id) SELECT id, $1 FROM c)
-		SELECT id FROM v`, u.ID).Scan(&videoID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM videos WHERE id = $1`, videoID) })
-
-	_, err = s.DeactivateUser(auth.WithUser(t.Context(), admin), &krillv1.DeactivateUserRequest{Id: admin.ID.String()})
+	_, err := s.DeactivateUser(auth.WithUser(t.Context(), admin), &authv1.DeactivateUserRequest{Id: admin.ID.String()})
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("deactivating yourself: err = %v", err)
 	}
 
-	res, err := s.DeactivateUser(auth.WithUser(t.Context(), admin), &krillv1.DeactivateUserRequest{Id: u.ID.String()})
+	res, err := s.DeactivateUser(auth.WithUser(t.Context(), admin), &authv1.DeactivateUserRequest{Id: u.ID.String()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !res.GetUser().GetDisabled() || res.GetSessionsEnded() != 1 || res.GetClaimsReleased() != 1 {
+	if !res.GetUser().GetDisabled() || res.GetSessionsEnded() != 1 {
 		t.Errorf("response = %v", res)
 	}
 	if _, err := auth.LookupSessions(db.New(pool))(t.Context(), hash); !errors.Is(err, pgx.ErrNoRows) {
 		t.Errorf("session still works: %v", err)
-	}
-	if count(t, pool, `SELECT count(*) FROM clip_claims WHERE user_id = $1`, u.ID) != 0 {
-		t.Error("claims kept")
-	}
-	if count(t, pool, `SELECT count(*) FROM frames WHERE video_id = $1 AND status_by = $2`, videoID, u.ID) != 1 {
-		t.Error("labels lost their author")
 	}
 }
 
 func TestRevokeMySession(t *testing.T) {
 	pool := testPool(t)
 	s := NewSessionService(pool)
-	me := testUser(t, pool, "labeler", "")
-	other := testUser(t, pool, "labeler", "")
+	me := testUser(t, pool)
+	other := testUser(t, pool)
 	_, current := testSession(t, pool, me, "0")
 	laptop, _ := testSession(t, pool, me, "0")
 	theirs, _ := testSession(t, pool, other, "0")
 	ctx := withSession(t.Context(), me, current)
 
-	list, err := s.ListMySessions(ctx, &krillv1.ListMySessionsRequest{})
+	list, err := s.ListMySessions(ctx, &authv1.ListMySessionsRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +85,7 @@ func TestRevokeMySession(t *testing.T) {
 		t.Errorf("sessions = %d, current = %d", len(list.GetSessions()), currents)
 	}
 
-	_, err = s.RevokeMySession(ctx, &krillv1.RevokeMySessionRequest{Id: theirs.String()})
+	_, err = s.RevokeMySession(ctx, &authv1.RevokeMySessionRequest{Id: theirs.String()})
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("revoking someone else's: err = %v", err)
 	}
@@ -113,7 +95,7 @@ func TestRevokeMySession(t *testing.T) {
 
 	for _, sess := range list.GetSessions() {
 		if sess.GetCurrent() {
-			_, err := s.RevokeMySession(ctx, &krillv1.RevokeMySessionRequest{Id: sess.GetId()})
+			_, err := s.RevokeMySession(ctx, &authv1.RevokeMySessionRequest{Id: sess.GetId()})
 			if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 				t.Errorf("revoking the current session: err = %v", err)
 			}
@@ -123,7 +105,7 @@ func TestRevokeMySession(t *testing.T) {
 		t.Error("revoked the current session")
 	}
 
-	if _, err := s.RevokeMySession(ctx, &krillv1.RevokeMySessionRequest{Id: laptop.String()}); err != nil {
+	if _, err := s.RevokeMySession(ctx, &authv1.RevokeMySessionRequest{Id: laptop.String()}); err != nil {
 		t.Fatal(err)
 	}
 	if count(t, pool, `SELECT count(*) FROM sessions WHERE id = $1`, laptop) != 0 {
@@ -136,7 +118,7 @@ func TestRevokeMySession(t *testing.T) {
 
 func TestSessionLastSeenIsThrottled(t *testing.T) {
 	pool := testPool(t)
-	u := testUser(t, pool, "labeler", "")
+	u := testUser(t, pool)
 	lookup := auth.LookupSessions(db.New(pool))
 	for _, tt := range []struct {
 		lastSeen string

@@ -1,5 +1,5 @@
-// Package email renders and sends Krill's emails. The templates are built from
-// the React Email sources in /emails with `just gen`.
+// Package email renders and sends the emails accounts need. The templates are
+// built from the React Email sources in /emails with `just gen`.
 package email
 
 import (
@@ -46,15 +46,15 @@ type Code struct {
 }
 
 func VerifyEmail(to string, c Code) (Message, error) {
-	return render(to, c.Code+" is your Krill verification code", "verify-email", c)
+	return render(to, c.Code+" is your Wisconsin AUV verification code", "verify-email", c)
 }
 
 func ResetPassword(to string, c Code) (Message, error) {
-	return render(to, c.Code+" is your Krill password reset code", "reset-password", c)
+	return render(to, c.Code+" is your Wisconsin AUV password reset code", "reset-password", c)
 }
 
 func SignInCode(to string, c Code) (Message, error) {
-	return render(to, c.Code+" is your Krill sign-in code", "sign-in-code", c)
+	return render(to, c.Code+" is your Wisconsin AUV sign-in code", "sign-in-code", c)
 }
 
 // Test fills in the template for an email an admin sends to check email works.
@@ -65,15 +65,13 @@ type Test struct {
 }
 
 func TestEmail(to string, t Test) (Message, error) {
-	return render(to, "Krill can send email", "test-email", t)
+	return render(to, "Wisconsin AUV Auth can send email", "test-email", t)
 }
 
 // Invite fills in the template for an emailed invite link.
 type Invite struct {
 	Inviter string
-	// Role reads like "labeler".
-	Role string
-	URL  string
+	URL     string
 	// Expires reads like "on 21 October 2026".
 	Expires string
 	Team    string
@@ -81,7 +79,7 @@ type Invite struct {
 }
 
 func InviteEmail(to string, i Invite) (Message, error) {
-	return render(to, i.Inviter+" invited you to Krill", "invite", i)
+	return render(to, i.Inviter+" invited you to Wisconsin AUV Auth", "invite", i)
 }
 
 func render(to, subject, name string, data any) (Message, error) {
@@ -99,6 +97,6 @@ func render(to, subject, name string, data any) (Message, error) {
 type Log struct{}
 
 func (Log) Send(_ context.Context, m Message) error {
-	slog.Info("email not sent; KRILL_RESEND_API_KEY is unset", "to", m.To, "subject", m.Subject, "text", m.Text)
+	slog.Info("email not sent; AUTH_RESEND_API_KEY is unset", "to", m.To, "subject", m.Subject, "text", m.Text)
 	return nil
 }

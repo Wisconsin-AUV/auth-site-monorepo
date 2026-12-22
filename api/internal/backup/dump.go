@@ -12,12 +12,21 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/storage"
 )
 
-var ErrNoPgDump = errors.New("pg_dump is not installed on the API's host")
+var (
+	ErrNoPgDump = errors.New("pg_dump is not installed on the API's host")
+	ErrNoBucket = errors.New("AUTH_S3_ENDPOINT is not set, so there is nowhere to keep backups")
+)
 
-// Available reports why backups can't run, or nil when they can.
-func Available() error {
+// Available reports why backups can't run, or nil when they can. store is nil
+// when no bucket is set up.
+func Available(store *storage.Store) error {
+	if store == nil {
+		return ErrNoBucket
+	}
 	if _, err := exec.LookPath("pg_dump"); err != nil {
 		return ErrNoPgDump
 	}

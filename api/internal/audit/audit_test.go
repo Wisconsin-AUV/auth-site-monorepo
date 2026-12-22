@@ -8,13 +8,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/wauv/krill/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
 )
 
 func TestRolledBackChangeLeavesNoEntry(t *testing.T) {
-	url := os.Getenv("KRILL_TEST_DATABASE_URL")
+	url := os.Getenv("AUTH_TEST_DATABASE_URL")
 	if url == "" {
-		t.Skip("KRILL_TEST_DATABASE_URL is not set")
+		t.Skip("AUTH_TEST_DATABASE_URL is not set")
 	}
 	ctx := t.Context()
 	pool, err := pgxpool.New(ctx, url)
