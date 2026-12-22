@@ -1,0 +1,100 @@
+name: krill
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: krill
+      POSTGRES_PASSWORD: ${KRILL_POSTGRES_PASSWORD:?set KRILL_POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: krill
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U krill"]
+      interval: 5s
+      retries: 10
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: ${KRILL_S3_ACCESS_KEY:?set KRILL_S3_ACCESS_KEY in .env}
+      MINIO_ROOT_PASSWORD: ${KRILL_S3_SECRET_KEY:?set KRILL_S3_SECRET_KEY in .env}
+    # Browsers fetch frames from :9000 with presigned URLs, so only the console
+    # stays on localhost.
+    ports: ["9000:9000", "127.0.0.1:9001:9001"]
+    volumes: [miniodata:/data]
+
+  api:
+    profiles: [app]
+    image: krill-api:${KRILL_VERSION:-dev}
+    build:
+      context: ..
+      dockerfile: deploy/api.Dockerfile
+      args:
+        VERSION: ${KRILL_VERSION:-dev}
+    # Also covers MinIO not being ready yet when the API creates its bucket.
+    restart: unless-stopped
+    # Empty variables leave the setting to the admin panel.
+    environment:
+      KRILL_DATABASE_URL: postgres://krill:${KRILL_POSTGRES_PASSWORD}@postgres:5432/krill?sslmode=disable
+      KRILL_S3_ENDPOINT: http://minio:9000
+      KRILL_S3_PUBLIC_ENDPOINT: ${KRILL_S3_PUBLIC_ENDPOINT:-http://localhost:9000}
+      KRILL_S3_ACCESS_KEY: ${KRILL_S3_ACCESS_KEY}
+      KRILL_S3_SECRET_KEY: ${KRILL_S3_SECRET_KEY}
+      KRILL_PUBLIC_URL: ${KRILL_PUBLIC_URL:-http://localhost:8080}
+      KRILL_ALLOW_SIGNUP: ${KRILL_ALLOW_SIGNUP:-}
+      KRILL_SIGNUP_EMAIL_DOMAIN: ${KRILL_SIGNUP_EMAIL_DOMAIN:-}
+      KRILL_EMAIL_VERIFICATION: ${KRILL_EMAIL_VERIFICATION:-}
+      KRILL_RESEND_API_KEY: ${KRILL_RESEND_API_KEY:-}
+      KRILL_EMAIL_FROM: ${KRILL_EMAIL_FROM:-}
+      KRILL_TEAM_NAME: ${KRILL_TEAM_NAME:-}
+      KRILL_SLACK_CLIENT_ID: ${KRILL_SLACK_CLIENT_ID:-}
+      KRILL_SLACK_CLIENT_SECRET: ${KRILL_SLACK_CLIENT_SECRET:-}
+      KRILL_SLACK_TEAM_ID: ${KRILL_SLACK_TEAM_ID:-}
+      KRILL_WORKER_TOKEN: ${KRILL_WORKER_TOKEN:-}
+      KRILL_EMBED_AT_INGEST: ${KRILL_EMBED_AT_INGEST:-}
+      KRILL_EMBED_RETENTION_DAYS: ${KRILL_EMBED_RETENTION_DAYS:-}
+      KRILL_EMBED_CAP_GB: ${KRILL_EMBED_CAP_GB:-}
+      KRILL_CLIENT_IP_HEADER: ${KRILL_CLIENT_IP_HEADER:-}
+      KRILL_GOLD_REVIEW_THRESHOLD: ${KRILL_GOLD_REVIEW_THRESHOLD:-}
+      KRILL_GOLD_REVIEW_MIN_ATTEMPTS: ${KRILL_GOLD_REVIEW_MIN_ATTEMPTS:-}
+      KRILL_UPDATE_CHECK: ${KRILL_UPDATE_CHECK:-}
+      KRILL_STUCK_CLAIM_DAYS: ${KRILL_STUCK_CLAIM_DAYS:-}
+      KRILL_BACKUP_SCHEDULE: ${KRILL_BACKUP_SCHEDULE:-}
+      KRILL_BACKUP_KEEP: ${KRILL_BACKUP_KEEP:-}
+      KRILL_TRASH_RETENTION_DAYS: ${KRILL_TRASH_RETENTION_DAYS:-}
+    ports: ["8080:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      minio: { condition: service_started }
+
+  worker:
+    profiles: [gpu]
+    image: krill-worker:${KRILL_VERSION:-dev}-rocm
+    build:
+      context: ..
+      dockerfile: deploy/worker.Dockerfile
+    restart: unless-stopped
+    environment:
+      # RX 6600 is gfx1032; ROCm treats it as gfx1030 with this override.
+      HSA_OVERRIDE_GFX_VERSION: "10.3.0"
+      KRILL_API_URL: http://api:8080
+      KRILL_WORKER_TOKEN: ${KRILL_WORKER_TOKEN:-}
+      KRILL_SAM_MODEL: ${KRILL_SAM_MODEL:-}
+      HF_TOKEN: ${HF_TOKEN:-}
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    # Training's data loader workers pass batches through shared memory.
+    shm_size: 2gb
+    volumes: [hfcache:/root/.cache/huggingface, krillcache:/root/.cache/krill]
+    depends_on: [api]
+
+volumes:
+  pgdata:
+  miniodata:
+  hfcache:
+  krillcache:

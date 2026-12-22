@@ -1,0 +1,35 @@
+@import 'tailwindcss';
+
+/* Dark follows the OS, and can be forced on a subtree (the labeling workspace) with .dark */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    @slot;
+  }
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+}
+
+@theme {
+  --font-sans: InterVariable, ui-sans-serif, system-ui, sans-serif;
+  --font-sans--font-feature-settings: 'cv11';
+
+  --animate-dot-wave: dot-wave 1.4s ease-in-out infinite;
+  --animate-caret-blink: caret-blink 1.1s step-end infinite;
+
+  @keyframes caret-blink {
+    50% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes dot-wave {
+    0%,
+    100% {
+      scale: 1;
+    }
+    50% {
+      scale: 0.35;
+    }
+  }
+}

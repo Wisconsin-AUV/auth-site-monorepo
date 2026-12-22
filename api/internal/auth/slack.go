@@ -1,0 +1,375 @@
+package auth
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/wauv/krill/api/internal/db"
+)
+
+const (
+	stateCookie = "krill_slack_state"
+	// inviteCookie carries an invite token through Slack's redirect without
+	// sending it to Slack.
+	inviteCookie = "krill_slack_invite"
+)
+
+type SlackConfig struct {
+	ClientID     string
+	ClientSecret string
+	// TeamID is the only workspace allowed to sign in.
+	TeamID string
+	// PublicURL is where browsers reach the app, used for the redirect URL.
+	PublicURL string
+	// ClientIPHeader is trusted for the client's address when set.
+	ClientIPHeader string
+}
+
+// Slack implements Sign in with Slack, which is OpenID Connect and works on
+// free workspaces. Unknown Slack users get an account with the role of the
+// invite they followed or their pre-approved email, or else a labeler one. A
+// Slack user whose verified email matches an account is linked to it. Linking an
+// account whose email was never verified drops its password and sessions,
+// since whoever set them may not own the email.
+type Slack struct {
+	cfg     func() SlackConfig
+	pool    *pgxpool.Pool
+	q       *db.Queries
+	cookies Cookies
+	client  *http.Client
+	baseURL string
+	tests   *slackTests
+}
+
+func NewSlack(pool *pgxpool.Pool, cfg func() SlackConfig, cookies Cookies) *Slack {
+	return &Slack{
+		cfg:     cfg,
+		pool:    pool,
+		q:       db.New(pool),
+		cookies: cookies,
+		client:  &http.Client{Timeout: 10 * time.Second},
+		baseURL: "https://slack.com",
+		tests:   newSlackTests(),
+	}
+}
+
+func (c SlackConfig) redirectURL() string {
+	return c.PublicURL + "/auth/slack/callback"
+}
+
+func signInError(w http.ResponseWriter, r *http.Request, msg string) {
+	http.Redirect(w, r, "/login?error="+url.QueryEscape(msg), http.StatusFound)
+}
+
+// errSlackOff is shown when an admin turned Slack off after the sign-in page
+// loaded.
+const errSlackOff = "Sign in with Slack is turned off."
+
+func (s *Slack) Login(w http.ResponseWriter, r *http.Request) {
+	cfg := s.cfg()
+	if cfg.ClientID == "" {
+		signInError(w, r, errSlackOff)
+		return
+	}
+	raw := make([]byte, 16)
+	if _, err := rand.Read(raw); err != nil {
+		http.Error(w, "could not start sign-in", http.StatusInternalServerError)
+		return
+	}
+	state := base64.RawURLEncoding.EncodeToString(raw)
+	http.SetCookie(w, s.stateCookie(state, 600))
+	if invite := r.URL.Query().Get("invite"); invite != "" && len(invite) <= 128 {
+		http.SetCookie(w, s.cookie(inviteCookie, invite, 600))
+	}
+	http.Redirect(w, r, s.authorizeURL(cfg, state), http.StatusFound)
+}
+
+func (s *Slack) authorizeURL(cfg SlackConfig, state string) string {
+	q := url.Values{
+		"response_type": {"code"},
+		"scope":         {"openid profile email"},
+		"client_id":     {cfg.ClientID},
+		"state":         {state},
+		"team":          {cfg.TeamID},
+		"redirect_uri":  {cfg.redirectURL()},
+	}
+	return s.baseURL + "/openid/connect/authorize?" + q.Encode()
+}
+
+// Callback finishes sign-in and redirects to the app, or to the login page
+// with an error message.
+func (s *Slack) Callback(w http.ResponseWriter, r *http.Request) {
+	if id, ok := s.tests.take(r.URL.Query().Get("state")); ok {
+		s.finishTest(w, r, id)
+		return
+	}
+	fail := func(msg string) { signInError(w, r, msg) }
+	http.SetCookie(w, s.stateCookie("", -1))
+	var invite string
+	if c, err := r.Cookie(inviteCookie); err == nil {
+		invite = c.Value
+		http.SetCookie(w, s.cookie(inviteCookie, "", -1))
+	}
+	cfg := s.cfg()
+	if cfg.ClientID == "" {
+		fail(errSlackOff)
+		return
+	}
+
+	query := r.URL.Query()
+	if query.Get("error") != "" {
+		fail("Slack sign-in was cancelled.")
+		return
+	}
+	c, err := r.Cookie(stateCookie)
+	if err != nil || query.Get("state") == "" ||
+		subtle.ConstantTimeCompare([]byte(c.Value), []byte(query.Get("state"))) != 1 {
+		fail("Slack sign-in expired. Try again.")
+		return
+	}
+
+	id, err := s.identity(r.Context(), cfg, query.Get("code"))
+	if err != nil {
+		slog.Error("slack sign-in", "err", err)
+		fail("Could not reach Slack. Try again.")
+		return
+	}
+	if id.TeamID != cfg.TeamID {
+		fail("That Slack workspace can't sign in here.")
+		return
+	}
+	ctx := withClient(r.Context(), clientIP(r.RemoteAddr, r.Header, cfg.ClientIPHeader), r.UserAgent())
+	cookie, err := s.signIn(ctx, id, invite)
+	if err != nil {
+		var msg userError
+		if errors.As(err, &msg) {
+			fail(string(msg))
+			return
+		}
+		slog.Error("slack sign-in", "err", err)
+		fail("Could not sign in with Slack.")
+		return
+	}
+	http.SetCookie(w, cookie)
+	http.SetCookie(w, s.cookies.LastLogin("slack"))
+	http.Redirect(w, r, "/", http.StatusFound)
+}
+
+func (s *Slack) stateCookie(value string, maxAge int) *http.Cookie {
+	return s.cookie(stateCookie, value, maxAge)
+}
+
+func (s *Slack) cookie(name, value string, maxAge int) *http.Cookie {
+	//nolint:gosec // Secure is off only when the app is served over plain HTTP
+	return &http.Cookie{
+		Name:     name,
+		Value:    value,
+		Path:     "/auth/slack",
+		MaxAge:   maxAge,
+		HttpOnly: true,
+		Secure:   s.cookies.Secure,
+		// Lax, not Strict, so the cookie survives the redirect back from Slack.
+		SameSite: http.SameSiteLaxMode,
+	}
+}
+
+type userError string
+
+func (e userError) Error() string { return string(e) }
+
+type slackIdentity struct {
+	OK            bool   `json:"ok"`
+	Error         string `json:"error"`
+	Sub           string `json:"sub"`
+	TeamID        string `json:"https://slack.com/team_id"`
+	TeamName      string `json:"https://slack.com/team_name"`
+	Name          string `json:"name"`
+	Email         string `json:"email"`
+	EmailVerified bool   `json:"email_verified"`
+}
+
+// identity trades the authorization code for the user's Slack profile. The
+// profile comes straight from Slack over TLS, so the ID token is not needed.
+func (s *Slack) identity(ctx context.Context, cfg SlackConfig, code string) (slackIdentity, error) {
+	form := url.Values{
+		"code":          {code},
+		"client_id":     {cfg.ClientID},
+		"client_secret": {cfg.ClientSecret},
+		"redirect_uri":  {cfg.redirectURL()},
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.baseURL+"/api/openid.connect.token",
+		strings.NewReader(form.Encode()))
+	if err != nil {
+		return slackIdentity{}, fmt.Errorf("build token request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	var token struct {
+		OK          bool   `json:"ok"`
+		Error       string `json:"error"`
+		AccessToken string `json:"access_token"`
+	}
+	if err := s.do(req, &token); err != nil {
+		return slackIdentity{}, fmt.Errorf("exchange code: %w", err)
+	}
+	if !token.OK {
+		return slackIdentity{}, fmt.Errorf("exchange code: %w", slackError(token.Error))
+	}
+
+	req, err = http.NewRequestWithContext(ctx, http.MethodGet, s.baseURL+"/api/openid.connect.userInfo", nil)
+	if err != nil {
+		return slackIdentity{}, fmt.Errorf("build userinfo request: %w", err)
+	}
+	req.Header.Set("Authorization", "Bearer "+token.AccessToken)
+	var id slackIdentity
+	if err := s.do(req, &id); err != nil {
+		return slackIdentity{}, fmt.Errorf("get user info: %w", err)
+	}
+	if !id.OK || id.Sub == "" {
+		return slackIdentity{}, fmt.Errorf("get user info: %s", id.Error)
+	}
+	return id, nil
+}
+
+func (s *Slack) do(req *http.Request, out any) error {
+	res, err := s.client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("slack returned %s", res.Status)
+	}
+	return json.NewDecoder(res.Body).Decode(out)
+}
+
+func (s *Slack) signIn(ctx context.Context, id slackIdentity, invite string) (*http.Cookie, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := s.q.WithTx(tx)
+
+	user, err := s.findOrCreate(ctx, q, id, invite)
+	if err != nil {
+		return nil, err
+	}
+	if user.Disabled {
+		return nil, userError("This account is disabled.")
+	}
+	cookie, err := s.cookies.StartSession(ctx, q, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit: %w", err)
+	}
+	return cookie, nil
+}
+
+func (s *Slack) findOrCreate(ctx context.Context, q *db.Queries, id slackIdentity, invite string) (db.User, error) {
+	user, err := q.GetUserBySlackID(ctx, text(id.Sub))
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return user, err
+	}
+	email := strings.ToLower(strings.TrimSpace(id.Email))
+	if id.EmailVerified {
+		user, err := q.GetUserByEmail(ctx, email)
+		if err == nil {
+			if user.SlackUserID.Valid {
+				return db.User{}, userError("That email belongs to an account linked to a different Slack user.")
+			}
+			if !user.EmailVerifiedAt.Valid {
+				if err := q.ClearPassword(ctx, user.ID); err != nil {
+					return db.User{}, err
+				}
+				if err := q.DeleteUserSessions(ctx, user.ID); err != nil {
+					return db.User{}, err
+				}
+				if _, err := q.MarkEmailVerified(ctx, user.ID); err != nil {
+					return db.User{}, err
+				}
+			}
+			return q.LinkSlack(ctx, db.LinkSlackParams{ID: user.ID, SlackUserID: text(id.Sub)})
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return db.User{}, err
+		}
+	}
+
+	username, err := freeUsername(ctx, q, email)
+	if err != nil {
+		return db.User{}, err
+	}
+	name := id.Name
+	if strings.TrimSpace(name) == "" {
+		name = username
+	}
+	p, err := NormalizeProfile(name, username, email)
+	if err != nil {
+		return db.User{}, userError("Your Slack profile has no usable email.")
+	}
+	// Anyone in the workspace may sign up, so the rules only decide the role.
+	g, err := grantSignup(ctx, q, signupRules{allowSignup: true}, invite, p.Email, id.EmailVerified)
+	if errors.Is(err, errInviteUsed) {
+		return db.User{}, userError("This invite link has expired or been used up.")
+	}
+	if err != nil {
+		return db.User{}, err
+	}
+	user, err = q.CreateUser(ctx, db.CreateUserParams{
+		Name: p.Name, Username: p.Username, Email: p.Email, Role: g.role, SlackUserID: text(id.Sub),
+	})
+	if DuplicateError(err) != nil {
+		return db.User{}, userError("An account with your Slack email already exists. Sign in with your password instead.")
+	}
+	if err != nil {
+		return db.User{}, err
+	}
+	if err := g.record(ctx, q, user.ID); err != nil {
+		return db.User{}, err
+	}
+	if !id.EmailVerified {
+		return user, nil
+	}
+	return q.MarkEmailVerified(ctx, user.ID)
+}
+
+var usernameStrip = regexp.MustCompile(`[^a-z0-9_.-]`)
+
+// freeUsername derives an unused username from the email's local part.
+func freeUsername(ctx context.Context, q *db.Queries, email string) (string, error) {
+	base := strings.TrimLeft(usernameStrip.ReplaceAllString(strings.ToLower(strings.Split(email, "@")[0]), ""), "_.-")
+	if len(base) < 2 {
+		base = "user"
+	}
+	base = base[:min(len(base), 28)]
+	for i := 1; i < 1000; i++ {
+		name := base
+		if i > 1 {
+			name = fmt.Sprintf("%s%d", base, i)
+		}
+		taken, err := q.UsernameExists(ctx, name)
+		if err != nil {
+			return "", fmt.Errorf("check username: %w", err)
+		}
+		if !taken {
+			return name, nil
+		}
+	}
+	return "", fmt.Errorf("no free username for %q", base)
+}
