@@ -19,9 +19,12 @@ web/dist/
 api/bin/
 
 # Database dumps and keys
+*.sql
+!api/internal/db/**/*.sql
 *.sql.gz
 *.dump
 *.pem
+*.key
 
 # Local OpenID testing
 .testapp.json

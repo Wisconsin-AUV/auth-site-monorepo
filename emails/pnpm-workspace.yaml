@@ -1,2 +1,5 @@
 allowBuilds:
   esbuild: true
+overrides:
+  # react-email still asks for a version with a known problem.
+  ws: ^8.23.0
