@@ -31,6 +31,8 @@ message AuditEntry {
   // Depends on the action. Changes are {"from": ..., "to": ...}.
   google.protobuf.Struct details = 9;
   string ip = 10;
+  // Set when the target is a user whose account still exists.
+  Profile target_user = 11;
 }
 
 message ListAuditLogRequest {

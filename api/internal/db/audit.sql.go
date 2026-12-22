@@ -105,9 +105,12 @@ const listAuditLog = `-- name: ListAuditLog :many
 SELECT
     a.id, a.at, a.actor_name, a.action, a.target_type, a.target_id, a.target_name, a.details, a.ip,
     u.id AS actor_id, u.name AS actor_user_name, u.username AS actor_username,
-    u.created_at AS actor_created_at
+    u.created_at AS actor_created_at,
+    t.id AS target_user_id, t.name AS target_user_name, t.username AS target_username,
+    t.created_at AS target_user_created_at
 FROM audit_log a
 LEFT JOIN users u ON u.id = a.actor
+LEFT JOIN users t ON a.target_type = 'user' AND t.id::text = a.target_id
 WHERE ($1::uuid IS NULL OR a.actor = $1::uuid)
     AND ($2::text IS NULL OR a.action LIKE $2::text)
     AND ($3::text IS NULL OR (a.target_type = $3::text AND a.target_id = $4::text))
@@ -126,19 +129,23 @@ type ListAuditLogParams struct {
 }
 
 type ListAuditLogRow struct {
-	ID             int64              `json:"id"`
-	At             pgtype.Timestamptz `json:"at"`
-	ActorName      string             `json:"actor_name"`
-	Action         string             `json:"action"`
-	TargetType     string             `json:"target_type"`
-	TargetID       string             `json:"target_id"`
-	TargetName     string             `json:"target_name"`
-	Details        []byte             `json:"details"`
-	Ip             string             `json:"ip"`
-	ActorID        pgtype.UUID        `json:"actor_id"`
-	ActorUserName  pgtype.Text        `json:"actor_user_name"`
-	ActorUsername  pgtype.Text        `json:"actor_username"`
-	ActorCreatedAt pgtype.Timestamptz `json:"actor_created_at"`
+	ID                  int64              `json:"id"`
+	At                  pgtype.Timestamptz `json:"at"`
+	ActorName           string             `json:"actor_name"`
+	Action              string             `json:"action"`
+	TargetType          string             `json:"target_type"`
+	TargetID            string             `json:"target_id"`
+	TargetName          string             `json:"target_name"`
+	Details             []byte             `json:"details"`
+	Ip                  string             `json:"ip"`
+	ActorID             pgtype.UUID        `json:"actor_id"`
+	ActorUserName       pgtype.Text        `json:"actor_user_name"`
+	ActorUsername       pgtype.Text        `json:"actor_username"`
+	ActorCreatedAt      pgtype.Timestamptz `json:"actor_created_at"`
+	TargetUserID        pgtype.UUID        `json:"target_user_id"`
+	TargetUserName      pgtype.Text        `json:"target_user_name"`
+	TargetUsername      pgtype.Text        `json:"target_username"`
+	TargetUserCreatedAt pgtype.Timestamptz `json:"target_user_created_at"`
 }
 
 func (q *Queries) ListAuditLog(ctx context.Context, arg ListAuditLogParams) ([]ListAuditLogRow, error) {
@@ -171,6 +178,10 @@ func (q *Queries) ListAuditLog(ctx context.Context, arg ListAuditLogParams) ([]L
 			&i.ActorUserName,
 			&i.ActorUsername,
 			&i.ActorCreatedAt,
+			&i.TargetUserID,
+			&i.TargetUserName,
+			&i.TargetUsername,
+			&i.TargetUserCreatedAt,
 		); err != nil {
 			return nil, err
 		}

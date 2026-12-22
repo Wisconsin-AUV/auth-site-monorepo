@@ -104,6 +104,9 @@ func (s *Service) ListAuditLog(ctx context.Context, req *authv1.ListAuditLogRequ
 		if r.ActorID.Valid {
 			e.Actor = auth.PublicProfile(r.ActorID.Bytes, r.ActorUserName.String, r.ActorUsername.String, r.ActorCreatedAt)
 		}
+		if r.TargetUserID.Valid {
+			e.TargetUser = auth.PublicProfile(r.TargetUserID.Bytes, r.TargetUserName.String, r.TargetUsername.String, r.TargetUserCreatedAt)
+		}
 		out.Entries[i] = e
 	}
 	return out, nil

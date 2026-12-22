@@ -299,8 +299,8 @@ type Backup struct {
 	Status BackupStatus           `protobuf:"varint,2,opt,name=status,proto3,enum=wisconsinauv.auth.v1.BackupStatus" json:"status,omitempty"`
 	// Made by the schedule instead of a person.
 	Scheduled bool `protobuf:"varint,3,opt,name=scheduled,proto3" json:"scheduled,omitempty"`
-	// Empty for scheduled backups and deleted accounts.
-	CreatedBy  string                 `protobuf:"bytes,4,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
+	// Unset for scheduled backups and deleted accounts.
+	CreatedBy  *Profile               `protobuf:"bytes,10,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
 	CreatedAt  *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	FinishedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
 	SizeBytes  uint64                 `protobuf:"varint,7,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
@@ -362,11 +362,11 @@ func (x *Backup) GetScheduled() bool {
 	return false
 }
 
-func (x *Backup) GetCreatedBy() string {
+func (x *Backup) GetCreatedBy() *Profile {
 	if x != nil {
 		return x.CreatedBy
 	}
-	return ""
+	return nil
 }
 
 func (x *Backup) GetCreatedAt() *timestamppb.Timestamp {
@@ -826,7 +826,7 @@ var File_wisconsinauv_auth_v1_database_proto protoreflect.FileDescriptor
 
 const file_wisconsinauv_auth_v1_database_proto_rawDesc = "" +
 	"\n" +
-	"#wisconsinauv/auth/v1/database.proto\x12\x14wisconsinauv.auth.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x14\n" +
+	"#wisconsinauv/auth/v1/database.proto\x12\x14wisconsinauv.auth.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fwisconsinauv/auth/v1/user.proto\"\x14\n" +
 	"\x12GetDatabaseRequest\"\xb5\x01\n" +
 	"\n" +
 	"TableStats\x12\x16\n" +
@@ -846,13 +846,14 @@ const file_wisconsinauv_auth_v1_database_proto_rawDesc = "" +
 	"\x15latest_schema_version\x18\x04 \x01(\x03R\x13latestSchemaVersion\x12#\n" +
 	"\rriver_version\x18\x05 \x01(\x03R\friverVersion\x120\n" +
 	"\x14latest_river_version\x18\x06 \x01(\x03R\x12latestRiverVersion\x128\n" +
-	"\x06tables\x18\a \x03(\v2 .wisconsinauv.auth.v1.TableStatsR\x06tables\"\xda\x02\n" +
+	"\x06tables\x18\a \x03(\v2 .wisconsinauv.auth.v1.TableStatsR\x06tables\"\xff\x02\n" +
 	"\x06Backup\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12:\n" +
 	"\x06status\x18\x02 \x01(\x0e2\".wisconsinauv.auth.v1.BackupStatusR\x06status\x12\x1c\n" +
-	"\tscheduled\x18\x03 \x01(\bR\tscheduled\x12\x1d\n" +
+	"\tscheduled\x18\x03 \x01(\bR\tscheduled\x12<\n" +
 	"\n" +
-	"created_by\x18\x04 \x01(\tR\tcreatedBy\x129\n" +
+	"created_by\x18\n" +
+	" \x01(\v2\x1d.wisconsinauv.auth.v1.ProfileR\tcreatedBy\x129\n" +
 	"\n" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12;\n" +
 	"\vfinished_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
@@ -860,7 +861,7 @@ const file_wisconsinauv_auth_v1_database_proto_rawDesc = "" +
 	"\n" +
 	"size_bytes\x18\a \x01(\x04R\tsizeBytes\x12\x14\n" +
 	"\x05error\x18\b \x01(\tR\x05error\x12\x1a\n" +
-	"\bfilename\x18\t \x01(\tR\bfilename\"\x8a\x01\n" +
+	"\bfilename\x18\t \x01(\tR\bfilenameJ\x04\b\x04\x10\x05\"\x8a\x01\n" +
 	"\x0eBackupSchedule\x12\x12\n" +
 	"\x04hour\x18\x01 \x01(\x05R\x04hour\x12\x12\n" +
 	"\x04keep\x18\x02 \x01(\x05R\x04keep\x123\n" +
@@ -924,32 +925,34 @@ var file_wisconsinauv_auth_v1_database_proto_goTypes = []any{
 	(*GetBackupDownloadResponse)(nil), // 11: wisconsinauv.auth.v1.GetBackupDownloadResponse
 	(*DeleteBackupRequest)(nil),       // 12: wisconsinauv.auth.v1.DeleteBackupRequest
 	(*DeleteBackupResponse)(nil),      // 13: wisconsinauv.auth.v1.DeleteBackupResponse
-	(*timestamppb.Timestamp)(nil),     // 14: google.protobuf.Timestamp
+	(*Profile)(nil),                   // 14: wisconsinauv.auth.v1.Profile
+	(*timestamppb.Timestamp)(nil),     // 15: google.protobuf.Timestamp
 }
 var file_wisconsinauv_auth_v1_database_proto_depIdxs = []int32{
 	2,  // 0: wisconsinauv.auth.v1.GetDatabaseResponse.tables:type_name -> wisconsinauv.auth.v1.TableStats
 	0,  // 1: wisconsinauv.auth.v1.Backup.status:type_name -> wisconsinauv.auth.v1.BackupStatus
-	14, // 2: wisconsinauv.auth.v1.Backup.created_at:type_name -> google.protobuf.Timestamp
-	14, // 3: wisconsinauv.auth.v1.Backup.finished_at:type_name -> google.protobuf.Timestamp
-	14, // 4: wisconsinauv.auth.v1.BackupSchedule.next_at:type_name -> google.protobuf.Timestamp
-	4,  // 5: wisconsinauv.auth.v1.ListBackupsResponse.backups:type_name -> wisconsinauv.auth.v1.Backup
-	5,  // 6: wisconsinauv.auth.v1.ListBackupsResponse.schedule:type_name -> wisconsinauv.auth.v1.BackupSchedule
-	4,  // 7: wisconsinauv.auth.v1.CreateBackupResponse.backup:type_name -> wisconsinauv.auth.v1.Backup
-	1,  // 8: wisconsinauv.auth.v1.DatabaseService.GetDatabase:input_type -> wisconsinauv.auth.v1.GetDatabaseRequest
-	6,  // 9: wisconsinauv.auth.v1.DatabaseService.ListBackups:input_type -> wisconsinauv.auth.v1.ListBackupsRequest
-	8,  // 10: wisconsinauv.auth.v1.DatabaseService.CreateBackup:input_type -> wisconsinauv.auth.v1.CreateBackupRequest
-	10, // 11: wisconsinauv.auth.v1.DatabaseService.GetBackupDownload:input_type -> wisconsinauv.auth.v1.GetBackupDownloadRequest
-	12, // 12: wisconsinauv.auth.v1.DatabaseService.DeleteBackup:input_type -> wisconsinauv.auth.v1.DeleteBackupRequest
-	3,  // 13: wisconsinauv.auth.v1.DatabaseService.GetDatabase:output_type -> wisconsinauv.auth.v1.GetDatabaseResponse
-	7,  // 14: wisconsinauv.auth.v1.DatabaseService.ListBackups:output_type -> wisconsinauv.auth.v1.ListBackupsResponse
-	9,  // 15: wisconsinauv.auth.v1.DatabaseService.CreateBackup:output_type -> wisconsinauv.auth.v1.CreateBackupResponse
-	11, // 16: wisconsinauv.auth.v1.DatabaseService.GetBackupDownload:output_type -> wisconsinauv.auth.v1.GetBackupDownloadResponse
-	13, // 17: wisconsinauv.auth.v1.DatabaseService.DeleteBackup:output_type -> wisconsinauv.auth.v1.DeleteBackupResponse
-	13, // [13:18] is the sub-list for method output_type
-	8,  // [8:13] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	14, // 2: wisconsinauv.auth.v1.Backup.created_by:type_name -> wisconsinauv.auth.v1.Profile
+	15, // 3: wisconsinauv.auth.v1.Backup.created_at:type_name -> google.protobuf.Timestamp
+	15, // 4: wisconsinauv.auth.v1.Backup.finished_at:type_name -> google.protobuf.Timestamp
+	15, // 5: wisconsinauv.auth.v1.BackupSchedule.next_at:type_name -> google.protobuf.Timestamp
+	4,  // 6: wisconsinauv.auth.v1.ListBackupsResponse.backups:type_name -> wisconsinauv.auth.v1.Backup
+	5,  // 7: wisconsinauv.auth.v1.ListBackupsResponse.schedule:type_name -> wisconsinauv.auth.v1.BackupSchedule
+	4,  // 8: wisconsinauv.auth.v1.CreateBackupResponse.backup:type_name -> wisconsinauv.auth.v1.Backup
+	1,  // 9: wisconsinauv.auth.v1.DatabaseService.GetDatabase:input_type -> wisconsinauv.auth.v1.GetDatabaseRequest
+	6,  // 10: wisconsinauv.auth.v1.DatabaseService.ListBackups:input_type -> wisconsinauv.auth.v1.ListBackupsRequest
+	8,  // 11: wisconsinauv.auth.v1.DatabaseService.CreateBackup:input_type -> wisconsinauv.auth.v1.CreateBackupRequest
+	10, // 12: wisconsinauv.auth.v1.DatabaseService.GetBackupDownload:input_type -> wisconsinauv.auth.v1.GetBackupDownloadRequest
+	12, // 13: wisconsinauv.auth.v1.DatabaseService.DeleteBackup:input_type -> wisconsinauv.auth.v1.DeleteBackupRequest
+	3,  // 14: wisconsinauv.auth.v1.DatabaseService.GetDatabase:output_type -> wisconsinauv.auth.v1.GetDatabaseResponse
+	7,  // 15: wisconsinauv.auth.v1.DatabaseService.ListBackups:output_type -> wisconsinauv.auth.v1.ListBackupsResponse
+	9,  // 16: wisconsinauv.auth.v1.DatabaseService.CreateBackup:output_type -> wisconsinauv.auth.v1.CreateBackupResponse
+	11, // 17: wisconsinauv.auth.v1.DatabaseService.GetBackupDownload:output_type -> wisconsinauv.auth.v1.GetBackupDownloadResponse
+	13, // 18: wisconsinauv.auth.v1.DatabaseService.DeleteBackup:output_type -> wisconsinauv.auth.v1.DeleteBackupResponse
+	14, // [14:19] is the sub-list for method output_type
+	9,  // [9:14] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_wisconsinauv_auth_v1_database_proto_init() }
@@ -957,6 +960,7 @@ func file_wisconsinauv_auth_v1_database_proto_init() {
 	if File_wisconsinauv_auth_v1_database_proto != nil {
 		return
 	}
+	file_wisconsinauv_auth_v1_user_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

@@ -2,6 +2,7 @@ import { useQuery } from '@connectrpc/connect-query'
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { MagnifyingGlassIcon } from '@heroicons/react/20/solid'
 import { useDeferredValue, useState } from 'react'
+import { UserLink } from '@/components/UserLink'
 import { Badge } from '@/components/ui/Badge'
 import { QueryError } from '@/components/ui/Callout'
 import { Heading } from '@/components/ui/Heading'
@@ -19,7 +20,6 @@ import {
 import { UserService, type User } from '@/gen/wisconsinauv/auth/v1/user_pb'
 import { useSession, useUser } from '@/lib/auth'
 import { formatRelative } from '@/lib/format'
-import { PersonLink } from './Cells'
 import { UserActions } from './UserActions'
 
 export function UserBadges({ user, self }: { user: User; self: boolean }) {
@@ -92,9 +92,8 @@ export function UsersPage() {
               return (
                 <TableRow key={u.id}>
                   <TableCell>
-                    <PersonLink
-                      id={u.id}
-                      name={u.name}
+                    <UserLink
+                      user={u}
                       email={u.email}
                       disabled={u.disabled}
                       badges={<UserBadges user={u} self={self} />}

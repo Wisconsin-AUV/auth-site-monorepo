@@ -140,7 +140,7 @@ func (s *Service) tables(ctx context.Context) ([]*authv1.TableStats, error) {
 	return out, nil
 }
 
-func (s *Service) backupProto(b db.Backup, by string) *authv1.Backup {
+func (s *Service) backupProto(b db.Backup, by *authv1.Profile) *authv1.Backup {
 	return &authv1.Backup{
 		Id:         b.ID,
 		Status:     statuses[b.Status],
@@ -183,7 +183,11 @@ func (s *Service) ListBackups(ctx context.Context, _ *authv1.ListBackupsRequest)
 			ID: r.ID, Status: r.Status, Scheduled: r.Scheduled, ObjectKey: r.ObjectKey, SizeBytes: r.SizeBytes,
 			Error: r.Error, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, FinishedAt: r.FinishedAt,
 		}
-		out.Backups = append(out.Backups, s.backupProto(b, r.CreatedByName.String))
+		var by *authv1.Profile
+		if r.CreatedBy.Valid {
+			by = auth.PublicProfile(r.CreatedBy.Bytes, r.CreatedByName.String, r.CreatedByUsername.String, r.CreatedByCreatedAt)
+		}
+		out.Backups = append(out.Backups, s.backupProto(b, by))
 	}
 	return out, nil
 }
@@ -217,7 +221,8 @@ func (s *Service) CreateBackup(ctx context.Context, _ *authv1.CreateBackupReques
 		return nil, rpc.Internal(err, "commit")
 	}
 	sess, _ := auth.SessionFrom(ctx)
-	return &authv1.CreateBackupResponse{Backup: s.backupProto(b, sess.User.Name)}, nil
+	by := auth.PublicProfile(sess.User.ID, sess.User.Name, sess.User.Username, sess.User.CreatedAt)
+	return &authv1.CreateBackupResponse{Backup: s.backupProto(b, by)}, nil
 }
 
 func (s *Service) GetBackupDownload(ctx context.Context, req *authv1.GetBackupDownloadRequest) (*authv1.GetBackupDownloadResponse, error) {

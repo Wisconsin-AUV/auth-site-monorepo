@@ -3,6 +3,7 @@ syntax = "proto3";
 package wisconsinauv.auth.v1;
 
 import "google/protobuf/timestamp.proto";
+import "wisconsinauv/auth/v1/user.proto";
 
 // DatabaseService describes the database and backs it up to the bucket with
 // pg_dump.
@@ -56,8 +57,9 @@ message Backup {
   BackupStatus status = 2;
   // Made by the schedule instead of a person.
   bool scheduled = 3;
-  // Empty for scheduled backups and deleted accounts.
-  string created_by = 4;
+  reserved 4;
+  // Unset for scheduled backups and deleted accounts.
+  Profile created_by = 10;
   google.protobuf.Timestamp created_at = 5;
   google.protobuf.Timestamp finished_at = 6;
   uint64 size_bytes = 7;

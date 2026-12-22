@@ -39,8 +39,10 @@ type AuditEntry struct {
 	// The target's name when the entry was recorded.
 	TargetName string `protobuf:"bytes,8,opt,name=target_name,json=targetName,proto3" json:"target_name,omitempty"`
 	// Depends on the action. Changes are {"from": ..., "to": ...}.
-	Details       *structpb.Struct `protobuf:"bytes,9,opt,name=details,proto3" json:"details,omitempty"`
-	Ip            string           `protobuf:"bytes,10,opt,name=ip,proto3" json:"ip,omitempty"`
+	Details *structpb.Struct `protobuf:"bytes,9,opt,name=details,proto3" json:"details,omitempty"`
+	Ip      string           `protobuf:"bytes,10,opt,name=ip,proto3" json:"ip,omitempty"`
+	// Set when the target is a user whose account still exists.
+	TargetUser    *Profile `protobuf:"bytes,11,opt,name=target_user,json=targetUser,proto3" json:"target_user,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -143,6 +145,13 @@ func (x *AuditEntry) GetIp() string {
 		return x.Ip
 	}
 	return ""
+}
+
+func (x *AuditEntry) GetTargetUser() *Profile {
+	if x != nil {
+		return x.TargetUser
+	}
+	return nil
 }
 
 type ListAuditLogRequest struct {
@@ -380,7 +389,7 @@ var File_wisconsinauv_auth_v1_audit_proto protoreflect.FileDescriptor
 
 const file_wisconsinauv_auth_v1_audit_proto_rawDesc = "" +
 	"\n" +
-	" wisconsinauv/auth/v1/audit.proto\x12\x14wisconsinauv.auth.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fwisconsinauv/auth/v1/user.proto\"\xd6\x02\n" +
+	" wisconsinauv/auth/v1/audit.proto\x12\x14wisconsinauv.auth.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fwisconsinauv/auth/v1/user.proto\"\x96\x03\n" +
 	"\n" +
 	"AuditEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12*\n" +
@@ -396,7 +405,9 @@ const file_wisconsinauv_auth_v1_audit_proto_rawDesc = "" +
 	"targetName\x121\n" +
 	"\adetails\x18\t \x01(\v2\x17.google.protobuf.StructR\adetails\x12\x0e\n" +
 	"\x02ip\x18\n" +
-	" \x01(\tR\x02ip\"\xcf\x01\n" +
+	" \x01(\tR\x02ip\x12>\n" +
+	"\vtarget_user\x18\v \x01(\v2\x1d.wisconsinauv.auth.v1.ProfileR\n" +
+	"targetUser\"\xcf\x01\n" +
 	"\x13ListAuditLogRequest\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12#\n" +
 	"\raction_prefix\x18\x02 \x01(\tR\factionPrefix\x12\x1f\n" +
@@ -446,17 +457,18 @@ var file_wisconsinauv_auth_v1_audit_proto_depIdxs = []int32{
 	5, // 0: wisconsinauv.auth.v1.AuditEntry.at:type_name -> google.protobuf.Timestamp
 	6, // 1: wisconsinauv.auth.v1.AuditEntry.actor:type_name -> wisconsinauv.auth.v1.Profile
 	7, // 2: wisconsinauv.auth.v1.AuditEntry.details:type_name -> google.protobuf.Struct
-	0, // 3: wisconsinauv.auth.v1.ListAuditLogResponse.entries:type_name -> wisconsinauv.auth.v1.AuditEntry
-	6, // 4: wisconsinauv.auth.v1.ListAuditFiltersResponse.actors:type_name -> wisconsinauv.auth.v1.Profile
-	1, // 5: wisconsinauv.auth.v1.AuditService.ListAuditLog:input_type -> wisconsinauv.auth.v1.ListAuditLogRequest
-	3, // 6: wisconsinauv.auth.v1.AuditService.ListAuditFilters:input_type -> wisconsinauv.auth.v1.ListAuditFiltersRequest
-	2, // 7: wisconsinauv.auth.v1.AuditService.ListAuditLog:output_type -> wisconsinauv.auth.v1.ListAuditLogResponse
-	4, // 8: wisconsinauv.auth.v1.AuditService.ListAuditFilters:output_type -> wisconsinauv.auth.v1.ListAuditFiltersResponse
-	7, // [7:9] is the sub-list for method output_type
-	5, // [5:7] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	6, // 3: wisconsinauv.auth.v1.AuditEntry.target_user:type_name -> wisconsinauv.auth.v1.Profile
+	0, // 4: wisconsinauv.auth.v1.ListAuditLogResponse.entries:type_name -> wisconsinauv.auth.v1.AuditEntry
+	6, // 5: wisconsinauv.auth.v1.ListAuditFiltersResponse.actors:type_name -> wisconsinauv.auth.v1.Profile
+	1, // 6: wisconsinauv.auth.v1.AuditService.ListAuditLog:input_type -> wisconsinauv.auth.v1.ListAuditLogRequest
+	3, // 7: wisconsinauv.auth.v1.AuditService.ListAuditFilters:input_type -> wisconsinauv.auth.v1.ListAuditFiltersRequest
+	2, // 8: wisconsinauv.auth.v1.AuditService.ListAuditLog:output_type -> wisconsinauv.auth.v1.ListAuditLogResponse
+	4, // 9: wisconsinauv.auth.v1.AuditService.ListAuditFilters:output_type -> wisconsinauv.auth.v1.ListAuditFiltersResponse
+	8, // [8:10] is the sub-list for method output_type
+	6, // [6:8] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_wisconsinauv_auth_v1_audit_proto_init() }

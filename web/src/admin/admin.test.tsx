@@ -70,7 +70,16 @@ function setup({
         return {}
       },
     })
-    service(AuditService, { listAuditLog: () => ({}) })
+    service(AuditService, {
+      listAuditLog: () => ({
+        entries: [
+          { id: 1n, action: 'user.admin', actor: cooper, targetType: 'user', targetUser: giddey },
+          // Neither of these accounts exists anymore.
+          { id: 2n, action: 'user.delete', actorName: 'Ace Bailey', targetName: 'Coby White' },
+        ],
+      }),
+      listAuditFilters: () => ({ actions: ['user.admin', 'user.delete'], actors: [cooper] }),
+    })
     service(GroupService, {
       listGroups: () => ({ groups: [{ group: leads }, { group: software }] }),
     })
@@ -285,6 +294,15 @@ describe('admin', () => {
     expect(screen.getByRole('button', { name: 'Move Labeler up' })).toHaveFocus()
     click('button', 'Save roles')
     await waitFor(() => expect(setAppRoles).toHaveBeenCalledWith(['admin', 'labeler']))
+  })
+
+  it('links everyone in the audit log who still has an account', async () => {
+    await router.navigate('/admin/audit')
+    setup()
+    const person = async (name: string) => (await screen.findByText(name)).closest('a')
+    expect(await person('Josh Giddey')).toHaveAttribute('href', '/admin/users/giddey')
+    expect(await person('Ace Bailey')).toBeNull()
+    expect(await person('Coby White')).toBeNull()
   })
 
   it('invites people into groups', async () => {

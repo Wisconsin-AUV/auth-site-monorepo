@@ -5,6 +5,7 @@ import { clsx } from 'clsx'
 import { useState } from 'react'
 import { ConfirmAlert } from '@/components/ConfirmAlert'
 import { Stat } from '@/components/Stat'
+import { UserLink } from '@/components/UserLink'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Callout, QueryError } from '@/components/ui/Callout'
@@ -245,7 +246,7 @@ function Backups() {
                       )}
                     </TableCell>
                     <TableCell className={muted}>
-                      {b.scheduled ? <Badge>Scheduled</Badge> : b.createdBy || '—'}
+                      {b.scheduled ? <Badge>Scheduled</Badge> : <UserLink user={b.createdBy} />}
                     </TableCell>
                     <TableCell>
                       <span className="flex items-center gap-2">

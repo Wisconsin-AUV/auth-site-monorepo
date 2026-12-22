@@ -1,7 +1,6 @@
 import { ComputerDesktopIcon, DevicePhoneMobileIcon } from '@heroicons/react/20/solid'
-import { Link } from 'react-router'
+import { UserLink } from '@/components/UserLink'
 import { When } from '@/components/When'
-import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import {
@@ -52,14 +51,7 @@ export function SessionsTable({
           <TableRow key={s.id}>
             {showUser && (
               <TableCell>
-                {s.user && (
-                  <Link to={`/admin/users/${s.user.id}`} className="flex items-center gap-2">
-                    <Avatar seed={s.user.id} className="size-6" />
-                    <span className="font-medium text-zinc-950 hover:underline dark:text-white">
-                      {s.user.name}
-                    </span>
-                  </Link>
-                )}
+                <UserLink user={s.user} />
               </TableCell>
             )}
             <TableCell>

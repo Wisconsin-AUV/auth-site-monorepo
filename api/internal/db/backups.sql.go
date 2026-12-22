@@ -144,23 +144,25 @@ func (q *Queries) LastScheduledBackupAt(ctx context.Context) (pgtype.Timestamptz
 }
 
 const listBackups = `-- name: ListBackups :many
-SELECT b.id, b.status, b.scheduled, b.object_key, b.size_bytes, b.error, b.created_by, b.created_at, b.finished_at, u.name AS created_by_name
+SELECT b.id, b.status, b.scheduled, b.object_key, b.size_bytes, b.error, b.created_by, b.created_at, b.finished_at, u.name AS created_by_name, u.username AS created_by_username, u.created_at AS created_by_created_at
 FROM backups b
 LEFT JOIN users u ON u.id = b.created_by
 ORDER BY b.created_at DESC, b.id DESC
 `
 
 type ListBackupsRow struct {
-	ID            int64              `json:"id"`
-	Status        string             `json:"status"`
-	Scheduled     bool               `json:"scheduled"`
-	ObjectKey     string             `json:"object_key"`
-	SizeBytes     int64              `json:"size_bytes"`
-	Error         string             `json:"error"`
-	CreatedBy     pgtype.UUID        `json:"created_by"`
-	CreatedAt     pgtype.Timestamptz `json:"created_at"`
-	FinishedAt    pgtype.Timestamptz `json:"finished_at"`
-	CreatedByName pgtype.Text        `json:"created_by_name"`
+	ID                 int64              `json:"id"`
+	Status             string             `json:"status"`
+	Scheduled          bool               `json:"scheduled"`
+	ObjectKey          string             `json:"object_key"`
+	SizeBytes          int64              `json:"size_bytes"`
+	Error              string             `json:"error"`
+	CreatedBy          pgtype.UUID        `json:"created_by"`
+	CreatedAt          pgtype.Timestamptz `json:"created_at"`
+	FinishedAt         pgtype.Timestamptz `json:"finished_at"`
+	CreatedByName      pgtype.Text        `json:"created_by_name"`
+	CreatedByUsername  pgtype.Text        `json:"created_by_username"`
+	CreatedByCreatedAt pgtype.Timestamptz `json:"created_by_created_at"`
 }
 
 func (q *Queries) ListBackups(ctx context.Context) ([]ListBackupsRow, error) {
@@ -183,6 +185,8 @@ func (q *Queries) ListBackups(ctx context.Context) ([]ListBackupsRow, error) {
 			&i.CreatedAt,
 			&i.FinishedAt,
 			&i.CreatedByName,
+			&i.CreatedByUsername,
+			&i.CreatedByCreatedAt,
 		); err != nil {
 			return nil, err
 		}

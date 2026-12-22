@@ -1,6 +1,7 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { useInfiniteQuery, useQuery } from '@connectrpc/connect-query'
 import { useState } from 'react'
+import { UserLink } from '@/components/UserLink'
 import { Button } from '@/components/ui/Button'
 import { QueryError } from '@/components/ui/Callout'
 import { Heading } from '@/components/ui/Heading'
@@ -15,10 +16,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/Table'
-import { AuditService, type AuditEntry } from '@/gen/wisconsinauv/auth/v1/audit_pb'
+import { AuditService } from '@/gen/wisconsinauv/auth/v1/audit_pb'
 import { summarize } from '@/lib/audit'
 import { formatRelative } from '@/lib/format'
-import { ProfileLink } from './Cells'
 
 const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' })
 
@@ -30,13 +30,6 @@ function actionGroups(actions: string[]) {
     groups.set(group, [...(groups.get(group) ?? []), a])
   }
   return [...groups]
-}
-
-function Actor({ entry }: { entry: AuditEntry }) {
-  if (!entry.actor) {
-    return <span className="text-zinc-500 dark:text-zinc-400">{entry.actorName || 'System'}</span>
-  }
-  return <ProfileLink profile={entry.actor} className="font-medium" />
 }
 
 export function AuditPage() {
@@ -124,15 +117,21 @@ export function AuditPage() {
                     {at ? formatRelative(at) : ''}
                   </TableCell>
                   <TableCell>
-                    <Actor entry={e} />
+                    <UserLink user={e.actor} fallback={e.actorName || 'System'} />
                   </TableCell>
                   <TableCell className="font-mono text-xs">{e.action}</TableCell>
                   <TableCell>
-                    {e.targetName || e.targetId}
-                    {e.targetType && (
-                      <span className="ml-2 text-zinc-500 dark:text-zinc-400">
-                        {e.targetType.replace('_', ' ')}
-                      </span>
+                    {e.targetUser ? (
+                      <UserLink user={e.targetUser} />
+                    ) : (
+                      <>
+                        {e.targetName || e.targetId}
+                        {e.targetType && (
+                          <span className="ml-2 text-zinc-500 dark:text-zinc-400">
+                            {e.targetType.replace('_', ' ')}
+                          </span>
+                        )}
+                      </>
                     )}
                   </TableCell>
                   <TableCell className="max-w-sm truncate text-zinc-500 dark:text-zinc-400">

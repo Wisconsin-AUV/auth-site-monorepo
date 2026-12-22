@@ -10,6 +10,7 @@ import { EmailsField } from '@/components/EmailsField'
 import { SegmentedTabs } from '@/components/SegmentedTabs'
 import { When } from '@/components/When'
 import { useEmailList } from '@/components/useEmailList'
+import { UserLink } from '@/components/UserLink'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge, type BadgeColor } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -51,7 +52,6 @@ import { useSession } from '@/lib/auth'
 import { flash } from '@/lib/flash'
 import { plural } from '@/lib/format'
 import { invalidateService } from '@/lib/queryClient'
-import { ProfileLink } from './Cells'
 
 const tableClass = 'mt-6 [--gutter:--spacing(6)] lg:[--gutter:--spacing(10)]'
 
@@ -68,11 +68,6 @@ const states: Record<InviteState, [string, BadgeColor]> = {
   [InviteState.EXPIRED]: ['Expired', 'zinc'],
   [InviteState.REVOKED]: ['Revoked', 'red'],
   [InviteState.USED_UP]: ['Used up', 'zinc'],
-}
-
-function Person({ profile }: { profile?: Profile }) {
-  if (!profile) return <span className="text-zinc-500 dark:text-zinc-400">—</span>
-  return <ProfileLink profile={profile} />
 }
 
 function Loading() {
@@ -405,7 +400,7 @@ function InviteRow({ invite }: { invite: Invite }) {
         <When at={invite.expiresAt} />
       </TableCell>
       <TableCell>
-        <Person profile={invite.createdBy} />
+        <UserLink user={invite.createdBy} />
       </TableCell>
       <TableCell className="text-right">
         {invite.state === InviteState.ACTIVE && (
@@ -548,7 +543,7 @@ function ApprovedEmailsTable({ approved, search }: { approved: ApprovedEmail[]; 
               {a.usedAt ? (
                 <span className="flex items-center gap-2">
                   <Badge color="emerald">Signed up</Badge>
-                  {a.usedBy && <Person profile={a.usedBy} />}
+                  {a.usedBy && <UserLink user={a.usedBy} />}
                 </span>
               ) : (
                 <Badge color="amber">Waiting</Badge>
@@ -558,7 +553,7 @@ function ApprovedEmailsTable({ approved, search }: { approved: ApprovedEmail[]; 
               <When at={a.createdAt} />
             </TableCell>
             <TableCell>
-              <Person profile={a.createdBy} />
+              <UserLink user={a.createdBy} />
             </TableCell>
             <TableCell className="text-right">
               <Button

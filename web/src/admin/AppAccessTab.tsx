@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@connectrpc/connect-query'
 import { MagnifyingGlassIcon } from '@heroicons/react/20/solid'
 import { useDeferredValue, useState } from 'react'
 import { Link } from 'react-router'
+import { UserLink } from '@/components/UserLink'
 import { Button } from '@/components/ui/Button'
 import { FormError, QueryError } from '@/components/ui/Callout'
 import { Description, Field, Label } from '@/components/ui/Fieldset'
@@ -24,7 +25,7 @@ import { offeredRoles } from '@/lib/access'
 import { flash } from '@/lib/flash'
 import { formatNumber, plural } from '@/lib/format'
 import { refreshAccess } from '@/lib/queryClient'
-import { AccessSummary, PersonLink, RoleName } from './Cells'
+import { AccessSummary, RoleName } from './Cells'
 import { ChangeAccess } from './ChangeAccess'
 import { AddGrant, GrantActions } from './GroupGrants'
 import { RoleSelect } from './RoleSelect'
@@ -239,9 +240,8 @@ function People({ app }: { app: AppSummary }) {
               user && access ? (
                 <TableRow key={user.id}>
                   <TableCell>
-                    <PersonLink
-                      id={user.id}
-                      name={user.name}
+                    <UserLink
+                      user={user}
                       email={email}
                       disabled={access.source === AccessSource.DEACTIVATED}
                     />

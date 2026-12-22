@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 import { BackLink } from '@/components/BackLink'
 import { SessionsTable } from '@/components/SessionsTable'
 import { When } from '@/components/When'
+import { UserLink } from '@/components/UserLink'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { QueryError } from '@/components/ui/Callout'
@@ -58,13 +59,16 @@ function Activity({ user }: { user: User }) {
   return (
     <ul className="mt-4 divide-y divide-zinc-950/5 text-sm/6 dark:divide-white/5">
       {data.entries.map((e) => (
-        <li key={String(e.id)} className="flex flex-wrap items-baseline gap-x-3 py-2.5">
+        <li key={String(e.id)} className="flex flex-wrap items-center gap-x-3 py-2.5">
           <span className="font-mono text-xs text-zinc-950 dark:text-white">{e.action}</span>
           <span className="min-w-0 flex-1 truncate text-zinc-500 dark:text-zinc-400">
             {summarize(e.details)}
           </span>
-          <span className="text-zinc-500 dark:text-zinc-400">
-            {e.actor?.name ?? (e.actorName || 'System')} · <When at={e.at} />
+          <span className="flex items-center gap-2 text-zinc-500 dark:text-zinc-400">
+            <UserLink user={e.actor} fallback={e.actorName || 'System'} />
+            <span>
+              · <When at={e.at} />
+            </span>
           </span>
         </li>
       ))}

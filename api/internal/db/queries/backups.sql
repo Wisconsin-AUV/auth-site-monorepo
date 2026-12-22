@@ -18,7 +18,7 @@ WHERE status = 'running';
 SELECT * FROM backups WHERE id = $1;
 
 -- name: ListBackups :many
-SELECT b.*, u.name AS created_by_name
+SELECT b.*, u.name AS created_by_name, u.username AS created_by_username, u.created_at AS created_by_created_at
 FROM backups b
 LEFT JOIN users u ON u.id = b.created_by
 ORDER BY b.created_at DESC, b.id DESC;

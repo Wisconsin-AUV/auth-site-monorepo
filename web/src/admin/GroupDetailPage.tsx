@@ -7,6 +7,7 @@ import { CheckList } from '@/components/CheckList'
 import { ConfirmAlert } from '@/components/ConfirmAlert'
 import { When } from '@/components/When'
 import { Badge } from '@/components/ui/Badge'
+import { UserLink } from '@/components/UserLink'
 import { Button } from '@/components/ui/Button'
 import { FormError, QueryError } from '@/components/ui/Callout'
 import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog'
@@ -32,7 +33,7 @@ import { UserService, type Group } from '@/gen/wisconsinauv/auth/v1/user_pb'
 import { flash } from '@/lib/flash'
 import { plural } from '@/lib/format'
 import { refreshAccess } from '@/lib/queryClient'
-import { AppLink, PersonLink, RoleName } from './Cells'
+import { AppLink, RoleName } from './Cells'
 import { GroupDialog } from './GroupDialog'
 import { AddGrant, GrantActions } from './GroupGrants'
 
@@ -219,9 +220,8 @@ function Members({ group, members }: { group: Group; members: GroupMember[] }) {
               user ? (
                 <TableRow key={user.id}>
                   <TableCell>
-                    <PersonLink
-                      id={user.id}
-                      name={user.name}
+                    <UserLink
+                      user={user}
                       email={email}
                       disabled={disabled}
                       badges={disabled && <Badge color="red">Deactivated</Badge>}
