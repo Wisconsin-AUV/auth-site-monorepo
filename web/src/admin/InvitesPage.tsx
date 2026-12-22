@@ -51,6 +51,7 @@ import { useSession } from '@/lib/auth'
 import { flash } from '@/lib/flash'
 import { plural } from '@/lib/format'
 import { invalidateService } from '@/lib/queryClient'
+import { ProfileLink } from './Cells'
 
 const tableClass = 'mt-6 [--gutter:--spacing(6)] lg:[--gutter:--spacing(10)]'
 
@@ -71,12 +72,7 @@ const states: Record<InviteState, [string, BadgeColor]> = {
 
 function Person({ profile }: { profile?: Profile }) {
   if (!profile) return <span className="text-zinc-500 dark:text-zinc-400">—</span>
-  return (
-    <span className="flex items-center gap-2">
-      <Avatar seed={profile.id} className="size-6" />
-      <span className="text-zinc-950 dark:text-white">{profile.name}</span>
-    </span>
-  )
+  return <ProfileLink profile={profile} />
 }
 
 function Loading() {

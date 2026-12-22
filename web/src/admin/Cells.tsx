@@ -1,8 +1,10 @@
+import { clsx } from 'clsx'
 import { Link } from 'react-router'
 import { AppIcon } from '@/components/AppIcon'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import type { Access, AppSummary, Role } from '@/gen/wisconsinauv/auth/v1/access_pb'
+import type { Profile } from '@/gen/wisconsinauv/auth/v1/user_pb'
 import { describeAccess } from '@/lib/access'
 
 export function PersonLink({
@@ -28,6 +30,19 @@ export function PersonLink({
         </div>
         <div className="truncate text-zinc-500 dark:text-zinc-400">{email}</div>
       </div>
+    </Link>
+  )
+}
+
+// A smaller PersonLink, for who did something rather than who a row is about.
+export function ProfileLink({ profile, className }: { profile: Profile; className?: string }) {
+  return (
+    <Link
+      to={`/admin/users/${profile.id}`}
+      className={clsx(className, 'group flex w-fit items-center gap-2')}
+    >
+      <Avatar seed={profile.id} className="size-6" />
+      <span className="text-zinc-950 group-hover:underline dark:text-white">{profile.name}</span>
     </Link>
   )
 }

@@ -1,7 +1,6 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { useInfiniteQuery, useQuery } from '@connectrpc/connect-query'
 import { useState } from 'react'
-import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { QueryError } from '@/components/ui/Callout'
 import { Heading } from '@/components/ui/Heading'
@@ -19,6 +18,7 @@ import {
 import { AuditService, type AuditEntry } from '@/gen/wisconsinauv/auth/v1/audit_pb'
 import { summarize } from '@/lib/audit'
 import { formatRelative } from '@/lib/format'
+import { ProfileLink } from './Cells'
 
 const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' })
 
@@ -36,12 +36,7 @@ function Actor({ entry }: { entry: AuditEntry }) {
   if (!entry.actor) {
     return <span className="text-zinc-500 dark:text-zinc-400">{entry.actorName || 'System'}</span>
   }
-  return (
-    <span className="flex items-center gap-2">
-      <Avatar seed={entry.actor.id} className="size-6" />
-      <span className="font-medium text-zinc-950 dark:text-white">{entry.actor.name}</span>
-    </span>
-  )
+  return <ProfileLink profile={entry.actor} className="font-medium" />
 }
 
 export function AuditPage() {
