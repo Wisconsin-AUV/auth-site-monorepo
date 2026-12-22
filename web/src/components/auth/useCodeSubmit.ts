@@ -9,6 +9,7 @@ export function useCodeSubmit(submit: (code: string) => Promise<unknown>, onDone
   const [shake, setShake] = useState(0)
   const [submitting, setSubmitting] = useState(false)
   const busy = useRef(false)
+  const inputRef = useRef<HTMLInputElement>(null)
 
   async function run(value: string) {
     if (busy.current || value.length !== CODE_LENGTH) return
@@ -32,6 +33,7 @@ export function useCodeSubmit(submit: (code: string) => Promise<unknown>, onDone
   return {
     code,
     shake,
+    inputRef,
     submitting,
     submit: () => run(code),
     setCode,

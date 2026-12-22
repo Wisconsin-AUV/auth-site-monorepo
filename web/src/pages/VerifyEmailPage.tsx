@@ -1,7 +1,8 @@
 import { useMutation } from '@connectrpc/connect-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { CODE_LENGTH, CodeInput } from '@/components/auth/CodeInput'
+import { ResendCode } from '@/components/auth/ResendCode'
 import { useCodeSubmit } from '@/components/auth/useCodeSubmit'
 import { Button } from '@/components/ui/Button'
 import { FormError } from '@/components/ui/Callout'
@@ -22,10 +23,17 @@ export function VerifyEmailPage() {
   const [params] = useSearchParams()
   const [editing, setEditing] = useState(false)
   const [email, setEmail] = useState('')
+  const emailRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (editing) emailRef.current?.focus()
+  }, [editing])
 
   const send = useMutation(AuthService.method.sendVerificationCode)
   const resend = useMutation(AuthService.method.sendVerificationCode, {
-    onSuccess: () => flash.success('Code sent'),
+    onSuccess: () => {
+      flash.success('Code sent')
+      entry.inputRef.current?.focus()
+    },
   })
   const verify = useMutation(AuthService.method.verifyEmail)
   const entry = useCodeSubmit((code) => verify.mutateAsync({ code }), refreshSession)
@@ -68,6 +76,7 @@ export function VerifyEmailPage() {
           <Field>
             <Label>Email</Label>
             <Input
+              ref={emailRef}
               type="email"
               name="email"
               value={email}
@@ -96,14 +105,19 @@ export function VerifyEmailPage() {
       >
         <div className="mb-2 space-y-2 text-center">
           <Heading>Verify your email</Heading>
-          <Text>
-            Enter the code sent to <Strong>{target}</Strong>.
+          <Text className="text-pretty break-words">
+            Enter the code sent to <Strong>{target}</Strong>. It works for 10 minutes.
           </Text>
         </div>
         <FormError error={verify.error ?? resend.error ?? send.error} />
         <Field>
           <Label>Code</Label>
-          <CodeInput shake={entry.shake} value={entry.code} onChange={entry.autoSubmit} />
+          <CodeInput
+            inputRef={entry.inputRef}
+            shake={entry.shake}
+            value={entry.code}
+            onChange={entry.autoSubmit}
+          />
         </Field>
         <Button
           type="submit"
@@ -120,9 +134,13 @@ export function VerifyEmailPage() {
           )}
         </Button>
         <div className="flex justify-between">
-          <TextButton onClick={() => resend.mutate({ resend: true })} disabled={resend.isPending}>
-            Send a new code
-          </TextButton>
+          <ResendCode
+            onResend={() => {
+              verify.reset()
+              send.reset()
+              return resend.mutateAsync({ resend: true })
+            }}
+          />
           <TextButton
             onClick={() => {
               setEmail(target)

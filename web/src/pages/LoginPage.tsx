@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 import { CODE_LENGTH, CodeInput } from '@/components/auth/CodeInput'
+import { ResendCode } from '@/components/auth/ResendCode'
 import { useCodeSubmit } from '@/components/auth/useCodeSubmit'
 import { LastUsedBadge } from '@/components/auth/LastUsedBadge'
 import { OrDivider } from '@/components/auth/OrDivider'
@@ -252,7 +253,10 @@ function CodeSignIn({ login, onBack }: { login: string; onBack: () => void }) {
   const signIn = useMutation(AuthService.method.signInWithCode)
   const entry = useCodeSubmit((code) => signIn.mutateAsync({ login, code }), refreshSession)
   const resend = useMutation(AuthService.method.requestSignInCode, {
-    onSuccess: () => flash.success('Code requested'),
+    onSuccess: () => {
+      flash.success('Code requested')
+      entry.inputRef.current?.focus()
+    },
   })
 
   return (
@@ -266,12 +270,20 @@ function CodeSignIn({ login, onBack }: { login: string; onBack: () => void }) {
       >
         <div className="mb-2 space-y-2 text-center">
           <Heading>Check your email</Heading>
-          <Text>If that account exists, we emailed it a sign-in code.</Text>
+          <Text className="text-pretty break-words">
+            If <Strong>{login}</Strong> has an account, we emailed it a code. It works for 10
+            minutes.
+          </Text>
         </div>
         <FormError error={signIn.error ?? resend.error} />
         <Field>
           <Label>Code</Label>
-          <CodeInput shake={entry.shake} value={entry.code} onChange={entry.autoSubmit} />
+          <CodeInput
+            inputRef={entry.inputRef}
+            shake={entry.shake}
+            value={entry.code}
+            onChange={entry.autoSubmit}
+          />
         </Field>
         <Button
           type="submit"
@@ -288,9 +300,12 @@ function CodeSignIn({ login, onBack }: { login: string; onBack: () => void }) {
           )}
         </Button>
         <div className="flex justify-between">
-          <TextButton onClick={() => resend.mutate({ login })} disabled={resend.isPending}>
-            Send a new code
-          </TextButton>
+          <ResendCode
+            onResend={() => {
+              signIn.reset()
+              return resend.mutateAsync({ login })
+            }}
+          />
           <TextButton onClick={onBack}>Use password</TextButton>
         </div>
       </form>

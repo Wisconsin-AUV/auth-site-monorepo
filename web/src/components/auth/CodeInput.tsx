@@ -1,6 +1,6 @@
 import * as Headless from '@headlessui/react'
 import { clsx } from 'clsx'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useShake } from '@/components/useShake'
 
 export const CODE_LENGTH = 8
@@ -23,15 +23,22 @@ export function CodeInput({
   value,
   onChange,
   shake = 0,
+  inputRef,
 }: {
   value: string
   onChange: (value: string) => void
   // Changing this shakes the boxes, red until it settles.
   shake?: number
+  // Focused when the boxes appear. Leave it out if they aren't the main thing.
+  inputRef?: React.RefObject<HTMLInputElement | null>
 }) {
   const [focused, setFocused] = useState(false)
   const { scope, shaking } = useShake(shake)
   const active = Math.min(value.length, CODE_LENGTH - 1)
+
+  useEffect(() => {
+    inputRef?.current?.focus()
+  }, [inputRef])
 
   function keepCaretAtEnd(input: HTMLInputElement) {
     const end = input.value.length
@@ -43,6 +50,7 @@ export function CodeInput({
   return (
     <div ref={scope} data-slot="control" className="relative grid w-full grid-cols-8 gap-1.5">
       <Headless.Input
+        ref={inputRef}
         name="code"
         value={value}
         onChange={(e) => onChange(clean(e.target.value))}

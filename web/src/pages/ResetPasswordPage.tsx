@@ -1,9 +1,10 @@
 import { ConnectError } from '@connectrpc/connect'
 import { useMutation } from '@connectrpc/connect-query'
 import { AnimatePresence, motion } from 'motion/react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { CODE_LENGTH, CodeInput } from '@/components/auth/CodeInput'
+import { ResendCode } from '@/components/auth/ResendCode'
 import { useCodeSubmit } from '@/components/auth/useCodeSubmit'
 import { atLeastContinue, swapStep } from '@/components/auth/motion'
 import { PasswordInput } from '@/components/PasswordInput'
@@ -28,6 +29,14 @@ export function ResetPasswordPage() {
   const [confirm, setConfirm] = useState('')
   const [step, setStep] = useState<'request' | 'code' | 'password'>('request')
   const check = usePasswordCheck(password, [login])
+  const loginRef = useRef<HTMLInputElement>(null)
+  const passwordRef = useRef<HTMLInputElement>(null)
+  const confirmRef = useRef<HTMLInputElement>(null)
+  const [weak, setWeak] = useState(false)
+  useEffect(() => {
+    if (step === 'request') loginRef.current?.focus()
+    if (step === 'password') passwordRef.current?.focus()
+  }, [step])
   const mismatch = confirm !== '' && confirm !== password
 
   const request = useMutation(AuthService.method.requestPasswordReset)
@@ -44,7 +53,10 @@ export function ResetPasswordPage() {
     }
   }
   const resend = useMutation(AuthService.method.requestPasswordReset, {
-    onSuccess: () => flash.success('Code requested'),
+    onSuccess: () => {
+      flash.success('Code requested')
+      entry.inputRef.current?.focus()
+    },
   })
 
   const reset = useMutation(AuthService.method.resetPassword)
@@ -59,6 +71,15 @@ export function ResetPasswordPage() {
 
   const [resetting, setResetting] = useState(false)
   async function resetPassword() {
+    if (!check.ok) {
+      setWeak(true)
+      passwordRef.current?.focus()
+      return
+    }
+    if (mismatch) {
+      confirmRef.current?.focus()
+      return
+    }
     setResetting(true)
     try {
       await atLeastContinue(reset.mutateAsync({ login, code: entry.code, newPassword: password }))
@@ -112,6 +133,7 @@ export function ResetPasswordPage() {
           <Field>
             <Label>Username or email</Label>
             <Input
+              ref={loginRef}
               name="username"
               value={login}
               onChange={(e) => setLogin(e.target.value)}
@@ -142,10 +164,17 @@ export function ResetPasswordPage() {
       >
         <div className="mb-2 space-y-2 text-center">
           <Heading>Reset your password</Heading>
-          <Text>
-            {step === 'code'
-              ? 'If that account exists, we emailed it a code.'
-              : 'Choose a new password.'}
+          <Text className="text-pretty break-words">
+            {step === 'code' ? (
+              <>
+                If <Strong>{login}</Strong> has an account, we emailed it a code. It works for 10
+                minutes.
+              </>
+            ) : (
+              <>
+                Choose a new password for <Strong>{login}</Strong>.
+              </>
+            )}
           </Text>
         </div>
         <FormError error={reset.error ?? checkCode.error ?? resend.error} />
@@ -155,7 +184,12 @@ export function ResetPasswordPage() {
             <motion.div key="code" {...swapStep} className="grid grid-cols-1 gap-6">
               <Field>
                 <Label>Code</Label>
-                <CodeInput value={entry.code} onChange={entry.autoSubmit} shake={entry.shake} />
+                <CodeInput
+                  inputRef={entry.inputRef}
+                  value={entry.code}
+                  onChange={entry.autoSubmit}
+                  shake={entry.shake}
+                />
               </Field>
               <Button
                 type="submit"
@@ -167,9 +201,13 @@ export function ResetPasswordPage() {
                 </Spinning>
               </Button>
               <div className="flex justify-between">
-                <TextButton onClick={() => resend.mutate({ login })} disabled={resend.isPending}>
-                  Send a new code
-                </TextButton>
+                <ResendCode
+                  onResend={() => {
+                    checkCode.reset()
+                    reset.reset()
+                    return resend.mutateAsync({ login })
+                  }}
+                />
                 <TextButton
                   onClick={() => {
                     entry.setCode('')
@@ -185,6 +223,8 @@ export function ResetPasswordPage() {
               <Field>
                 <Label>New password</Label>
                 <PasswordInput
+                  inputRef={passwordRef}
+                  invalid={weak && !check.ok}
                   value={password}
                   onChange={setPassword}
                   check={check}
@@ -194,6 +234,7 @@ export function ResetPasswordPage() {
               <Field error={mismatch ? 'Passwords do not match' : undefined}>
                 <Label>Confirm new password</Label>
                 <PasswordInput
+                  inputRef={confirmRef}
                   value={confirm}
                   onChange={setConfirm}
                   name="confirm-password"
@@ -201,11 +242,7 @@ export function ResetPasswordPage() {
                   invalid={mismatch}
                 />
               </Field>
-              <Button
-                type="submit"
-                className="w-full"
-                disabled={mismatch || !confirm || !check.ok || resetting}
-              >
+              <Button type="submit" className="w-full" disabled={resetting}>
                 <Spinning when={resetting} label="Resetting password">
                   Reset password
                 </Spinning>
@@ -213,6 +250,7 @@ export function ResetPasswordPage() {
             </motion.div>
           )}
         </AnimatePresence>
+        {signInLink}
       </form>
     </PageContentBlock>
   )
