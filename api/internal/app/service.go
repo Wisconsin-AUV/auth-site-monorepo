@@ -267,8 +267,8 @@ func (s *Service) SetAppOpen(ctx context.Context, req *authv1.SetAppOpenRequest)
 		}); err != nil {
 			return rpc.Internal(err, "update app")
 		}
-		if err := q.EndLostAppSessions(ctx); err != nil {
-			return rpc.Internal(err, "sign people out")
+		if err := access.EndLost(ctx, q); err != nil {
+			return err
 		}
 		return recorded(record(ctx, q, audit.AppOpen, a,
 			audit.Change(describeOpen(a.Open, a.DefaultRole.String), describeOpen(open, role))))

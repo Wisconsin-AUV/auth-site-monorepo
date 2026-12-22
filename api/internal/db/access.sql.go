@@ -368,6 +368,45 @@ func (q *Queries) ListUserAccess(ctx context.Context, userID uuid.UUID) ([]ListU
 	return items, nil
 }
 
+const revokeLostInvites = `-- name: RevokeLostInvites :many
+UPDATE invites i SET revoked_at = now() FROM users u
+WHERE u.id = i.created_by AND i.revoked_at IS NULL AND i.expires_at > now() AND NOT is_admin(u.id)
+RETURNING i.id, i.note, i.email, u.name AS creator_name
+`
+
+type RevokeLostInvitesRow struct {
+	ID          int64  `json:"id"`
+	Note        string `json:"note"`
+	Email       string `json:"email"`
+	CreatorName string `json:"creator_name"`
+}
+
+// Otherwise someone could leave themselves a way back in.
+func (q *Queries) RevokeLostInvites(ctx context.Context) ([]RevokeLostInvitesRow, error) {
+	rows, err := q.db.Query(ctx, revokeLostInvites)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RevokeLostInvitesRow
+	for rows.Next() {
+		var i RevokeLostInvitesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Note,
+			&i.Email,
+			&i.CreatorName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const saveGroupAccess = `-- name: SaveGroupAccess :exec
 INSERT INTO app_group_access (app_id, group_id, role) VALUES ($1, $2, $3)
 ON CONFLICT (app_id, group_id) DO UPDATE SET role = excluded.role
@@ -396,5 +435,24 @@ type SaveUserAccessParams struct {
 
 func (q *Queries) SaveUserAccess(ctx context.Context, arg SaveUserAccessParams) error {
 	_, err := q.db.Exec(ctx, saveUserAccess, arg.AppID, arg.UserID, arg.Allowed)
+	return err
+}
+
+const waitForAdminInvites = `-- name: WaitForAdminInvites :exec
+SELECT i.id FROM invites i
+WHERE i.revoked_at IS NULL AND EXISTS (
+    SELECT 1 FROM invite_groups ig
+    JOIN app_group_access ga ON ga.group_id = ig.group_id
+    JOIN apps a ON a.id = ga.app_id
+    WHERE ig.invite_id = i.id AND a.internal AND ga.role = 'admin'
+)
+ORDER BY i.id
+FOR SHARE OF i
+`
+
+// Waits for sign-ups that are using an invite to a group with admins. They
+// have its row locked.
+func (q *Queries) WaitForAdminInvites(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, waitForAdminInvites)
 	return err
 }

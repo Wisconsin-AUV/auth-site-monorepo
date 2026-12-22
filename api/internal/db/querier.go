@@ -78,7 +78,8 @@ type Querier interface {
 	// after this counts as reuse.
 	DropUnusedRefreshTokens(ctx context.Context, parentHash []byte) (int64, error)
 	EmailInUse(ctx context.Context, arg EmailInUseParams) (bool, error)
-	// Signs people out of the apps they can no longer use, and has the apps told.
+	// Signs people out of the apps they can no longer use, or have lost a role in,
+	// and has the apps told. An app may only look at roles when someone signs in.
 	EndLostAppSessions(ctx context.Context) error
 	EndReusedCodeSignIn(ctx context.Context, arg EndReusedCodeSignInParams) (int64, error)
 	EndUserSessions(ctx context.Context, userID uuid.UUID) (int64, error)
@@ -180,7 +181,11 @@ type Querier interface {
 	RenewSession(ctx context.Context, arg RenewSessionParams) (int64, error)
 	ReplaceRefreshToken(ctx context.Context, tokenHash []byte) error
 	RevokeInvite(ctx context.Context, id int64) (Invite, error)
+	// Otherwise someone could leave themselves a way back in.
+	RevokeLostInvites(ctx context.Context) ([]RevokeLostInvitesRow, error)
 	SaveAppRole(ctx context.Context, arg SaveAppRoleParams) error
+	// Keeps up with roles people gain, so that losing them again is noticed.
+	SaveAppSessionRoles(ctx context.Context) error
 	SaveAuthCode(ctx context.Context, arg SaveAuthCodeParams) (int64, error)
 	SaveGroupAccess(ctx context.Context, arg SaveGroupAccessParams) error
 	SaveUserAccess(ctx context.Context, arg SaveUserAccessParams) error
@@ -208,6 +213,9 @@ type Querier interface {
 	UseInvite(ctx context.Context, tokenHash []byte) (Invite, error)
 	UsernameExists(ctx context.Context, username string) (bool, error)
 	VerifyUserEmail(ctx context.Context, arg VerifyUserEmailParams) (User, error)
+	// Waits for sign-ups that are using an invite to a group with admins. They
+	// have its row locked.
+	WaitForAdminInvites(ctx context.Context) error
 }
 
 var _ Querier = (*Queries)(nil)

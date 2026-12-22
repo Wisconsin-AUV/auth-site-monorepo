@@ -74,6 +74,7 @@ type AppSession struct {
 	SignedInAt pgtype.Timestamptz `json:"signed_in_at"`
 	Method     string             `json:"method"`
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	Roles      []string           `json:"roles"`
 }
 
 type AppUserAccess struct {

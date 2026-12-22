@@ -3,10 +3,12 @@
 package access
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -24,9 +26,37 @@ import (
 var errOwnAdmin = connect.NewError(connect.CodeFailedPrecondition,
 	errors.New("you can't remove your own admin role, or make changes after losing it; ask another admin"))
 
+// EndLost takes back what a change to who can use what left behind: sign-ins
+// to apps someone can't use anymore, or has fewer roles in than the app was
+// told, and invites from people who are no longer admins.
+func EndLost(ctx context.Context, q *db.Queries) error {
+	if err := q.EndLostAppSessions(ctx); err != nil {
+		return rpc.Internal(err, "sign people out")
+	}
+	if err := q.SaveAppSessionRoles(ctx); err != nil {
+		return rpc.Internal(err, "save roles")
+	}
+	revoked, err := q.RevokeLostInvites(ctx)
+	if err != nil {
+		return rpc.Internal(err, "revoke invites")
+	}
+	for _, inv := range revoked {
+		if err := audit.Record(ctx, q, audit.Entry{
+			Action:     audit.InviteRevoke,
+			TargetType: audit.TargetInvite,
+			TargetID:   strconv.FormatInt(inv.ID, 10),
+			TargetName: cmp.Or(inv.Email, inv.Note, "Invite link"),
+			Details:    map[string]any{"no longer an admin": inv.CreatorName},
+		}); err != nil {
+			return rpc.Internal(err, "record audit entry")
+		}
+	}
+	return nil
+}
+
 // Guard runs fn, a change that could affect who can use what, in q's
-// transaction, and signs people out of the apps it takes from them. Its error
-// must roll that back. It refuses to take away the
+// transaction, and then EndLost. Its error must roll that back. It refuses to
+// take away the
 // caller's own admin role, so there is always at least one admin, and to make
 // anyone new an admin unless the caller proved who they are recently.
 func Guard(ctx context.Context, q *db.Queries, fn func() error) error {
@@ -34,10 +64,7 @@ func Guard(ctx context.Context, q *db.Queries, fn func() error) error {
 		if err := fn(); err != nil {
 			return err
 		}
-		if err := q.EndLostAppSessions(ctx); err != nil {
-			return rpc.Internal(err, "sign people out")
-		}
-		return nil
+		return EndLost(ctx, q)
 	}
 	sess, ok := auth.SessionFrom(ctx)
 	if !ok {
@@ -54,6 +81,11 @@ func Guard(ctx context.Context, q *db.Queries, fn func() error) error {
 	}
 	if err := change(); err != nil {
 		return err
+	}
+	// Someone may be signing up with an invite that has expired since. They
+	// aren't in the list until they're done.
+	if err := q.WaitForAdminInvites(ctx); err != nil {
+		return rpc.Internal(err, "wait for sign-ups")
 	}
 	after, err := q.ListAdminGrants(ctx)
 	if err != nil {
@@ -181,7 +213,11 @@ func SetSiteRole(ctx context.Context, q *db.Queries, u db.User, role string) (bo
 	if now.Allowed && slices.Equal(now.Roles, []string{role}) {
 		return false, nil
 	}
-	return SetOwn(ctx, q, site, u, &Own{Allowed: true, Roles: []string{role}})
+	changed, err := SetOwn(ctx, q, site, u, &Own{Allowed: true, Roles: []string{role}})
+	if err != nil {
+		return false, err
+	}
+	return changed, EndLost(ctx, q)
 }
 
 func RoleProto(r db.AppRole) *authv1.Role {

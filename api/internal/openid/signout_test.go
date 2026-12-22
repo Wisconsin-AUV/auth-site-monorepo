@@ -326,3 +326,42 @@ func TestSignInDuringASignOutIsHeardOf(t *testing.T) {
 		t.Errorf("sign-outs = %v, %v", out, err)
 	}
 }
+
+func TestLosingARoleSignsOutOfTheApp(t *testing.T) {
+	s := newServerIn(t, newSchema(t))
+	l := s.newListener()
+	admin := s.newUser()
+	if _, err := access.SetSiteRole(t.Context(), s.q, admin, access.RoleAdmin); err != nil {
+		t.Fatal(err)
+	}
+	ctx, rights := auth.WithUser(t.Context(), admin), access.NewService(s.pool)
+	set := func(u db.User, roles ...string) {
+		t.Helper()
+		if _, err := rights.SetUserAccess(ctx, &authv1.SetUserAccessRequest{
+			AppId: l.ClientID, UserId: u.ID.String(), Own: &authv1.OwnAccess{Allowed: true, RoleKeys: roles},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	l.setAccess(admin, true, "viewer", "editor")
+	demoted, raised, promoted := s.newUser(), s.newUser(), s.newUser()
+	set(demoted, "viewer", "editor")
+	set(raised, "viewer")
+	set(promoted, "viewer")
+	told := map[string]string{}
+	told["losing a role"], _ = s.sessionIn(demoted, l.testApp)
+	told["losing a role gained since"], _ = s.sessionIn(raised, l.testApp)
+	stays, _ := s.sessionIn(promoted, l.testApp)
+	set(demoted, "viewer")
+	set(raised, "viewer", "editor")
+	set(raised, "viewer")
+	set(promoted, "viewer", "editor")
+
+	s.deliver()
+	l.wait(told)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if _, ok := l.heard[stays]; ok || len(l.heard) != len(told) {
+		t.Errorf("told of %d sign-outs, want %d, and of the one who gained a role: %v", len(l.heard), len(told), ok)
+	}
+}

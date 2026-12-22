@@ -55,11 +55,17 @@ func confirmed(ctx context.Context) context.Context {
 
 func TestOldSessionsCantUseSensitiveProcedures(t *testing.T) {
 	want := []string{
+		authv1connect.AccessServiceSetGroupAccessProcedure,
+		authv1connect.AccessServiceSetUserAccessProcedure,
 		authv1connect.AdminServiceUpdateSettingsProcedure,
 		authv1connect.AppServiceCreateAppProcedure,
 		authv1connect.AppServiceCreateAppSecretProcedure,
+		authv1connect.AppServiceSetAppOpenProcedure,
 		authv1connect.AppServiceUpdateAppProcedure,
 		authv1connect.DatabaseServiceGetBackupDownloadProcedure,
+		authv1connect.GroupServiceAddGroupMembersProcedure,
+		authv1connect.GroupServiceDeleteGroupProcedure,
+		authv1connect.InviteServiceCreateInviteProcedure,
 		authv1connect.UserServiceMarkEmailVerifiedProcedure,
 		authv1connect.UserServiceSetUserPasswordProcedure,
 	}

@@ -66,6 +66,25 @@ WHERE i.revoked_at IS NULL AND i.expires_at > now() AND i.uses < i.max_uses
         WHERE ig.invite_id = i.id AND a.internal AND ga.role = 'admin'
     );
 
+-- name: WaitForAdminInvites :exec
+-- Waits for sign-ups that are using an invite to a group with admins. They
+-- have its row locked.
+SELECT i.id FROM invites i
+WHERE i.revoked_at IS NULL AND EXISTS (
+    SELECT 1 FROM invite_groups ig
+    JOIN app_group_access ga ON ga.group_id = ig.group_id
+    JOIN apps a ON a.id = ga.app_id
+    WHERE ig.invite_id = i.id AND a.internal AND ga.role = 'admin'
+)
+ORDER BY i.id
+FOR SHARE OF i;
+
+-- name: RevokeLostInvites :many
+-- Otherwise someone could leave themselves a way back in.
+UPDATE invites i SET revoked_at = now() FROM users u
+WHERE u.id = i.created_by AND i.revoked_at IS NULL AND i.expires_at > now() AND NOT is_admin(u.id)
+RETURNING i.id, i.note, i.email, u.name AS creator_name;
+
 -- name: GetOwnAccess :one
 -- One person's own setting, whether or not it applies.
 SELECT o.allowed,

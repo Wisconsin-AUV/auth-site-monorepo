@@ -56,13 +56,15 @@ WHERE id = (
 );
 
 -- name: CreateAppSession :one
-INSERT INTO app_sessions (session_id, app_id, scopes, signed_in_at, method)
-SELECT s.id, @app_id, @scopes, s.signed_in_at, s.method FROM sessions s WHERE s.id = @session_id
+INSERT INTO app_sessions (session_id, app_id, scopes, signed_in_at, method, roles)
+SELECT s.id, x.app_id, @scopes, s.signed_in_at, s.method, x.roles FROM sessions s
+JOIN app_access x ON x.app_id = @app_id AND x.user_id = s.user_id
+WHERE s.id = @session_id
 RETURNING *;
 
 -- name: GetAppSession :one
 -- Returns no row once the session has ended or the person can't use the app.
-SELECT a.*, s.user_id, x.roles FROM app_sessions a
+SELECT sqlc.embed(a), s.user_id, x.roles FROM app_sessions a
 JOIN sessions s ON s.id = a.session_id
 JOIN app_access x ON x.app_id = a.app_id AND x.user_id = s.user_id
 WHERE a.id = $1 AND s.expires_at > now() AND x.allowed;
@@ -141,12 +143,13 @@ DELETE FROM signing_keys WHERE id = $1;
 DELETE FROM signing_keys;
 
 -- name: EndLostAppSessions :exec
--- Signs people out of the apps they can no longer use, and has the apps told.
+-- Signs people out of the apps they can no longer use, or have lost a role in,
+-- and has the apps told. An app may only look at roles when someone signs in.
 WITH lost AS (
     SELECT a.id, a.app_id, a.session_id, s.user_id FROM app_sessions a
     JOIN sessions s ON s.id = a.session_id
     JOIN app_access x ON x.app_id = a.app_id AND x.user_id = s.user_id
-    WHERE NOT x.allowed
+    WHERE NOT x.allowed OR NOT a.roles <@ x.roles
 ), ended AS (
     DELETE FROM app_sessions WHERE id IN (SELECT id FROM lost)
 )
@@ -154,6 +157,12 @@ INSERT INTO sign_outs (app_id, user_id, session_id)
 SELECT DISTINCT l.app_id, l.user_id, l.session_id
 FROM lost l JOIN apps ON apps.id = l.app_id
 WHERE apps.backchannel_logout_uri <> '';
+
+-- name: SaveAppSessionRoles :exec
+-- Keeps up with roles people gain, so that losing them again is noticed.
+UPDATE app_sessions a SET roles = x.roles
+FROM sessions s, app_access x
+WHERE s.id = a.session_id AND x.app_id = a.app_id AND x.user_id = s.user_id AND a.roles <> x.roles;
 
 -- name: TakeSignOuts :many
 DELETE FROM sign_outs RETURNING app_id, user_id, session_id;

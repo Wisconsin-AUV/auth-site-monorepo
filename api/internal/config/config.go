@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -105,8 +106,10 @@ func Load() (Config, error) {
 }
 
 // Parse builds the config from lookup, falling back to each setting's
-// default, and checks that the settings work together.
-func Parse(lookup Lookup) (Config, error) {
+// default, and checks that the settings work together. lost are secrets that
+// were set but can't be read anymore. What needs one is off until it's set
+// again, so that the server still starts.
+func Parse(lookup Lookup, lost ...string) (Config, error) {
 	p := parser{lookup: lookup}
 	cfg := Config{
 		Addr:              p.str("AUTH_API_ADDR"),
@@ -143,13 +146,19 @@ func Parse(lookup Lookup) (Config, error) {
 		cfg.S3PublicEndpoint = cfg.S3Endpoint
 	}
 	cfg.LogEmails = cfg.ResendAPIKey == "" && IsLocal(cfg.PublicURL)
-	if err := cfg.validate(); err != nil {
+	if cfg.SlackClientSecret == "" && slices.Contains(lost, "AUTH_SLACK_CLIENT_SECRET") {
+		cfg.SlackClientID = ""
+	}
+	if err := cfg.validate(slices.Contains(lost, "AUTH_RESEND_API_KEY")); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil
 }
 
-func (c Config) validate() error {
+// validate lets codes be required without a way to send them if lostEmail is
+// set. Nobody new can verify an email then, but turning codes off would let
+// people in without.
+func (c Config) validate(lostEmail bool) error {
 	if c.DatabaseURL == "" {
 		return invalid("AUTH_DATABASE_URL", "is required")
 	}
@@ -173,7 +182,7 @@ func (c Config) validate() error {
 	if c.ResendAPIKey != "" && c.EmailFrom == "" {
 		return invalid("AUTH_EMAIL_FROM", "is required with a Resend API key")
 	}
-	if c.EmailVerification == VerifyCode && !c.CanEmail() {
+	if c.EmailVerification == VerifyCode && !c.CanEmail() && !lostEmail {
 		return invalid("AUTH_RESEND_API_KEY", "is required to send verification codes")
 	}
 	if c.BackupKeep < 1 {

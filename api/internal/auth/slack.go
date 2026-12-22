@@ -74,6 +74,9 @@ type Slack struct {
 	client  *http.Client
 	baseURL string
 	tests   *slackTests
+	// calls limits how often one address can have us call Slack, which would
+	// stop answering everyone. A whole team can still sign in at once.
+	calls *RequestLimit
 }
 
 func NewSlack(pool *pgxpool.Pool, cfg func() SlackConfig, cookies Cookies) *Slack {
@@ -85,6 +88,7 @@ func NewSlack(pool *pgxpool.Pool, cfg func() SlackConfig, cookies Cookies) *Slac
 		client:  &http.Client{Timeout: 10 * time.Second},
 		baseURL: "https://slack.com",
 		tests:   newSlackTests(),
+		calls:   NewRequestLimit(200, 10*time.Minute, func() string { return cfg().ClientIPHeader }),
 	}
 }
 
@@ -105,6 +109,7 @@ const (
 	errSlackOff         userError = "slack_off"
 	errSlackCancelled   userError = "slack_cancelled"
 	errSlackExpired     userError = "slack_expired"
+	errSlackBusy        userError = "slack_busy"
 	errSlackUnreachable userError = "slack_unreachable"
 	errSlackWorkspace   userError = "slack_workspace"
 	errSlackFailed      userError = "slack_failed"
@@ -205,6 +210,10 @@ func (s *Slack) Callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !s.calls.Allow(r) {
+		fail(errSlackBusy)
+		return
+	}
 	id, err := s.identity(r.Context(), cfg, query.Get("code"))
 	if err != nil {
 		slog.Error("slack sign-in", "err", err)

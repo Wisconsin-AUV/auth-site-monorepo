@@ -100,6 +100,9 @@ func (s *Service) SetUserPassword(ctx context.Context, req *authv1.SetUserPasswo
 		if err := q.DeleteUserSessions(ctx, id); err != nil {
 			return rpc.Internal(err, "delete sessions")
 		}
+		if err := q.DeleteUserEmailCodes(ctx, id); err != nil {
+			return rpc.Internal(err, "delete codes")
+		}
 		return record(ctx, q, audit.UserPassword, u, nil)
 	})
 	if err != nil {
@@ -117,6 +120,13 @@ func (s *Service) DeleteUser(ctx context.Context, req *authv1.DeleteUserRequest)
 	err = s.inTx(ctx, id, func(q *db.Queries, u db.User) error {
 		// Two admins could be deleting each other.
 		return access.Guard(ctx, q, func() error {
+			// Their invites have to be found before they lose their creator.
+			if _, err := q.SetUserDisabled(ctx, db.SetUserDisabledParams{ID: id, Disabled: true}); err != nil {
+				return rpc.Internal(err, "deactivate")
+			}
+			if err := access.EndLost(ctx, q); err != nil {
+				return err
+			}
 			if _, err := q.DeleteUser(ctx, id); err != nil {
 				return rpc.Internal(err, "delete user")
 			}
@@ -137,6 +147,9 @@ func (s *Service) SignOutUser(ctx context.Context, req *authv1.SignOutUserReques
 	err = s.inTx(ctx, id, func(q *db.Queries, u db.User) error {
 		if err := q.DeleteUserSessions(ctx, id); err != nil {
 			return rpc.Internal(err, "delete sessions")
+		}
+		if err := q.DeleteUserEmailCodes(ctx, id); err != nil {
+			return rpc.Internal(err, "delete codes")
 		}
 		return record(ctx, q, audit.UserSignOut, u, nil)
 	})

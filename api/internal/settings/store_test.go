@@ -134,6 +134,51 @@ func TestSecretsAreEncryptedInTheDatabase(t *testing.T) {
 	}
 }
 
+func TestServerStartsWithoutItsSecrets(t *testing.T) {
+	s, pool := testStore(t, map[string]string{"AUTH_PUBLIC_URL": "https://auth.example.com", "AUTH_ID_URL": "https://id.example.com"})
+	const resend, slack = "AUTH_RESEND_API_KEY", "AUTH_SLACK_CLIENT_SECRET"
+	if err := s.Update(t.Context(), uuid.Nil, []Change{
+		{Key: resend, Value: "re_1"},
+		{Key: "AUTH_EMAIL_FROM", Value: "auth@example.com"},
+		{Key: "AUTH_EMAIL_VERIFICATION", Value: "verify"},
+		{Key: "AUTH_SLACK_CLIENT_ID", Value: "id"},
+		{Key: slack, Value: "secret"},
+		{Key: "AUTH_SLACK_TEAM_ID", Value: "T1"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	again, err := Open(t.Context(), pool, func(key string) (string, bool) {
+		if key == "AUTH_ENCRYPTION_KEY" {
+			return strings.Repeat("B", 42) + "A=", true
+		}
+		return s.env(key)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := again.Config()
+	if cfg.SlackClientID != "" || cfg.EmailVerification != config.VerifyCode || cfg.CanEmail() {
+		t.Errorf("Slack %q, verification %q, email %v", cfg.SlackClientID, cfg.EmailVerification, cfg.CanEmail())
+	}
+	if entry(again, resend).IsSet || entry(again, slack).IsSet {
+		t.Error("a lost secret looks set")
+	}
+
+	// They can be set again one at a time.
+	for key, on := range map[string]func(config.Config) bool{
+		resend: config.Config.CanEmail,
+		slack:  func(c config.Config) bool { return c.SlackClientID == "id" },
+	} {
+		if err := again.Update(t.Context(), uuid.Nil, []Change{{Key: key, Value: "new"}}); err != nil || !on(again.Config()) {
+			t.Errorf("%s: %v", key, err)
+		}
+	}
+	// A secret that was never set is still required.
+	if err := again.Update(t.Context(), uuid.Nil, []Change{{Key: slack, Reset: true}}); err == nil {
+		t.Error("removed the secret Slack needs")
+	}
+}
+
 func TestEnvironmentWinsAndLocksTheSetting(t *testing.T) {
 	s, pool := testStore(t, map[string]string{"AUTH_TEAM_NAME": "From env"})
 	// A row saved before the variable was set must not apply.

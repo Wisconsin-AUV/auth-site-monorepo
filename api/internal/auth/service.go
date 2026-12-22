@@ -40,6 +40,8 @@ type Options struct {
 	TeamName       string
 	SlackEnabled   bool
 	ClientIPHeader string
+	// CodeKey hashes emailed codes.
+	CodeKey [32]byte
 }
 
 type Service struct {
@@ -64,6 +66,8 @@ type Service struct {
 	// takenLimit counts names and emails that turned out to be taken, so
 	// they can't be used to check many for accounts.
 	takenLimit *failureLimiter
+	// profileLimit keeps someone from filling the audit log.
+	profileLimit *failureLimiter
 	// signupLimit is loose enough for a whole meeting to sign up on one
 	// network.
 	signupLimit *failureLimiter
@@ -86,6 +90,7 @@ func NewService(pool *pgxpool.Pool, opts func() Options) *Service {
 		inboxLimit:    newFailureLimiter(20, time.Hour),
 		noticeLimit:   newFailureLimiter(5, time.Hour),
 		takenLimit:    newFailureLimiter(10, 15*time.Minute),
+		profileLimit:  newFailureLimiter(30, time.Hour),
 		signupLimit:   newFailureLimiter(100, time.Hour),
 		confirmLimit:  newFailureLimiter(5, 15*time.Minute),
 	}
@@ -144,7 +149,7 @@ func (s *Service) Login(ctx context.Context, req *authv1.LoginRequest) (*authv1.
 	// A username and an email are counted apart even if they are one account's,
 	// since a shared limit would tell that they are.
 	guess := login + " " + ip
-	if blocked, wait := attemptAll(limit{s.guessLimit, guess}, limit{s.ipLimit, ip}, limit{s.accountLimit, login}); blocked {
+	if blocked, wait := attemptAll(limit{s.ipLimit, ip}, limit{s.guessLimit, guess}, limit{s.accountLimit, login}); blocked {
 		return nil, tooMany("failed sign-ins", wait)
 	}
 
@@ -383,9 +388,6 @@ func (s *Service) UpdateProfile(ctx context.Context, req *authv1.UpdateProfileRe
 		return nil, rpc.Invalid("%s", err)
 	}
 	caller := CallerID(ctx).String()
-	if blocked, wait := s.takenLimit.blocked(caller); blocked {
-		return nil, tooMany("taken usernames and emails", wait)
-	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return nil, rpc.Internal(err, "begin")
@@ -395,6 +397,10 @@ func (s *Service) UpdateProfile(ctx context.Context, req *authv1.UpdateProfileRe
 	current, err := lockCaller(ctx, q)
 	if err != nil {
 		return nil, err
+	}
+	// Checked with the account locked, so that many calls at once can't all pass.
+	if blocked, wait := s.takenLimit.blocked(caller); blocked {
+		return nil, tooMany("taken usernames and emails", wait)
 	}
 	newEmail := p.Email
 	if newEmail != current.Email && !InEmailDomain(newEmail, s.opts().SignupEmailDomain) {
@@ -449,6 +455,9 @@ func (s *Service) UpdateProfile(ctx context.Context, req *authv1.UpdateProfileRe
 		sendTo = newEmail
 	}
 	if changes := profileChanges(current, user, pending); len(changes) > 0 {
+		if blocked, wait := s.profileLimit.attempt(caller); blocked {
+			return nil, tooMany("changes", wait)
+		}
 		if err := recordOwn(ctx, q, user, auditProfile, changes); err != nil {
 			return nil, rpc.Internal(err, "record change")
 		}

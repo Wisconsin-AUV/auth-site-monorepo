@@ -58,7 +58,7 @@ function transport({
       sendVerificationCode: () => ({}),
       requestSignInCode: () => ({}),
       signInWithCode: (req) => {
-        if (req.code !== '123456') {
+        if (req.code !== '12345678') {
           throw new ConnectError('that code is incorrect or has expired', Code.InvalidArgument)
         }
         return {}
@@ -256,7 +256,7 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Email sign-in code' }))
     const code = await screen.findByRole('textbox', { name: 'Code' })
 
-    fireEvent.change(code, { target: { value: '000000' } })
+    fireEvent.change(code, { target: { value: '00000000' } })
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'That code is incorrect or has expired',
     )

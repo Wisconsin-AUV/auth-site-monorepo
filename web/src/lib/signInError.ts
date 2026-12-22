@@ -5,6 +5,7 @@ const messages: Record<string, string> = {
   slack_off: 'Sign in with Slack is turned off.',
   slack_cancelled: 'Slack sign-in was cancelled.',
   slack_expired: 'Slack sign-in expired. Try again.',
+  slack_busy: 'Too many sign-ins from your network. Try again in a few minutes.',
   slack_unreachable: 'Could not reach Slack. Try again.',
   slack_workspace: 'That Slack workspace can’t sign in here.',
   slack_no_email: 'Your Slack profile has no usable email.',

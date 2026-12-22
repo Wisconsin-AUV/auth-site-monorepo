@@ -48,7 +48,7 @@ var previews = []struct {
 
 func sampleCode(s Sample) Code {
 	return Code{
-		Code:     "042137",
+		Code:     "04213758",
 		Minutes:  10,
 		IP:       "128.104.24.71",
 		Device:   "Firefox on macOS",

@@ -37,6 +37,7 @@ import (
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/logs"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/openid"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/rpc"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/seal"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/settings"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/storage"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/user"
@@ -122,8 +123,12 @@ func run() error {
 	if cookies.Secure && cfg.ClientIPHeader == "" {
 		slog.Warn("AUTH_CLIENT_IP_HEADER isn't set, so everyone behind the proxy shares one sign-in limit")
 	}
+	codeKey, err := seal.Key(cfg.EncryptionKey, "email codes")
+	if err != nil {
+		return err
+	}
 	var live atomic.Pointer[runtime]
-	settingsStore.OnChange(func(c config.Config) { live.Store(newRuntime(c, cookies)) })
+	settingsStore.OnChange(func(c config.Config) { live.Store(newRuntime(c, cookies, codeKey)) })
 	migrator, err := rivermigrate.New(riverpgxv5.New(pool), nil)
 	if err != nil {
 		return fmt.Errorf("create river migrator: %w", err)
@@ -262,6 +267,7 @@ func run() error {
 		Handler:           rpc.LimitRequests(sites),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      2 * time.Minute,
 		IdleTimeout:       2 * time.Minute,
 	}
 
@@ -292,7 +298,7 @@ type runtime struct {
 	slack auth.SlackConfig
 }
 
-func newRuntime(cfg config.Config, cookies auth.Cookies) *runtime {
+func newRuntime(cfg config.Config, cookies auth.Cookies, codeKey [32]byte) *runtime {
 	var mailer email.Sender
 	switch {
 	case cfg.ResendAPIKey != "":
@@ -317,6 +323,7 @@ func newRuntime(cfg config.Config, cookies auth.Cookies) *runtime {
 			SlackEnabled:         cfg.SlackClientID != "",
 			TeamName:             cfg.TeamName,
 			ClientIPHeader:       cfg.ClientIPHeader,
+			CodeKey:              codeKey,
 		},
 		slack: auth.SlackConfig{
 			ClientID:     cfg.SlackClientID,

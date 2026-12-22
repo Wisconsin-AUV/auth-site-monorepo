@@ -199,21 +199,21 @@ func (s *Service) CreateInvite(ctx context.Context, req *authv1.CreateInviteRequ
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := s.q.WithTx(tx)
-	inv, err := q.CreateInvite(ctx, db.CreateInviteParams{
-		TokenHash: hash,
-		MaxUses:   req.GetMaxUses(),
-		Note:      note,
-		Email:     to,
-		ExpiresAt: pgtype.Timestamptz{Time: expires, Valid: true},
-		CreatedBy: pgtype.UUID{Bytes: sess.User.ID, Valid: sess.User.ID != uuid.Nil},
-	})
-	if err != nil {
-		return nil, rpc.Internal(err, "create invite")
-	}
 	groups := make([]*authv1.Group, 0, len(groupIDs))
 	groupNames := make([]string, 0, len(groupIDs))
+	var inv db.Invite
 	// The groups can make whoever uses the invite an admin.
-	err = access.Guard(ctx, q, func() error {
+	err = access.Guard(ctx, q, func() (err error) {
+		if inv, err = q.CreateInvite(ctx, db.CreateInviteParams{
+			TokenHash: hash,
+			MaxUses:   req.GetMaxUses(),
+			Note:      note,
+			Email:     to,
+			ExpiresAt: pgtype.Timestamptz{Time: expires, Valid: true},
+			CreatedBy: pgtype.UUID{Bytes: sess.User.ID, Valid: sess.User.ID != uuid.Nil},
+		}); err != nil {
+			return rpc.Internal(err, "create invite")
+		}
 		for id := range groupIDs {
 			name, err := q.AddInviteGroup(ctx, db.AddInviteGroupParams{InviteID: inv.ID, GroupID: id})
 			if err != nil {

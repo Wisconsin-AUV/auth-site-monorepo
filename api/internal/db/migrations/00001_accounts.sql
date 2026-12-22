@@ -58,7 +58,8 @@ CREATE TABLE email_codes (
     purpose text NOT NULL CHECK (purpose IN ('verify_email', 'reset_password', 'sign_in')),
     -- The address the code was sent to. Verifying moves the account to it.
     email text NOT NULL,
-    -- SHA-256, so reading the table does not reveal live codes.
+    -- Hashed with a key that isn't in the database. The code is too short for a
+    -- plain hash to hide it.
     code_hash bytea NOT NULL,
     attempts int NOT NULL DEFAULT 0,
     created_at timestamptz NOT NULL DEFAULT now(),

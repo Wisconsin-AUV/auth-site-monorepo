@@ -222,5 +222,12 @@ func (w *UpkeepWorker) Work(ctx context.Context, _ *river.Job[UpkeepArgs]) error
 	if err != nil {
 		err = fmt.Errorf("delete expired sessions: %w", err)
 	}
+	// Changes do these too, but can miss someone who is just signing in.
+	if lost := w.q.EndLostAppSessions(ctx); lost != nil {
+		err = errors.Join(err, fmt.Errorf("end lost sign-ins: %w", lost))
+	}
+	if saved := w.q.SaveAppSessionRoles(ctx); saved != nil {
+		err = errors.Join(err, fmt.Errorf("save roles: %w", saved))
+	}
 	return errors.Join(err, w.keys.maintain(ctx))
 }

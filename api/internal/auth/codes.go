@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -26,8 +27,9 @@ import (
 const (
 	codeTTL      = 10 * time.Minute
 	codeCooldown = time.Minute
-	// Five guesses per code, and a new code at most once a minute, leaves a
-	// six-digit code out of reach of guessing.
+	codeDigits   = 8
+	// Five guesses per code, and the few codes an account is sent in an hour,
+	// leave one this long out of reach even from many networks.
 	maxCodeAttempts = 5
 	// wrongCodeTime hides how long it took to find out that a code is wrong,
 	// which is longer when there is an account.
@@ -45,22 +47,26 @@ var (
 )
 
 func newCode() (string, error) {
-	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
+	n, err := rand.Int(rand.Reader, big.NewInt(100_000_000))
 	if err != nil {
 		return "", fmt.Errorf("read code: %w", err)
 	}
-	return fmt.Sprintf("%06d", n.Int64()), nil
+	return fmt.Sprintf("%0*d", codeDigits, n.Int64()), nil
 }
 
-func hashCode(userID uuid.UUID, purpose, code string) []byte {
-	sum := sha256.Sum256([]byte(purpose + ":" + userID.String() + ":" + code))
-	return sum[:]
+// hashCode needs a key, since anyone with a copy of the database could try every
+// code against a plain hash.
+func (s *Service) hashCode(userID uuid.UUID, purpose, code string) []byte {
+	key := s.opts().CodeKey
+	mac := hmac.New(sha256.New, key[:])
+	mac.Write([]byte(purpose + ":" + userID.String() + ":" + code))
+	return mac.Sum(nil)
 }
 
 // normalizeCode accepts a code typed with spaces or a dash.
 func normalizeCode(code string) (string, bool) {
 	code = strings.NewReplacer(" ", "", "-", "").Replace(code)
-	if len(code) != 6 {
+	if len(code) != codeDigits {
 		return "", false
 	}
 	for _, r := range code {
@@ -102,35 +108,45 @@ func (s *Service) origin(ctx context.Context) origin {
 // transaction, so a failed send leaves no code behind. Without resend, a live
 // code is kept and nothing is sent.
 func (s *Service) sendCode(ctx context.Context, q *db.Queries, u db.User, to, purpose string, resend bool, from origin) error {
+	send, err := s.issueCode(ctx, q, u, to, purpose, resend, from)
+	if err != nil || send == nil {
+		return err
+	}
+	return send(ctx)
+}
+
+// issueCode is sendCode without sending, which the function it returns does.
+// That one is nil if there's nothing to send.
+func (s *Service) issueCode(ctx context.Context, q *db.Queries, u db.User, to, purpose string, resend bool, from origin) (send func(context.Context) error, err error) {
 	if s.opts().Mailer == nil {
-		return errNoEmail
+		return nil, errNoEmail
 	}
 	code, err := newCode()
 	if err != nil {
-		return rpc.Internal(err, "issue code")
+		return nil, rpc.Internal(err, "issue code")
 	}
 	_, err = q.IssueEmailCode(ctx, db.IssueEmailCodeParams{
 		UserID:          u.ID,
 		Purpose:         purpose,
 		Email:           to,
-		CodeHash:        hashCode(u.ID, purpose, code),
+		CodeHash:        s.hashCode(u.ID, purpose, code),
 		TtlSeconds:      int32(codeTTL.Seconds()),
 		CooldownSeconds: int32(codeCooldown.Seconds()),
 		KeepLive:        !resend,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		if resend {
-			return errCooldown
+			return nil, errCooldown
 		}
-		return nil
+		return nil, nil
 	}
 	if err != nil {
-		return rpc.Internal(err, "issue code")
+		return nil, rpc.Internal(err, "issue code")
 	}
 
 	limits := s.sendLimits(u.ID, to, purpose, from)
 	if blocked, wait := attemptAll(limits...); blocked {
-		return tooMany("codes sent to this account", wait)
+		return nil, tooMany("codes sent to this account", wait)
 	}
 
 	data := email.Code{
@@ -153,16 +169,18 @@ func (s *Service) sendCode(ctx context.Context, q *db.Queries, u db.User, to, pu
 	}
 	msg, err := render(to, data)
 	if err != nil {
-		return rpc.Internal(err, "render email")
+		return nil, rpc.Internal(err, "render email")
 	}
-	if err := s.opts().Mailer.Send(ctx, msg); err != nil {
-		for _, l := range limits {
-			l.forgive(l.key)
+	return func(ctx context.Context) error {
+		if err := s.opts().Mailer.Send(ctx, msg); err != nil {
+			for _, l := range limits {
+				l.forgive(l.key)
+			}
+			slog.Error("send email", "purpose", purpose, "err", err)
+			return connect.NewError(connect.CodeAborted, errors.New("could not send the email; try again"))
 		}
-		slog.Error("send email", "purpose", purpose, "err", err)
-		return connect.NewError(connect.CodeAborted, errors.New("could not send the email; try again"))
-	}
-	return nil
+		return nil
+	}, nil
 }
 
 // sendLimits are apart for each purpose, so using up one leaves the other ways
@@ -182,7 +200,7 @@ func (s *Service) sendLimits(account uuid.UUID, to, purpose string, from origin)
 // checkCode uses up the code if it matches, unless keep is set, and returns
 // the address it was sent to. A wrong guess counts against the code, so the
 // caller must commit q's transaction even when ok is false.
-func checkCode(ctx context.Context, q *db.Queries, userID uuid.UUID, purpose, code string, keep bool) (sentTo string, ok bool, err error) {
+func (s *Service) checkCode(ctx context.Context, q *db.Queries, userID uuid.UUID, purpose, code string, keep bool) (sentTo string, ok bool, err error) {
 	key := db.DeleteEmailCodeParams{UserID: userID, Purpose: purpose}
 	row, err := q.LockEmailCode(ctx, db.LockEmailCodeParams{UserID: userID, Purpose: purpose})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -194,7 +212,7 @@ func checkCode(ctx context.Context, q *db.Queries, userID uuid.UUID, purpose, co
 	if row.Expired {
 		return "", false, q.DeleteEmailCode(ctx, key)
 	}
-	if subtle.ConstantTimeCompare(row.CodeHash, hashCode(userID, purpose, code)) != 1 {
+	if subtle.ConstantTimeCompare(row.CodeHash, s.hashCode(userID, purpose, code)) != 1 {
 		if row.Attempts+1 >= maxCodeAttempts {
 			return "", false, q.DeleteEmailCode(ctx, key)
 		}
@@ -249,7 +267,7 @@ func (s *Service) VerifyEmail(ctx context.Context, req *authv1.VerifyEmailReques
 	if err != nil {
 		return nil, err
 	}
-	sentTo, ok, err := checkCode(ctx, q, before.ID, purposeVerify, code, false)
+	sentTo, ok, err := s.checkCode(ctx, q, before.ID, purposeVerify, code, false)
 	if err != nil {
 		return nil, rpc.Internal(err, "check code")
 	}
@@ -392,16 +410,26 @@ func (s *Service) requestCode(ctx context.Context, login, purpose string) error 
 	return nil
 }
 
+// sendAlone sends after committing. The code's row would be locked until then,
+// and someone guessing at it could tell from the wait that the account exists.
 func (s *Service) sendAlone(ctx context.Context, user db.User, purpose string, from origin) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if err := s.sendCode(ctx, s.q.WithTx(tx), user, user.Email, purpose, true, from); err != nil {
+	send, err := s.issueCode(ctx, s.q.WithTx(tx), user, user.Email, purpose, true, from)
+	if err != nil {
 		return err
 	}
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit: %w", err)
+	}
+	if err := send(ctx); err != nil {
+		// Without this they'd have to wait to ask for another.
+		return errors.Join(err, s.q.DeleteEmailCode(context.WithoutCancel(ctx), db.DeleteEmailCodeParams{UserID: user.ID, Purpose: purpose}))
+	}
+	return nil
 }
 
 // redeemCode checks a code sent by requestCode and signs the account in,
@@ -496,7 +524,7 @@ func (s *Service) matchCode(ctx context.Context, tx pgx.Tx, login, rawCode, purp
 		return db.User{}, rpc.Internal(err, "load user")
 	}
 	known := err == nil && !user.Disabled
-	sentTo, ok, err := checkCode(ctx, q, user.ID, purpose, code, keep)
+	sentTo, ok, err := s.checkCode(ctx, q, user.ID, purpose, code, keep)
 	if err != nil {
 		return db.User{}, rpc.Internal(err, "check code")
 	}

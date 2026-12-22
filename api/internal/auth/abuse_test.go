@@ -2,11 +2,13 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -109,7 +111,7 @@ func TestManyCodeChecksDontUseUpTheDatabase(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range 40 {
 		wg.Go(func() {
-			_, err := s.CheckResetCode(ctx, &authv1.CheckResetCodeRequest{Login: fmt.Sprint("nobody", i), Code: "123456"})
+			_, err := s.CheckResetCode(ctx, &authv1.CheckResetCodeRequest{Login: fmt.Sprint("nobody", i), Code: "12345678"})
 			if connect.CodeOf(err) != connect.CodeInvalidArgument {
 				t.Errorf("err = %v", err)
 			}
@@ -368,5 +370,98 @@ func TestClosedSignUpDoesntHash(t *testing.T) {
 	}
 	for range cap(hashing) {
 		<-hashing
+	}
+}
+
+func TestBlockedAddressCantFillTheLimiter(t *testing.T) {
+	s, _ := testService(t)
+	c := from(t, s, "203.0.113.9")
+	for i := range 200 {
+		_, _ = c.Login(t.Context(), &authv1.LoginRequest{Login: fmt.Sprint("nobody", i), Password: "x"})
+	}
+	if n := len(s.guessLimit.entries); n > 30 {
+		t.Errorf("%d usernames remembered", n)
+	}
+}
+
+func TestManyProfileChangesAtOnceStayLimited(t *testing.T) {
+	s, _ := testService(t)
+	u, other := testUser(t, s, true), testUser(t, s, true)
+	ctx := sessionCtx(t, s, u.ID)
+	var told atomic.Int32
+	var wg sync.WaitGroup
+	for range 60 {
+		wg.Go(func() {
+			_, err := s.UpdateProfile(ctx, &authv1.UpdateProfileRequest{Name: u.Name, Username: other.Username, Email: u.Email})
+			if connect.CodeOf(err) == connect.CodeAlreadyExists {
+				told.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if n := told.Load(); n > 10 {
+		t.Errorf("told %d times that a username is taken", n)
+	}
+}
+
+// stuckMailer never gets an email out until it is closed.
+type stuckMailer chan struct{}
+
+func (m stuckMailer) Send(context.Context, email.Message) error {
+	<-m
+	return errors.New("mail is down")
+}
+
+func TestSendingACodeDoesntHoldUpAGuess(t *testing.T) {
+	s, _ := testService(t)
+	mail := make(stuckMailer)
+	s.opts = func() Options { return Options{Mailer: mail} }
+	u := testUser(t, s, true)
+	codes := func() (n int) {
+		t.Helper()
+		if err := s.pool.QueryRow(t.Context(), `SELECT count(*) FROM email_codes WHERE user_id = $1`, u.ID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	sent := make(chan error)
+	go func() { sent <- s.sendAlone(context.WithoutCancel(t.Context()), u, purposeSignIn, origin{}) }()
+	for deadline := time.Now().Add(3 * time.Second); codes() == 0; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			close(mail)
+			t.Fatal("the code waits for its email")
+		}
+	}
+	start := time.Now()
+	_, err := s.SignInWithCode(t.Context(), &authv1.SignInWithCodeRequest{Login: u.Email, Code: "00000000"})
+	wantCode(t, err, connect.CodeInvalidArgument)
+	if took := time.Since(start); took > 5*wrongCodeTime {
+		t.Errorf("a wrong code took %s", took)
+	}
+	close(mail)
+	if err := <-sent; err == nil || codes() != 0 {
+		t.Errorf("err = %v, codes left: %d", err, codes())
+	}
+}
+
+func TestSlackIsntCalledForeverForOneAddress(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		_, _ = w.Write([]byte(`{"ok":false,"error":"invalid_code"}`))
+	}))
+	defer srv.Close()
+	s := testSlack()
+	s.baseURL = srv.URL
+	var last string
+	for range 250 {
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/auth/slack/callback?code=junk&state=abc", nil)
+		r.Header.Set("Cookie", "__Host-"+stateCookie+"=abc")
+		w := httptest.NewRecorder()
+		s.Callback(w, r)
+		last = w.Header().Get("Location")
+	}
+	if calls.Load() != 200 || last != "/login?error=slack_busy" {
+		t.Errorf("%d calls, then sent to %s", calls.Load(), last)
 	}
 }

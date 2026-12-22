@@ -252,3 +252,88 @@ func TestOldSessionCanDoTheRest(t *testing.T) {
 		}
 	}
 }
+
+func TestExpiringInviteCantMakeAnAdmin(t *testing.T) {
+	s := newSite(t)
+	me := s.admin()
+	old := auth.WithSession(auth.WithSite(t.Context(), auth.AccountSite),
+		auth.Session{User: me, Admin: true, SignedInAt: time.Now().Add(-time.Hour)})
+	g := s.group("")
+	s.must(s.invite(old, g))
+
+	// Someone signs up with the invite, which expires before they're done.
+	tx, err := s.pool.Begin(t.Context())
+	s.must(err)
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	q := db.New(tx)
+	var hash []byte
+	s.must(s.pool.QueryRow(t.Context(), `SELECT token_hash FROM invites WHERE created_by = $1`, me.ID).Scan(&hash))
+	inv, err := q.UseInvite(t.Context(), hash)
+	s.must(err)
+	name := "t" + rand.Text()[:16]
+	u, err := q.CreateUser(t.Context(), db.CreateUserParams{Name: name, Username: name, Email: name + "@wisc.edu"})
+	s.must(err)
+	t.Cleanup(func() { _, _ = s.q.DeleteUser(context.Background(), u.ID) })
+	_, err = q.JoinInviteGroups(t.Context(), db.JoinInviteGroupsParams{InviteID: inv.ID, UserID: u.ID})
+	s.must(err)
+	_, err = tx.Exec(t.Context(), `UPDATE invites SET expires_at = now() WHERE id = $1`, inv.ID)
+	s.must(err)
+
+	done := make(chan error, 1)
+	go func() { done <- s.setGroup(old, g, access.RoleAdmin) }()
+	select {
+	case err := <-done:
+		t.Fatalf("didn't wait for the sign-up: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	s.must(tx.Commit(t.Context()))
+	if err := <-done; !asksToConfirm(err) {
+		t.Errorf("err = %v", err)
+	}
+	if admin, err := s.q.IsAdmin(t.Context(), u.ID); err != nil || admin {
+		t.Errorf("admin = %v, err = %v", admin, err)
+	}
+}
+
+func TestInvitesEndWithTheirAdmin(t *testing.T) {
+	s := newSite(t)
+	boss := auth.WithSession(auth.WithSite(t.Context(), auth.AccountSite),
+		auth.Session{User: s.admin(), Admin: true, SignedInAt: time.Now()})
+	for name, end := range map[string]func(u db.User, leads string) error{
+		"losing the role": func(u db.User, _ string) error { return s.setOwn(boss, u, asUser) },
+		"leaving the group that gave it": func(u db.User, leads string) error {
+			s.must(s.setOwn(boss, u, nil))
+			_, err := s.groups.RemoveGroupMember(boss, &authv1.RemoveGroupMemberRequest{GroupId: leads, UserId: u.ID.String()})
+			return err
+		},
+		"being deactivated": func(u db.User, _ string) error {
+			_, err := s.users.DeactivateUser(boss, &authv1.DeactivateUserRequest{Id: u.ID.String()})
+			return err
+		},
+		"being deleted": func(u db.User, _ string) error {
+			_, err := s.users.DeleteUser(boss, &authv1.DeleteUserRequest{Id: u.ID.String()})
+			return err
+		},
+		"the command line": func(u db.User, _ string) error {
+			_, err := access.SetSiteRole(t.Context(), s.q, u, access.RoleUser)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			u := s.admin()
+			leads := s.group(access.RoleAdmin, u)
+			s.must(s.invite(auth.WithSession(boss, auth.Session{User: u, Admin: true, SignedInAt: time.Now()}), s.group("")))
+			var id string
+			s.must(s.pool.QueryRow(t.Context(), `SELECT id::text FROM invites WHERE created_by = $1`, u.ID).Scan(&id))
+			s.must(end(u, leads))
+			var revoked bool
+			var entries int
+			s.must(s.pool.QueryRow(t.Context(), `SELECT revoked_at IS NOT NULL,
+				(SELECT count(*) FROM audit_log WHERE action = 'invite.revoke' AND target_id = $1)
+				FROM invites WHERE id::text = $1`, id).Scan(&revoked, &entries))
+			if !revoked || entries != 1 {
+				t.Errorf("revoked = %v with %d audit entries", revoked, entries)
+			}
+		})
+	}
+}

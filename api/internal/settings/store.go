@@ -37,6 +37,8 @@ type saved struct {
 	updatedAt time.Time
 	// updatedBy is empty when the account that saved it was deleted.
 	updatedBy string
+	// lost is set for a secret that can't be decrypted.
+	lost bool
 }
 
 type state struct {
@@ -77,7 +79,7 @@ func Open(ctx context.Context, pool *pgxpool.Pool, env config.Lookup) (*Store, e
 		return nil, fmt.Errorf("load settings: %w", err)
 	}
 	vals := s.read(rows)
-	cfg, err := config.Parse(s.lookup(vals))
+	cfg, err := config.Parse(s.lookup(vals), lost(vals)...)
 	if err != nil {
 		return nil, err
 	}
@@ -134,18 +136,26 @@ func (s *Store) sealPlain(ctx context.Context, q *db.Queries) error {
 	return nil
 }
 
-// read leaves out a secret it can't decrypt, as if it had never been saved.
 func (s *Store) read(rows []db.ListSettingsRow) map[string]saved {
 	vals := make(map[string]saved, len(rows))
 	for _, r := range rows {
 		value, err := s.unsealed(r.Key, r.Value)
 		if err != nil {
-			slog.Warn("skipped a saved setting; was AUTH_ENCRYPTION_KEY changed?", "key", r.Key, "err", err)
-			continue
+			slog.Warn("couldn't read a saved setting, so it has to be set again; was AUTH_ENCRYPTION_KEY changed?", "key", r.Key, "err", err)
 		}
-		vals[r.Key] = saved{value: value, updatedAt: r.UpdatedAt.Time, updatedBy: r.UpdatedByName.String}
+		vals[r.Key] = saved{value: value, updatedAt: r.UpdatedAt.Time, updatedBy: r.UpdatedByName.String, lost: err != nil}
 	}
 	return vals
+}
+
+func lost(vals map[string]saved) []string {
+	var keys []string
+	for key, v := range vals {
+		if v.lost {
+			keys = append(keys, key)
+		}
+	}
+	return keys
 }
 
 func (s *Store) lookup(vals map[string]saved) config.Lookup {
@@ -243,7 +253,7 @@ func (s *Store) Update(ctx context.Context, by uuid.UUID, changes []Change) erro
 		changes[i].Value = strings.TrimSpace(c.Value)
 		next[c.Key] = saved{value: changes[i].Value}
 	}
-	cfg, err := config.Parse(s.lookup(next))
+	cfg, err := config.Parse(s.lookup(next), lost(next)...)
 	if err != nil {
 		return err
 	}

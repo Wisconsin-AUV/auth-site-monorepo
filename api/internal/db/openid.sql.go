@@ -37,19 +37,21 @@ func (q *Queries) CreateAccessToken(ctx context.Context, arg CreateAccessTokenPa
 }
 
 const createAppSession = `-- name: CreateAppSession :one
-INSERT INTO app_sessions (session_id, app_id, scopes, signed_in_at, method)
-SELECT s.id, $1, $2, s.signed_in_at, s.method FROM sessions s WHERE s.id = $3
-RETURNING id, session_id, app_id, scopes, signed_in_at, method, created_at
+INSERT INTO app_sessions (session_id, app_id, scopes, signed_in_at, method, roles)
+SELECT s.id, x.app_id, $1, s.signed_in_at, s.method, x.roles FROM sessions s
+JOIN app_access x ON x.app_id = $2 AND x.user_id = s.user_id
+WHERE s.id = $3
+RETURNING id, session_id, app_id, scopes, signed_in_at, method, created_at, roles
 `
 
 type CreateAppSessionParams struct {
-	AppID     uuid.UUID `json:"app_id"`
 	Scopes    []string  `json:"scopes"`
+	AppID     uuid.UUID `json:"app_id"`
 	SessionID uuid.UUID `json:"session_id"`
 }
 
 func (q *Queries) CreateAppSession(ctx context.Context, arg CreateAppSessionParams) (AppSession, error) {
-	row := q.db.QueryRow(ctx, createAppSession, arg.AppID, arg.Scopes, arg.SessionID)
+	row := q.db.QueryRow(ctx, createAppSession, arg.Scopes, arg.AppID, arg.SessionID)
 	var i AppSession
 	err := row.Scan(
 		&i.ID,
@@ -59,6 +61,7 @@ func (q *Queries) CreateAppSession(ctx context.Context, arg CreateAppSessionPara
 		&i.SignedInAt,
 		&i.Method,
 		&i.CreatedAt,
+		&i.Roles,
 	)
 	return i, err
 }
@@ -285,7 +288,7 @@ WITH lost AS (
     SELECT a.id, a.app_id, a.session_id, s.user_id FROM app_sessions a
     JOIN sessions s ON s.id = a.session_id
     JOIN app_access x ON x.app_id = a.app_id AND x.user_id = s.user_id
-    WHERE NOT x.allowed
+    WHERE NOT x.allowed OR NOT a.roles <@ x.roles
 ), ended AS (
     DELETE FROM app_sessions WHERE id IN (SELECT id FROM lost)
 )
@@ -295,7 +298,8 @@ FROM lost l JOIN apps ON apps.id = l.app_id
 WHERE apps.backchannel_logout_uri <> ''
 `
 
-// Signs people out of the apps they can no longer use, and has the apps told.
+// Signs people out of the apps they can no longer use, or have lost a role in,
+// and has the apps told. An app may only look at roles when someone signs in.
 func (q *Queries) EndLostAppSessions(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, endLostAppSessions)
 	return err
@@ -375,22 +379,16 @@ func (q *Queries) GetAccessTokenUser(ctx context.Context, id uuid.UUID) (GetAcce
 }
 
 const getAppSession = `-- name: GetAppSession :one
-SELECT a.id, a.session_id, a.app_id, a.scopes, a.signed_in_at, a.method, a.created_at, s.user_id, x.roles FROM app_sessions a
+SELECT a.id, a.session_id, a.app_id, a.scopes, a.signed_in_at, a.method, a.created_at, a.roles, s.user_id, x.roles FROM app_sessions a
 JOIN sessions s ON s.id = a.session_id
 JOIN app_access x ON x.app_id = a.app_id AND x.user_id = s.user_id
 WHERE a.id = $1 AND s.expires_at > now() AND x.allowed
 `
 
 type GetAppSessionRow struct {
-	ID         uuid.UUID          `json:"id"`
-	SessionID  uuid.UUID          `json:"session_id"`
-	AppID      uuid.UUID          `json:"app_id"`
-	Scopes     []string           `json:"scopes"`
-	SignedInAt pgtype.Timestamptz `json:"signed_in_at"`
-	Method     string             `json:"method"`
-	CreatedAt  pgtype.Timestamptz `json:"created_at"`
-	UserID     uuid.UUID          `json:"user_id"`
-	Roles      []string           `json:"roles"`
+	AppSession AppSession `json:"app_session"`
+	UserID     uuid.UUID  `json:"user_id"`
+	Roles      []string   `json:"roles"`
 }
 
 // Returns no row once the session has ended or the person can't use the app.
@@ -398,13 +396,14 @@ func (q *Queries) GetAppSession(ctx context.Context, id uuid.UUID) (GetAppSessio
 	row := q.db.QueryRow(ctx, getAppSession, id)
 	var i GetAppSessionRow
 	err := row.Scan(
-		&i.ID,
-		&i.SessionID,
-		&i.AppID,
-		&i.Scopes,
-		&i.SignedInAt,
-		&i.Method,
-		&i.CreatedAt,
+		&i.AppSession.ID,
+		&i.AppSession.SessionID,
+		&i.AppSession.AppID,
+		&i.AppSession.Scopes,
+		&i.AppSession.SignedInAt,
+		&i.AppSession.Method,
+		&i.AppSession.CreatedAt,
+		&i.AppSession.Roles,
 		&i.UserID,
 		&i.Roles,
 	)
@@ -560,6 +559,18 @@ UPDATE refresh_tokens SET replaced_at = now() WHERE token_hash = $1
 
 func (q *Queries) ReplaceRefreshToken(ctx context.Context, tokenHash []byte) error {
 	_, err := q.db.Exec(ctx, replaceRefreshToken, tokenHash)
+	return err
+}
+
+const saveAppSessionRoles = `-- name: SaveAppSessionRoles :exec
+UPDATE app_sessions a SET roles = x.roles
+FROM sessions s, app_access x
+WHERE s.id = a.session_id AND x.app_id = a.app_id AND x.user_id = s.user_id AND a.roles <> x.roles
+`
+
+// Keeps up with roles people gain, so that losing them again is noticed.
+func (q *Queries) SaveAppSessionRoles(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, saveAppSessionRoles)
 	return err
 }
 

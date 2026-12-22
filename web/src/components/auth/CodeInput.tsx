@@ -3,7 +3,7 @@ import { clsx } from 'clsx'
 import { useState } from 'react'
 import { useShake } from '@/components/useShake'
 
-export const CODE_LENGTH = 6
+export const CODE_LENGTH = 8
 
 // One real input under the boxes, so typing, backspace, paste, and one-time
 // code autofill all behave natively. The caret is held at the end, so digits
@@ -30,7 +30,7 @@ export function CodeInput({
   }
 
   return (
-    <div ref={scope} data-slot="control" className="relative grid w-full grid-cols-6 gap-2">
+    <div ref={scope} data-slot="control" className="relative grid w-full grid-cols-8 gap-1.5">
       <Headless.Input
         name="code"
         value={value}

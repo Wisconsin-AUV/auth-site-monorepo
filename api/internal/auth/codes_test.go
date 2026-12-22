@@ -33,7 +33,7 @@ func (b inbox) code(t *testing.T, to string) string {
 		if m.To != to {
 			t.Fatalf("email went to %s, want %s", m.To, to)
 		}
-		return m.Subject[:6]
+		return m.Subject[:codeDigits]
 	case <-time.After(5 * time.Second):
 		t.Fatal("no email sent")
 		return ""
@@ -51,10 +51,10 @@ func (b inbox) empty(t *testing.T) {
 
 // otherCode is a well-formed code that isn't code.
 func otherCode(code string) string {
-	if code == "000000" {
-		return "111111"
+	if code == "00000000" {
+		return "11111111"
 	}
-	return "000000"
+	return "00000000"
 }
 
 func testService(t *testing.T) (*Service, inbox) {
@@ -343,5 +343,26 @@ func TestDescribeDevice(t *testing.T) {
 		if got := describeDevice(ua); got != want {
 			t.Errorf("describeDevice(%q) = %q, want %q", ua, got, want)
 		}
+	}
+}
+
+func TestCopiedDatabaseDoesntRevealCodes(t *testing.T) {
+	s, mail := testService(t)
+	u := testUser(t, s, true)
+	if _, err := s.RequestPasswordReset(t.Context(), &authv1.RequestPasswordResetRequest{Login: u.Email}); err != nil {
+		t.Fatal(err)
+	}
+	code := mail.code(t, u.Email)
+	// The same database behind another key, which is what someone with only a
+	// copy of it has to guess with.
+	opts := s.opts()
+	opts.CodeKey = [32]byte{1}
+	copied := NewService(s.pool, func() Options { return opts })
+	reset := &authv1.ResetPasswordRequest{Login: u.Email, Code: code, NewPassword: "Correct-Horse-9"}
+	if _, err := copied.ResetPassword(t.Context(), reset); err == nil {
+		t.Error("the code matched without its key")
+	}
+	if _, err := s.ResetPassword(t.Context(), reset); err != nil {
+		t.Error(err)
 	}
 }

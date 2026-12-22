@@ -16,7 +16,13 @@ type failureLimiter struct {
 
 	mu      sync.Mutex
 	entries map[string]*failures
+	// pruneAt is how many entries there are when the old ones are next cleared
+	// out. It grows with what's left, or a flood of made-up usernames would have
+	// every call look through all of them.
+	pruneAt int
 }
+
+const minPrune = 10_000
 
 type failures struct {
 	count int
@@ -24,7 +30,7 @@ type failures struct {
 }
 
 func newFailureLimiter(maxFailures int, window time.Duration) *failureLimiter {
-	return &failureLimiter{max: maxFailures, window: window, now: time.Now, entries: map[string]*failures{}}
+	return &failureLimiter{max: maxFailures, window: window, now: time.Now, entries: map[string]*failures{}, pruneAt: minPrune}
 }
 
 // blocked reports whether key has used up its failures, and how long until it
@@ -70,9 +76,9 @@ func (l *failureLimiter) add(key string) {
 	now := l.now()
 	e, ok := l.entries[key]
 	if !ok || !now.Before(e.reset) {
-		// Keeps a flood of made-up usernames from growing the map forever.
-		if len(l.entries) > 10_000 {
+		if len(l.entries) >= l.pruneAt {
 			l.prune(now)
+			l.pruneAt = max(minPrune, 2*len(l.entries))
 		}
 		e = &failures{reset: now.Add(l.window)}
 		l.entries[key] = e
@@ -84,8 +90,10 @@ func (l *failureLimiter) add(key string) {
 func (l *failureLimiter) forgive(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if e, ok := l.entries[key]; ok && e.count > 0 {
-		e.count--
+	if e, ok := l.entries[key]; ok {
+		if e.count--; e.count <= 0 {
+			delete(l.entries, key)
+		}
 	}
 }
 
@@ -109,7 +117,7 @@ type limit struct {
 }
 
 // attemptAll counts an attempt against every limit, or against none if one of
-// them blocks it.
+// them blocks it. Limits with keys the caller can't make up go first.
 func attemptAll(limits ...limit) (blocked bool, wait time.Duration) {
 	for i, l := range limits {
 		if blocked, wait = l.attempt(l.key); blocked {

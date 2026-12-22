@@ -143,13 +143,13 @@ func (s *storage) signIn(ctx context.Context, id uuid.UUID) (signIn, error) {
 		return signIn{}, fmt.Errorf("load sign-in: %w", err)
 	}
 	return signIn{
-		id:        row.ID,
-		sessionID: row.SessionID,
-		appID:     row.AppID,
+		id:        row.AppSession.ID,
+		sessionID: row.AppSession.SessionID,
+		appID:     row.AppSession.AppID,
 		userID:    row.UserID,
-		scopes:    row.Scopes,
-		at:        row.SignedInAt.Time,
-		method:    row.Method,
+		scopes:    row.AppSession.Scopes,
+		at:        row.AppSession.SignedInAt.Time,
+		method:    row.AppSession.Method,
 		roles:     row.Roles,
 	}, nil
 }
