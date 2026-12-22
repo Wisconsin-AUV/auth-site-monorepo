@@ -14,14 +14,14 @@ func TestTemplatesFillEveryField(t *testing.T) {
 	c := Code{
 		Code: "042137", Minutes: 10, IP: "128.104.24.71", Device: "Firefox on macOS",
 		Time: "14 October 2026, 05:04 UTC", Team: "<b>Team</b>", Year: 2026,
-		Email: "bucky@wisc.edu", Username: "bucky",
+		Email: "wemby@wisc.edu", Username: "wemby",
 	}
 	for name, build := range map[string]func(string, Code) (Message, error){
 		"verify": VerifyEmail,
 		"reset":  ResetPassword,
 		"signin": SignInCode,
 	} {
-		m, err := build("bucky@wisc.edu", c)
+		m, err := build("wemby@wisc.edu", c)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -48,8 +48,8 @@ func TestTemplatesFillEveryField(t *testing.T) {
 // the invite button going nowhere.
 func TestInviteLinksToTheInvite(t *testing.T) {
 	url := "https://auth.example.com/register?invite=3q2-7wE_AAAA"
-	m, err := InviteEmail("bucky@wisc.edu", Invite{
-		Inviter: "Bucky", URL: url, Expires: "on 21 October 2026", Team: "Wisconsin AUV", Year: 2026,
+	m, err := InviteEmail("wemby@wisc.edu", Invite{
+		Inviter: "Wemby", URL: url, Expires: "on 21 October 2026", Team: "Wisconsin AUV", Year: 2026,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -76,22 +76,22 @@ func TestResendSend(t *testing.T) {
 
 	r := NewResend("re_key", "Wisconsin AUV <noreply@example.com>")
 	r.baseURL = srv.URL
-	if err := r.Send(context.Background(), Message{To: "bucky@wisc.edu", Subject: "s", HTML: "h", Text: "t"}); err != nil {
+	if err := r.Send(context.Background(), Message{To: "wemby@wisc.edu", Subject: "s", HTML: "h", Text: "t"}); err != nil {
 		t.Fatal(err)
 	}
-	if got["from"] != "Wisconsin AUV <noreply@example.com>" || got["to"].([]any)[0] != "bucky@wisc.edu" {
+	if got["from"] != "Wisconsin AUV <noreply@example.com>" || got["to"].([]any)[0] != "wemby@wisc.edu" {
 		t.Errorf("sent %v", got)
 	}
 
 	r.apiKey = "wrong"
-	if err := r.Send(context.Background(), Message{To: "bucky@wisc.edu"}); err == nil {
+	if err := r.Send(context.Background(), Message{To: "wemby@wisc.edu"}); err == nil {
 		t.Error("expected an error when Resend rejects the request")
 	}
 }
 
 // A template without a preview would be missing from the admin panel.
 func TestEveryTemplateHasAPreview(t *testing.T) {
-	got, err := Previews(Sample{To: "bucky@wisc.edu", Username: "bucky", Team: "Wisconsin AUV", Now: time.Now()})
+	got, err := Previews(Sample{To: "wemby@wisc.edu", Username: "wemby", Team: "Wisconsin AUV", Now: time.Now()})
 	if err != nil {
 		t.Fatal(err)
 	}

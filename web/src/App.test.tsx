@@ -15,8 +15,8 @@ import App from './App'
 
 vi.mock('@/lib/leave', () => ({ leaveTo: vi.fn() }))
 
-const ada = { id: '1', name: 'Ada Lovelace', username: 'ada', email: 'ada@wisc.edu' }
-const grace = { id: '2', name: 'Grace Hopper', username: 'grace', email: 'grace@wisc.edu' }
+const cooper = { id: '1', name: 'Cooper Flagg', username: 'cooper', email: 'cooper@wisc.edu' }
+const giddey = { id: '2', name: 'Josh Giddey', username: 'giddey', email: 'giddey@wisc.edu' }
 
 const here = window.location.origin
 const elsewhere = 'https://elsewhere.test'
@@ -42,7 +42,7 @@ function transport({
   return createRouterTransport(({ service }) => {
     service(AuthService, {
       getSession: () => ({
-        user: signedIn ? { ...ada, admin, emailVerified } : undefined,
+        user: signedIn ? { ...cooper, admin, emailVerified } : undefined,
         signedInAt: signedIn ? signedInAt : undefined,
         signupEnabled,
         emailVerificationRequired: true,
@@ -91,7 +91,7 @@ function transport({
     service(UserService, {
       listUsers: () => {
         listUsers()
-        return { users: [{ ...ada, admin: true }, grace] }
+        return { users: [{ ...cooper, admin: true }, giddey] }
       },
     })
     service(InviteService, {
@@ -205,8 +205,8 @@ describe('App', () => {
     render(<App transport={transport({ signedIn: true, admin: true })} />)
     expect(await screen.findByRole('heading', { name: 'Users' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/admin/users')
-    expect(await screen.findByRole('link', { name: /Ada Lovelace.*Admin/ })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Grace Hopper.*Admin/ })).not.toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /Cooper Flagg.*Admin/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Josh Giddey.*Admin/ })).not.toBeInTheDocument()
   })
 
   it('says why backups are off, and only warns when they were scheduled', async () => {
@@ -243,14 +243,14 @@ describe('App', () => {
     await router.navigate('/verify')
     render(<App transport={transport({ site: 'auth', signedIn: true, emailVerified: false })} />)
     expect(await screen.findByRole('heading', { name: 'Verify your email' })).toBeInTheDocument()
-    expect(screen.getByText('ada@wisc.edu')).toBeInTheDocument()
+    expect(screen.getByText('cooper@wisc.edu')).toBeInTheDocument()
   })
 
   it('signs in with an emailed code', async () => {
     await router.navigate('/login')
     render(<App transport={transport({ site: 'auth' })} />)
     fireEvent.change(await screen.findByRole('textbox', { name: 'Username or email' }), {
-      target: { value: 'ada' },
+      target: { value: 'cooper' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Email sign-in code' }))
@@ -269,7 +269,7 @@ describe('App', () => {
     const login = await screen.findByRole('textbox', { name: 'Username or email' })
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
 
-    fireEvent.change(login, { target: { value: 'ada' } })
+    fireEvent.change(login, { target: { value: 'cooper' } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     const password = await screen.findByLabelText('Password')
     expect(login).toHaveAttribute('readonly')
@@ -293,17 +293,17 @@ describe('App', () => {
   }
 
   it('fills in the email from an app, then goes back to it', async () => {
-    await router.navigate(toLogin('&login=ada%40wisc.edu'))
+    await router.navigate(toLogin('&login=cooper%40wisc.edu'))
     render(<App transport={transport({ site: 'auth' })} />)
     expect(await screen.findByRole('textbox', { name: 'Username or email' })).toHaveValue(
-      'ada@wisc.edu',
+      'cooper@wisc.edu',
     )
     await signIn()
     await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(waiting))
   })
 
   it('asks someone signed in to sign in again when an app wants that', async () => {
-    await router.navigate(toLogin('&login=ada&again=1'))
+    await router.navigate(toLogin('&login=cooper&again=1'))
     render(<App transport={transport({ site: 'auth', signedIn: true })} />)
     expect(await screen.findByText('Sign in again to continue')).toBeInTheDocument()
     expect(leaveTo).not.toHaveBeenCalled()
@@ -333,7 +333,7 @@ describe('App', () => {
     expect(
       await screen.findByRole('heading', { name: 'You don’t have access to Krill' }),
     ).toBeInTheDocument()
-    expect(screen.getByText('ada@wisc.edu')).toBeInTheDocument()
+    expect(screen.getByText('cooper@wisc.edu')).toBeInTheDocument()
     expect(screen.getByText(/ask an admin of Wisconsin AUV/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'See your apps' })).toHaveAttribute(
       'href',

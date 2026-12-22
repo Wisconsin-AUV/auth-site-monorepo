@@ -358,7 +358,7 @@ function ApprovedEmails() {
         <Textarea
           aria-label="Emails"
           rows={2}
-          placeholder="bucky@wisc.edu, …"
+          placeholder="wemby@wisc.edu, …"
           value={text}
           onChange={(e) => setText(e.target.value)}
         />

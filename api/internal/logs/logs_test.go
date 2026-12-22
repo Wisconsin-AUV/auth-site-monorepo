@@ -69,7 +69,7 @@ func TestHandlerRedacts(t *testing.T) {
 
 // Without a Resend key, the log is how a developer gets their codes and links.
 func TestLoggedEmailsStayReadable(t *testing.T) {
-	emails, err := email.Previews(email.Sample{To: "bucky@wisc.edu", Name: "Bucky", Username: "bucky", Team: "Wisconsin AUV", PublicURL: "http://localhost:5173", Now: time.Now()})
+	emails, err := email.Previews(email.Sample{To: "wemby@wisc.edu", Name: "Wemby", Username: "wemby", Team: "Wisconsin AUV", PublicURL: "http://localhost:5173", Now: time.Now()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -14,7 +14,7 @@ cd "$(dirname "$0")"
 issuer=https://auth.test
 redirect=https://localhost.emobix.co.uk:8443/test/a/auth/callback
 export PROVIDER_PORT=${PROVIDER_PORT:-18080} POSTGRES_PORT=${POSTGRES_PORT:-18432}
-export LOGIN=bucky@wisc.edu PASSWORD=Correct-Horse-9
+export LOGIN=wemby@wisc.edu PASSWORD=Correct-Horse-9
 RUN_AS=$(id -u):$(id -g)
 export RUN_AS
 
@@ -59,7 +59,7 @@ export AUTH_EMAIL_VERIFICATION=domain
 AUTH_ENCRYPTION_KEY=$(head -c 32 /dev/urandom | base64)
 export AUTH_ENCRYPTION_KEY
 
-printf '%s\n' "$PASSWORD" | "$work/auth" user create "$LOGIN" --name "Bucky Badger" --username bucky
+printf '%s\n' "$PASSWORD" | "$work/auth" user create "$LOGIN" --name "Victor Wembanyama" --username wemby
 CLIENT=$("$work/auth" app create "Conformance 1" --redirect-uri "$redirect" --no-pkce --open --json)
 CLIENT2=$("$work/auth" app create "Conformance 2" --redirect-uri "$redirect" --no-pkce --open --json)
 export CLIENT CLIENT2

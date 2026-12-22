@@ -86,7 +86,7 @@ func newServer(t *testing.T) *server {
 func (s *server) newUser() db.User {
 	s.t.Helper()
 	name := "t" + strings.ReplaceAll(uuid.NewString(), "-", "")[:16]
-	u, err := s.q.CreateUser(s.t.Context(), db.CreateUserParams{Name: "Ada Lovelace", Username: name, Email: name + "@wisc.edu"})
+	u, err := s.q.CreateUser(s.t.Context(), db.CreateUserParams{Name: "Cooper Flagg", Username: name, Email: name + "@wisc.edu"})
 	if err != nil {
 		s.t.Fatal(err)
 	}
@@ -321,8 +321,8 @@ func TestSignInRefreshAndSignOut(t *testing.T) {
 	b := s.newBrowser()
 
 	// Signed out, they get the sign-in page, which returns to the request.
-	login := b.open(a.authURL(oauth2.SetAuthURLParam("login_hint", "ada@wisc.edu")))
-	if login.Path != loginPage || login.Query().Get("login") != "ada@wisc.edu" || login.Query().Has("again") {
+	login := b.open(a.authURL(oauth2.SetAuthURLParam("login_hint", "cooper@wisc.edu")))
+	if login.Path != loginPage || login.Query().Get("login") != "cooper@wisc.edu" || login.Query().Has("again") {
 		t.Fatalf("sent to %s", login)
 	}
 	b.signIn(s.user)

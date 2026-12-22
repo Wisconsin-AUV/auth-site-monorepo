@@ -52,10 +52,10 @@ func systemEntry(t *testing.T, pool *pgxpool.Pool, action string, u db.User) map
 }
 
 func TestParseCreate(t *testing.T) {
-	want := newUser{profile: auth.Profile{Name: "Bucky Badger", Username: "bucky", Email: "bucky@wisc.edu"}, admin: true}
+	want := newUser{profile: auth.Profile{Name: "Victor Wembanyama", Username: "wemby", Email: "wemby@wisc.edu"}, admin: true}
 	for _, args := range [][]string{
-		{"Bucky@wisc.edu", "--name", "Bucky Badger", "--username", "bucky", "--admin"},
-		{"--name=Bucky Badger", "--admin", "bucky@wisc.edu", "--username=Bucky"},
+		{"Wemby@wisc.edu", "--name", "Victor Wembanyama", "--username", "wemby", "--admin"},
+		{"--name=Victor Wembanyama", "--admin", "wemby@wisc.edu", "--username=Wemby"},
 	} {
 		if got, err := parseCreate(args); err != nil || got != want {
 			t.Errorf("parseCreate(%q) = %+v, %v", args, got, err)
@@ -63,11 +63,11 @@ func TestParseCreate(t *testing.T) {
 	}
 	for _, args := range [][]string{
 		{},
-		{"--name", "Bucky", "--username", "bucky"},
-		{"bucky@wisc.edu", "--username", "bucky"},
-		{"bucky@wisc.edu", "--name", "Bucky"},
-		{"bucky@wisc.edu", "--name", "Bucky", "--username", "bucky", "extra"},
-		{"bucky@wisc.edu", "--name", "Bucky", "--username", "bucky", "--password", "Correct-Horse-9"},
+		{"--name", "Wemby", "--username", "wemby"},
+		{"wemby@wisc.edu", "--username", "wemby"},
+		{"wemby@wisc.edu", "--name", "Wemby"},
+		{"wemby@wisc.edu", "--name", "Wemby", "--username", "wemby", "extra"},
+		{"wemby@wisc.edu", "--name", "Wemby", "--username", "wemby", "--password", "Correct-Horse-9"},
 	} {
 		if got, err := parseCreate(args); err == nil {
 			t.Errorf("parseCreate(%q) = %+v, want an error", args, got)
@@ -79,7 +79,7 @@ func TestCreateUser(t *testing.T) {
 	pool := testPool(t)
 	q := db.New(pool)
 	name := "t" + strings.ReplaceAll(uuid.NewString(), "-", "")[:16]
-	n := newUser{profile: auth.Profile{Name: "Bucky", Username: name, Email: name + "@example.com"}, admin: true}
+	n := newUser{profile: auth.Profile{Name: "Wemby", Username: name, Email: name + "@example.com"}, admin: true}
 	const password = "Correct-Horse-9"
 
 	if _, err := createUser(t.Context(), pool, n, "weak"); err == nil {

@@ -32,22 +32,22 @@ func TestPassword(t *testing.T) {
 }
 
 func TestNormalizeProfile(t *testing.T) {
-	p, err := NormalizeProfile("  Ada Lovelace ", " Ada.L ", " Ada@Wisc.EDU ")
+	p, err := NormalizeProfile("  Cooper Flagg ", " Cooper.F ", " Cooper@Wisc.EDU ")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p != (Profile{Name: "Ada Lovelace", Username: "ada.l", Email: "ada@wisc.edu"}) {
+	if p != (Profile{Name: "Cooper Flagg", Username: "cooper.f", Email: "cooper@wisc.edu"}) {
 		t.Errorf("got %+v", p)
 	}
 
 	for _, tt := range []struct{ name, username, email string }{
-		{"", "ada", "ada@wisc.edu"},
-		{"Ada", "a", "ada@wisc.edu"},
-		{"Ada", "-ada", "ada@wisc.edu"},
-		{"Ada", "ada lovelace", "ada@wisc.edu"},
-		{"Ada", "ada", "ada"},
-		{"Ada", "ada", "ada@localhost"},
-		{"Ada", "ada", "Ada <ada@wisc.edu>"},
+		{"", "cooper", "cooper@wisc.edu"},
+		{"Cooper", "a", "cooper@wisc.edu"},
+		{"Cooper", "-cooper", "cooper@wisc.edu"},
+		{"Cooper", "cooper flagg", "cooper@wisc.edu"},
+		{"Cooper", "cooper", "cooper"},
+		{"Cooper", "cooper", "cooper@localhost"},
+		{"Cooper", "cooper", "Cooper <cooper@wisc.edu>"},
 	} {
 		if _, err := NormalizeProfile(tt.name, tt.username, tt.email); err == nil {
 			t.Errorf("NormalizeProfile(%q, %q, %q) accepted", tt.name, tt.username, tt.email)
@@ -60,12 +60,12 @@ func TestInEmailDomain(t *testing.T) {
 		email, domain string
 		ok            bool
 	}{
-		{"ada@wisc.edu", "wisc.edu", true},
-		{"ada@gmail.com", "wisc.edu", false},
-		{"ada@evilwisc.edu", "wisc.edu", false},
-		{"ada@wisc.edu.evil.com", "wisc.edu", false},
-		{"ada@cs.wisc.edu", "wisc.edu", false},
-		{"ada@gmail.com", "", true},
+		{"cooper@wisc.edu", "wisc.edu", true},
+		{"cooper@gmail.com", "wisc.edu", false},
+		{"cooper@evilwisc.edu", "wisc.edu", false},
+		{"cooper@wisc.edu.evil.com", "wisc.edu", false},
+		{"cooper@cs.wisc.edu", "wisc.edu", false},
+		{"cooper@gmail.com", "", true},
 	} {
 		if got := InEmailDomain(tt.email, tt.domain); got != tt.ok {
 			t.Errorf("InEmailDomain(%q, %q) = %v, want %v", tt.email, tt.domain, got, tt.ok)

@@ -24,7 +24,7 @@ func fakeSlack(t *testing.T, tokenError, teamID string) *Slack {
 			_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "access_token": "xoxp-1"})
 		case "/api/openid.connect.userInfo":
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"ok": true, "sub": "U1", "name": "Bucky",
+				"ok": true, "sub": "U1", "name": "Wemby",
 				"https://slack.com/team_id": teamID, "https://slack.com/team_name": "Wisconsin AUV",
 			})
 		default:

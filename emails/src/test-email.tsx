@@ -27,7 +27,7 @@ export function testEmailText({ username, team, year }: TestEmailProps) {
 }
 
 TestEmail.PreviewProps = {
-  username: 'bucky',
+  username: 'wemby',
   team: 'Wisconsin Autonomous Underwater Vehicles',
   year: '2026',
 } satisfies TestEmailProps

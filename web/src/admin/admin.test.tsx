@@ -15,8 +15,8 @@ import { router } from '@/router'
 
 vi.mock('@/lib/leave', () => ({ leaveTo: vi.fn() }))
 
-const ada = { id: 'ada', name: 'Ada Lovelace', username: 'ada', email: 'ada@wisc.edu' }
-const grace = { id: 'grace', name: 'Grace Hopper', username: 'grace', email: 'grace@wisc.edu' }
+const cooper = { id: 'cooper', name: 'Cooper Flagg', username: 'cooper', email: 'cooper@wisc.edu' }
+const giddey = { id: 'giddey', name: 'Josh Giddey', username: 'giddey', email: 'giddey@wisc.edu' }
 const krill = { id: 'krill', name: 'Krill' }
 const leads = { id: 'leads', name: 'Leads' }
 const software = { id: 'software', name: 'Software' }
@@ -51,12 +51,12 @@ function setup({
   const transport = createRouterTransport(({ service }) => {
     service(AuthService, {
       getSession: () => ({
-        user: { ...ada, admin: true, emailVerified: true },
+        user: { ...cooper, admin: true, emailVerified: true },
         authUrl: 'https://auth.test',
         idUrl: window.location.origin,
       }),
     })
-    service(UserService, { listUsers: () => ({ users: [{ ...ada, admin: true }, grace] }) })
+    service(UserService, { listUsers: () => ({ users: [{ ...cooper, admin: true }, giddey] }) })
     service(SessionService, { listSessions: () => ({}) })
     service(AuditService, { listAuditLog: () => ({}) })
     service(GroupService, {
@@ -87,7 +87,7 @@ function setup({
     service(AccessService, {
       listUserAccess: () => ({ apps: [{ app, access: graceAccess }], groups: [leads] }),
       listAppAccess: () => ({
-        users: [{ user: grace, email: grace.email, access: graceAccess }],
+        users: [{ user: giddey, email: giddey.email, access: graceAccess }],
       }),
       setUserAccess: ({ userId, appId, own }) => {
         if (ownAdminError) {
@@ -165,7 +165,7 @@ describe('admin', () => {
   })
 
   it('gives one person specific roles, but not one the app removed', async () => {
-    await router.navigate('/admin/users/grace')
+    await router.navigate('/admin/users/giddey')
     const { setUserAccess } = setup()
     expect(await screen.findByText('from Leads')).toBeInTheDocument()
     click('button', 'Change access to Krill')
@@ -179,7 +179,7 @@ describe('admin', () => {
     click('button', 'Save')
     await waitFor(() =>
       expect(setUserAccess).toHaveBeenCalledWith({
-        userId: 'grace',
+        userId: 'giddey',
         appId: 'krill',
         own: { allowed: true, roleKeys: ['labeler'] },
       }),
@@ -194,18 +194,18 @@ describe('admin', () => {
     const { setUserAccess } = setup({
       graceAccess: { allowed: true, roles: [viewer], source: AccessSource.OWN },
     })
-    fireEvent.click(await screen.findByRole('button', { name: 'Change access for Grace Hopper' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Change access for Josh Giddey' }))
     // Someone who has a removed role keeps it until it's taken away.
     expect(await screen.findByRole('checkbox', { name: /Viewer/ })).toBeChecked()
     choose('Access', choice)
     click('button', 'Save')
     await waitFor(() =>
-      expect(setUserAccess).toHaveBeenCalledWith({ userId: 'grace', appId: 'krill', own }),
+      expect(setUserAccess).toHaveBeenCalledWith({ userId: 'giddey', appId: 'krill', own }),
     )
   })
 
   it('says why your own admin role can’t be removed', async () => {
-    await router.navigate('/admin/users/ada')
+    await router.navigate('/admin/users/cooper')
     setup({ ownAdminError: true })
     fireEvent.click(await screen.findByRole('button', { name: 'Change access to Krill' }))
     await screen.findByRole('combobox', { name: 'Access' })

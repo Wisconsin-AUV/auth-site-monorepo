@@ -5,7 +5,7 @@ let strength: (p: string) => ReturnType<Awaited<ReturnType<typeof loadChecker>>>
 
 beforeAll(async () => {
   const check = await loadChecker()
-  strength = (p) => check(p, ['ada lovelace', 'ada', 'ada@wisc.edu'])
+  strength = (p) => check(p, ['cooper flagg', 'cooper', 'cooper@wisc.edu'])
 })
 
 describe('checkPassword', () => {
@@ -20,7 +20,7 @@ describe('checkPassword', () => {
     // Each passes the length and character-type rules; only the strength check stops it.
     'Abcabcabc1!',
     'Aaaaaaaa1!',
-    'Ada2026!!',
+    'Cooper2026!!',
   ])('rejects guessable %s', (password) => {
     expect(checkPassword(password, strength).ok).toBe(false)
   })

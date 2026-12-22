@@ -161,7 +161,7 @@ func newFixture(t *testing.T) fixture {
 	}
 
 	name := "t" + strings.ToLower(rand.Text()[:16])
-	if f.user, err = f.q.CreateUser(ctx, db.CreateUserParams{Name: "Ada", Username: name, Email: name + "@wisc.edu"}); err != nil {
+	if f.user, err = f.q.CreateUser(ctx, db.CreateUserParams{Name: "Cooper", Username: name, Email: name + "@wisc.edu"}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = f.q.DeleteUser(context.Background(), f.user.ID) })

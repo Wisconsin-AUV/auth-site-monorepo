@@ -52,7 +52,7 @@ The link expires ${expires}.
 }
 
 Invite.PreviewProps = {
-  inviter: 'Bucky Badger',
+  inviter: 'Victor Wembanyama',
   url: 'https://auth.example.com/register?invite=3q2-7wEAAAA',
   expires: 'on 21 October 2026',
   team: 'Wisconsin Autonomous Underwater Vehicles',
