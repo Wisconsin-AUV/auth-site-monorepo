@@ -1,7 +1,6 @@
 package user
 
 import (
-	"bytes"
 	"context"
 	"errors"
 
@@ -45,9 +44,7 @@ func sessionProto(r db.ListSessionsRow) *authv1.Session {
 
 func (s *SessionService) list(ctx context.Context, userID pgtype.UUID) ([]*authv1.Session, error) {
 	sess, _ := auth.SessionFrom(ctx)
-	// Not nil, which would be NULL and make current NULL too.
-	current := append([]byte{}, sess.TokenHash...)
-	rows, err := s.q.ListSessions(ctx, db.ListSessionsParams{Current: current, UserID: userID})
+	rows, err := s.q.ListSessions(ctx, db.ListSessionsParams{Current: sess.ID, UserID: userID})
 	if err != nil {
 		return nil, rpc.Internal(err, "list sessions")
 	}
@@ -113,12 +110,12 @@ func (s *SessionService) revoke(ctx context.Context, rawID string, owner pgtype.
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := s.q.WithTx(tx)
 
+	if sess, _ := auth.SessionFrom(ctx); sess.ID == id {
+		return errCurrentSession
+	}
 	row, err := q.DeleteSessionByID(ctx, db.DeleteSessionByIDParams{ID: id, UserID: owner})
 	if err != nil {
 		return rpc.DBError(err, "session")
-	}
-	if sess, _ := auth.SessionFrom(ctx); len(sess.TokenHash) > 0 && bytes.Equal(row.TokenHash, sess.TokenHash) {
-		return errCurrentSession
 	}
 	u, err := q.GetUser(ctx, row.UserID)
 	if err != nil {

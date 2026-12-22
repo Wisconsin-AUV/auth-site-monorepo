@@ -283,7 +283,7 @@ func TestEmailOwnerTakesOverAnUnverifiedAccount(t *testing.T) {
 	if _, err := s.SignInWithCode(t.Context(), &authv1.SignInWithCodeRequest{Login: u.Email, Code: mail.code(t, u.Email)}); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := RequestSession(t.Context(), s.q, http.Header{"Cookie": {squatter.String()}}); ok || err != nil {
+	if _, ok, err := (Cookies{}).RequestSession(t.Context(), s.q, http.Header{"Cookie": {squatter.String()}}); ok || err != nil {
 		t.Errorf("their session still works: %v, %v", ok, err)
 	}
 	_, err = s.Login(t.Context(), &authv1.LoginRequest{Login: u.Email, Password: password})

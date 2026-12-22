@@ -2,7 +2,6 @@ package openid
 
 import (
 	"context"
-	"crypto/subtle"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -19,6 +18,7 @@ import (
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	"github.com/zitadel/oidc/v3/pkg/op"
 
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/app"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
 )
 
@@ -136,7 +136,7 @@ func (s *storage) AuthRequestByCode(ctx context.Context, code string) (op.AuthRe
 func (s *storage) DeleteAuthRequest(context.Context, string) error { return nil }
 
 // signIn loads a sign-in that is still good: the session it came from hasn't
-// ended, and the account isn't disabled.
+// ended, and the person can still use the app.
 func (s *storage) signIn(ctx context.Context, id uuid.UUID) (signIn, error) {
 	row, err := s.q.GetAppSession(ctx, id)
 	if err != nil {
@@ -150,6 +150,7 @@ func (s *storage) signIn(ctx context.Context, id uuid.UUID) (signIn, error) {
 		scopes:    row.Scopes,
 		at:        row.SignedInAt.Time,
 		method:    row.Method,
+		roles:     row.Roles,
 	}, nil
 }
 
@@ -379,19 +380,11 @@ func (s *storage) AuthorizeClientIDSecret(ctx context.Context, clientID, secret 
 	if err != nil {
 		return errors.New("unknown client")
 	}
-	hashes, err := s.q.ListAppSecretHashes(ctx, id)
-	if err != nil {
-		return serverError(err, "load secrets")
+	err = app.CheckSecret(ctx, s.q, id, secret)
+	if err != nil && !errors.Is(err, app.ErrWrongSecret) {
+		return serverError(err, "check secret")
 	}
-	got := hashToken(secret)
-	var match int
-	for _, h := range hashes {
-		match |= subtle.ConstantTimeCompare(h, got)
-	}
-	if match != 1 {
-		return errors.New("wrong secret")
-	}
-	return nil
+	return err
 }
 
 // SetUserinfoFromRequest fills in the ID token.
@@ -402,6 +395,7 @@ func (s *storage) SetUserinfoFromRequest(_ context.Context, info *oidc.UserInfo,
 	}
 	info.Subject = in.GetSubject()
 	info.AppendClaims("sid", in.sessionID.String())
+	info.AppendClaims("roles", in.roles)
 	return nil
 }
 

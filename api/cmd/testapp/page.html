@@ -9,12 +9,14 @@
     form { display: inline-flex; gap: 0.5rem; margin-right: 0.5rem; }
     button, input { font: inherit; padding: 0.4rem 0.9rem; }
     pre { padding: 1rem; border: 1px solid #8886; border-radius: 0.5rem; overflow-x: auto; font-size: 0.85rem; }
+    .role { padding: 0.15rem 0.6rem; border-radius: 1rem; background: #0284c71f; }
     [role='status'] { padding: 0.6rem 1rem; border-left: 4px solid #0284c7; background: #0284c71f; }
   </style>
   <h1>Test app</h1>
   {{with .Message}}<p role="status">{{.}}</p>{{end}}
   {{if .SignedIn}}
   <p>Signed in. Access token expires at {{.Expires}}. Refreshes: {{.Refreshes}}.</p>
+  <p>Your roles: {{range .Roles}}<strong class="role">{{.}}</strong> {{else}}none{{end}}</p>
   <form method="post" action="/refresh"><button>Refresh</button></form>
   <form action="/sign-in"><input type="hidden" name="prompt" value="login" /><button>Sign in again</button></form>
   <form method="post" action="/sign-out"><button>Sign out</button></form>

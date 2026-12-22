@@ -17,7 +17,7 @@ import (
 )
 
 var errSelf = connect.NewError(connect.CodeFailedPrecondition,
-	errors.New("you can't remove your own admin access, deactivate, or delete yourself; ask another admin"))
+	errors.New("you can't sign out, deactivate, or delete yourself here; ask another admin"))
 
 // PasswordResetter emails a user a password reset code with the caller's
 // transaction.
@@ -73,50 +73,6 @@ func (s *Service) ListUsers(ctx context.Context, _ *authv1.ListUsersRequest) (*a
 		out[i] = auth.ListedToProto(r)
 	}
 	return &authv1.ListUsersResponse{Users: out}, nil
-}
-
-func (s *Service) UpdateUser(ctx context.Context, req *authv1.UpdateUserRequest) (*authv1.UpdateUserResponse, error) {
-	id, err := target(ctx, req.GetId())
-	if err != nil {
-		return nil, err
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return nil, rpc.Internal(err, "begin")
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	q := s.q.WithTx(tx)
-
-	u, err := q.GetUser(ctx, id)
-	if err != nil {
-		return nil, rpc.DBError(err, "user")
-	}
-	if req.Admin != nil && req.GetAdmin() != u.Admin {
-		if u, err = q.SetUserAdmin(ctx, db.SetUserAdminParams{ID: id, Admin: req.GetAdmin()}); err != nil {
-			return nil, rpc.Internal(err, "set admin")
-		}
-		if err := record(ctx, q, audit.UserAdmin, u, audit.Change(!u.Admin, u.Admin)); err != nil {
-			return nil, err
-		}
-	}
-	if req.Disabled != nil && req.GetDisabled() != u.Disabled {
-		if req.GetDisabled() {
-			u, _, err = deactivate(ctx, q, u)
-		} else {
-			u, err = reactivate(ctx, q, u)
-		}
-		if err != nil {
-			return nil, err
-		}
-	}
-	out, err := auth.ToProto(ctx, q, u)
-	if err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return nil, rpc.Internal(err, "commit")
-	}
-	return &authv1.UpdateUserResponse{User: out}, nil
 }
 
 func (s *Service) SetUserPassword(ctx context.Context, req *authv1.SetUserPasswordRequest) (*authv1.SetUserPasswordResponse, error) {

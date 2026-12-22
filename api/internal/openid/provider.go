@@ -32,7 +32,7 @@ var (
 	responseModes = []string{string(oidc.ResponseModeQuery), string(oidc.ResponseModeFragment), string(oidc.ResponseModeFormPost)}
 	claims        = []string{
 		"iss", "sub", "aud", "azp", "exp", "iat", "auth_time", "amr", "nonce", "sid", "at_hash", "c_hash",
-		"name", "preferred_username", "email", "email_verified",
+		"name", "preferred_username", "email", "email_verified", "roles",
 	}
 )
 
@@ -47,6 +47,7 @@ const (
 	loginPage     = "/login"
 	verifyPage    = "/verify"
 	errorPage     = "/error"
+	noAccessPage  = "/no-access"
 	signOutPage   = "/sign-out"
 	signedOutPage = "/signed-out"
 )
@@ -238,7 +239,7 @@ func (p *Provider) resume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req := authRequest{row: row}
-	sess, signedIn, err := auth.RequestSession(ctx, p.q, r.Header)
+	sess, signedIn, err := p.opts.Cookies.RequestSession(ctx, p.q, r.Header)
 	if err != nil {
 		fail("load session", err)
 		return
@@ -254,8 +255,23 @@ func (p *Provider) resume(w http.ResponseWriter, r *http.Request) {
 	rightPerson := !row.UserHint.Valid || sess.User.ID == uuid.UUID(row.UserHint.Bytes)
 	recent := !row.SignedInAfter.Valid || !sess.SignedInAt.Before(row.SignedInAfter.Time)
 	verified := sess.User.EmailVerifiedAt.Valid || !p.opts.RequireVerifiedEmail()
+	next := url.Values{"next": {continueURL(id.String())}}
 	switch {
 	case signedIn && rightPerson && recent && verified:
+		access, err := p.q.GetAccess(ctx, db.GetAccessParams{AppID: row.AppID, UserID: sess.User.ID})
+		if err != nil {
+			fail("check access", err)
+			return
+		}
+		if !access.Allowed {
+			if row.Silent {
+				refuse(oidc.ErrAccessDenied().WithDescription("this account can't use the app"))
+				return
+			}
+			// The request stays open in case they have another account.
+			http.Redirect(w, r, noAccessPage+"?"+next.Encode(), http.StatusSeeOther)
+			return
+		}
 		done, err := p.finish(ctx, req, sess)
 		if errors.Is(err, pgx.ErrNoRows) {
 			expired()
@@ -274,16 +290,15 @@ func (p *Provider) resume(w http.ResponseWriter, r *http.Request) {
 		// Asking again would only go around in circles.
 		refuse(oidc.ErrLoginRequired().WithDescription("someone else signed in"))
 	case signedIn && rightPerson && recent:
-		http.Redirect(w, r, verifyPage+"?"+url.Values{"next": {continueURL(id.String())}}.Encode(), http.StatusSeeOther)
+		http.Redirect(w, r, verifyPage+"?"+next.Encode(), http.StatusSeeOther)
 	default:
-		q := url.Values{"next": {continueURL(id.String())}}
 		if row.LoginHint != "" {
-			q.Set("login", row.LoginHint)
+			next.Set("login", row.LoginHint)
 		}
 		if signedIn {
-			q.Set("again", "1")
+			next.Set("again", "1")
 		}
-		http.Redirect(w, r, loginPage+"?"+q.Encode(), http.StatusSeeOther)
+		http.Redirect(w, r, loginPage+"?"+next.Encode(), http.StatusSeeOther)
 	}
 }
 
@@ -418,6 +433,7 @@ func (p *Provider) userinfo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	info := &oidc.UserInfo{Subject: row.User.ID.String()}
+	info.AppendClaims("roles", row.Roles)
 	if slices.Contains(row.Scopes, oidc.ScopeProfile) {
 		info.Name = row.User.Name
 		info.PreferredUsername = row.User.Username
@@ -460,7 +476,7 @@ func (p *Provider) endSession(w http.ResponseWriter, r *http.Request) {
 		fail(err)
 		return
 	}
-	sess, signedIn, err := auth.RequestSession(ctx, p.q, r.Header)
+	sess, signedIn, err := p.opts.Cookies.RequestSession(ctx, p.q, r.Header)
 	if err != nil {
 		fail(err)
 		return
@@ -477,11 +493,11 @@ func (p *Provider) endSession(w http.ResponseWriter, r *http.Request) {
 
 	// The browser may have a newer session than the one the app signed in with.
 	if signedIn && sess.User.ID.String() == req.UserID {
-		if err := p.q.DeleteSession(ctx, sess.TokenHash); err != nil {
+		if err := p.q.DeleteSession(ctx, sess.ID); err != nil {
 			fail(err)
 			return
 		}
-		http.SetCookie(w, p.opts.Cookies.Clear())
+		http.SetCookie(w, p.opts.Cookies.Clear(ctx))
 	}
 	sid, err := uuid.Parse(req.IDTokenHintClaims.SessionID)
 	if err != nil {

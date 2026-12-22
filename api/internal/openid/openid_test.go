@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/oauth2"
 
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/app"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
 )
@@ -106,19 +108,19 @@ func (s *server) exec(sql string, args ...any) {
 	}
 }
 
-// app is a connected app, using a client library that isn't the one the
+// testApp is a connected app, using a client library that isn't the one the
 // provider is built on.
-type app struct {
+type testApp struct {
 	*server
 	oauth2.Config
 	provider *oidc.Provider
 }
 
-func (s *server) newApp(pkce bool) app {
+func (s *server) newApp(pkce bool) testApp {
 	s.t.Helper()
-	row, secret, err := CreateApp(s.t.Context(), s.pool, NewApp{
+	row, secret, err := app.Create(s.t.Context(), s.pool, app.Settings{
 		Name: "Krill", SignInURIs: []string{callback}, SignOutURIs: []string{signedOut}, RequirePKCE: pkce,
-	})
+	}, true)
 	if err != nil {
 		s.t.Fatal(err)
 	}
@@ -133,7 +135,7 @@ func (s *server) newApp(pkce bool) app {
 	endpoint := provider.Endpoint()
 	// Left to work this out, the client retries errors and hides them.
 	endpoint.AuthStyle = oauth2.AuthStyleInHeader
-	return app{server: s, provider: provider, Config: oauth2.Config{
+	return testApp{server: s, provider: provider, Config: oauth2.Config{
 		ClientID:     row.ID.String(),
 		ClientSecret: secret,
 		Endpoint:     endpoint,
@@ -168,7 +170,7 @@ func (b browser) signIn(u db.User) {
 	for _, c := range b.client.Jar.Cookies(base) {
 		h.Add("Cookie", c.String())
 	}
-	old, ok, err := auth.RequestSession(ctx, b.q, h)
+	old, ok, err := (auth.Cookies{}).RequestSession(ctx, b.q, h)
 	if err != nil {
 		b.t.Fatal(err)
 	}
@@ -230,11 +232,11 @@ func (b browser) open(to string) *url.URL {
 
 const verifier = "a-verifier-that-is-long-enough-to-be-allowed-by-the-spec"
 
-func (a app) authURL(opts ...oauth2.AuthCodeOption) string {
+func (a testApp) authURL(opts ...oauth2.AuthCodeOption) string {
 	return a.AuthCodeURL("state-1", append([]oauth2.AuthCodeOption{oauth2.S256ChallengeOption(verifier), oidc.Nonce("nonce-1")}, opts...)...)
 }
 
-func (a app) code(b browser, opts ...oauth2.AuthCodeOption) string {
+func (a testApp) code(b browser, opts ...oauth2.AuthCodeOption) string {
 	a.t.Helper()
 	back := b.open(a.authURL(opts...))
 	code := back.Query().Get("code")
@@ -244,12 +246,12 @@ func (a app) code(b browser, opts ...oauth2.AuthCodeOption) string {
 	return code
 }
 
-func (a app) exchange(code string) (*oauth2.Token, error) {
+func (a testApp) exchange(code string) (*oauth2.Token, error) {
 	return a.Exchange(a.t.Context(), code, oauth2.VerifierOption(verifier))
 }
 
 // tokens signs in to the app in a new browser.
-func (a app) tokens() *oauth2.Token {
+func (a testApp) tokens() *oauth2.Token {
 	a.t.Helper()
 	b := a.newBrowser()
 	b.signIn(a.user)
@@ -260,11 +262,11 @@ func (a app) tokens() *oauth2.Token {
 	return tok
 }
 
-func (a app) refresh(token string) (*oauth2.Token, error) {
+func (a testApp) refresh(token string) (*oauth2.Token, error) {
 	return a.TokenSource(a.t.Context(), &oauth2.Token{RefreshToken: token}).Token()
 }
 
-func (a app) mustRefresh(token string) *oauth2.Token {
+func (a testApp) mustRefresh(token string) *oauth2.Token {
 	a.t.Helper()
 	tok, err := a.refresh(token)
 	if err != nil {
@@ -273,20 +275,20 @@ func (a app) mustRefresh(token string) *oauth2.Token {
 	return tok
 }
 
-func (a app) userInfo(tok *oauth2.Token) (*oidc.UserInfo, error) {
+func (a testApp) userInfo(tok *oauth2.Token) (*oidc.UserInfo, error) {
 	return a.provider.UserInfo(a.t.Context(), oauth2.StaticTokenSource(tok))
 }
 
 // wantWorking and wantEnded check every token from a sign-in. wantWorking
 // leaves the refresh token alone, since using it would replace it.
-func (a app) wantWorking(tok *oauth2.Token) {
+func (a testApp) wantWorking(tok *oauth2.Token) {
 	a.t.Helper()
 	if _, err := a.userInfo(tok); err != nil {
 		a.t.Errorf("access token stopped working: %v", err)
 	}
 }
 
-func (a app) wantEnded(tok *oauth2.Token) {
+func (a testApp) wantEnded(tok *oauth2.Token) {
 	a.t.Helper()
 	if _, err := a.userInfo(tok); err == nil {
 		a.t.Error("access token still works")
@@ -295,7 +297,7 @@ func (a app) wantEnded(tok *oauth2.Token) {
 	a.wantRefused(err, "invalid_grant")
 }
 
-func (a app) wantRefused(err error, code string) {
+func (a testApp) wantRefused(err error, code string) {
 	a.t.Helper()
 	var re *oauth2.RetrieveError
 	if !errors.As(err, &re) || re.ErrorCode != code {
@@ -303,7 +305,7 @@ func (a app) wantRefused(err error, code string) {
 	}
 }
 
-func (a app) idToken(tok *oauth2.Token) (*oidc.IDToken, string) {
+func (a testApp) idToken(tok *oauth2.Token) (*oidc.IDToken, string) {
 	a.t.Helper()
 	raw, _ := tok.Extra("id_token").(string)
 	id, err := a.provider.Verifier(&oidc.Config{ClientID: a.ClientID}).Verify(a.t.Context(), raw)
@@ -679,7 +681,7 @@ func (s *server) form(path string, form url.Values) *http.Request {
 	return req
 }
 
-func (a app) revoke(token string, extra ...string) int {
+func (a testApp) revoke(token string, extra ...string) int {
 	a.t.Helper()
 	form := url.Values{"token": {token}}
 	if len(extra) == 2 {
@@ -935,24 +937,89 @@ func TestSigningKeysAreSealed(t *testing.T) {
 	}
 }
 
-func TestCheckRedirectURI(t *testing.T) {
-	for uri, ok := range map[string]bool{
-		"https://krill.example.com/callback":      true,
-		"https://krill.example.com/callback?x=1":  true,
-		"http://localhost:3002/callback":          true,
-		"http://127.0.0.1/callback":               true,
-		"http://krill.example.com/callback":       false,
-		"http://localhost.evil.example/callback":  false,
-		"https://*.example.com/callback":          false,
-		"https://krill.example.com/callback#x":    false,
-		"https://krill.example.com@evil.example/": false,
-		"krill://callback":                        false,
-		"javascript:alert(1)":                     false,
-		"/callback":                               false,
-		"":                                        false,
-	} {
-		if err := checkRedirectURI(uri); (err == nil) != ok {
-			t.Errorf("%q: err = %v", uri, err)
+func (a testApp) setAccess(u db.User, allowed bool, roles ...string) {
+	a.t.Helper()
+	id := uuid.MustParse(a.ClientID)
+	ctx := a.t.Context()
+	if err := a.q.DeleteUserAccess(ctx, db.DeleteUserAccessParams{AppID: id, UserID: u.ID}); err != nil {
+		a.t.Fatal(err)
+	}
+	if err := a.q.SaveUserAccess(ctx, db.SaveUserAccessParams{AppID: id, UserID: u.ID, Allowed: allowed}); err != nil {
+		a.t.Fatal(err)
+	}
+	for i, key := range roles {
+		if err := a.q.SaveAppRole(ctx, db.SaveAppRoleParams{AppID: id, Key: key, Label: key, Permissions: []string{}, Position: int32(i)}); err != nil {
+			a.t.Fatal(err)
+		}
+		if err := a.q.AddUserRole(ctx, db.AddUserRoleParams{AppID: id, UserID: u.ID, Role: key}); err != nil {
+			a.t.Fatal(err)
 		}
 	}
+}
+
+// wantRoles checks both places an app can read them.
+func (a testApp) wantRoles(tok *oauth2.Token, want ...string) {
+	a.t.Helper()
+	id, _ := a.idToken(tok)
+	info, err := a.userInfo(tok)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	for from, read := range map[string]func(any) error{"ID token": id.Claims, "userinfo": info.Claims} {
+		var claims struct {
+			Roles []string `json:"roles"`
+		}
+		if err := read(&claims); err != nil {
+			a.t.Fatal(err)
+		}
+		// Never null, which apps would have to handle apart from an empty list.
+		if claims.Roles == nil || !slices.Equal(claims.Roles, want) {
+			a.t.Errorf("roles in the %s = %#v, want %q", from, claims.Roles, want)
+		}
+	}
+}
+
+func TestAppGetsRoles(t *testing.T) {
+	a := newServer(t).newApp(true)
+	a.wantRoles(a.tokens())
+	a.setAccess(a.user, true, "labeler", "admin")
+	tok := a.tokens()
+	a.wantRoles(tok, "labeler", "admin")
+
+	// A change reaches the app the next time it refreshes.
+	a.setAccess(a.user, true, "labeler")
+	a.wantRoles(a.mustRefresh(tok.RefreshToken), "labeler")
+}
+
+func TestNoAccess(t *testing.T) {
+	a := newServer(t).newApp(true)
+	b := a.newBrowser()
+	b.signIn(a.user)
+	a.setAccess(a.user, false)
+
+	page := b.open(a.authURL())
+	if page.Path != noAccessPage {
+		t.Fatalf("sent to %s", page)
+	}
+	if back := b.open(a.authURL(oauth2.SetAuthURLParam("prompt", "none"))); back.Query().Get("error") != "access_denied" {
+		t.Errorf("silent sign-in: sent to %s", back)
+	}
+
+	// Another account can carry on with the same request.
+	b.signIn(a.newUser())
+	if back := b.open(a.url + page.Query().Get("next")); back.Query().Get("code") == "" {
+		t.Errorf("another account: sent to %s", back)
+	}
+}
+
+func TestLosingAccessEndsTokens(t *testing.T) {
+	a := newServer(t).newApp(true)
+	tok := a.tokens()
+	b := a.newBrowser()
+	b.signIn(a.user)
+	code := a.code(b)
+	a.setAccess(a.user, false)
+	a.wantEnded(tok)
+	_, err := a.exchange(code)
+	a.wantRefused(err, "invalid_grant")
 }

@@ -9,6 +9,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const addAppRedirectURI = `-- name: AddAppRedirectURI :exec
@@ -26,8 +27,8 @@ func (q *Queries) AddAppRedirectURI(ctx context.Context, arg AddAppRedirectURIPa
 	return err
 }
 
-const addAppSecret = `-- name: AddAppSecret :exec
-INSERT INTO app_secrets (app_id, secret_hash) VALUES ($1, $2)
+const addAppSecret = `-- name: AddAppSecret :one
+INSERT INTO app_secrets (app_id, secret_hash) VALUES ($1, $2) RETURNING id, created_at
 `
 
 type AddAppSecretParams struct {
@@ -35,36 +36,102 @@ type AddAppSecretParams struct {
 	SecretHash []byte    `json:"secret_hash"`
 }
 
-func (q *Queries) AddAppSecret(ctx context.Context, arg AddAppSecretParams) error {
-	_, err := q.db.Exec(ctx, addAppSecret, arg.AppID, arg.SecretHash)
-	return err
+type AddAppSecretRow struct {
+	ID        uuid.UUID          `json:"id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) AddAppSecret(ctx context.Context, arg AddAppSecretParams) (AddAppSecretRow, error) {
+	row := q.db.QueryRow(ctx, addAppSecret, arg.AppID, arg.SecretHash)
+	var i AddAppSecretRow
+	err := row.Scan(&i.ID, &i.CreatedAt)
+	return i, err
 }
 
 const createApp = `-- name: CreateApp :one
-INSERT INTO apps (name, require_pkce) VALUES ($1, $2) RETURNING id, name, require_pkce, created_at
+INSERT INTO apps (name, url, icon, require_pkce, open) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, require_pkce, created_at, icon, url, open, default_role, roles_sent_at, internal
 `
 
 type CreateAppParams struct {
 	Name        string `json:"name"`
+	Url         string `json:"url"`
+	Icon        string `json:"icon"`
 	RequirePkce bool   `json:"require_pkce"`
+	Open        bool   `json:"open"`
 }
 
 func (q *Queries) CreateApp(ctx context.Context, arg CreateAppParams) (App, error) {
-	row := q.db.QueryRow(ctx, createApp, arg.Name, arg.RequirePkce)
+	row := q.db.QueryRow(ctx, createApp,
+		arg.Name,
+		arg.Url,
+		arg.Icon,
+		arg.RequirePkce,
+		arg.Open,
+	)
 	var i App
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
 		&i.RequirePkce,
 		&i.CreatedAt,
+		&i.Icon,
+		&i.Url,
+		&i.Open,
+		&i.DefaultRole,
+		&i.RolesSentAt,
+		&i.Internal,
 	)
 	return i, err
 }
 
+const deleteApp = `-- name: DeleteApp :exec
+DELETE FROM apps WHERE id = $1
+`
+
+func (q *Queries) DeleteApp(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteApp, id)
+	return err
+}
+
+const deleteAppRedirectURIs = `-- name: DeleteAppRedirectURIs :exec
+DELETE FROM app_redirect_uris WHERE app_id = $1
+`
+
+func (q *Queries) DeleteAppRedirectURIs(ctx context.Context, appID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteAppRedirectURIs, appID)
+	return err
+}
+
+const deleteAppSecret = `-- name: DeleteAppSecret :execrows
+DELETE FROM app_secrets WHERE app_id = $1 AND id = $2
+`
+
+type DeleteAppSecretParams struct {
+	AppID uuid.UUID `json:"app_id"`
+	ID    uuid.UUID `json:"id"`
+}
+
+func (q *Queries) DeleteAppSecret(ctx context.Context, arg DeleteAppSecretParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAppSecret, arg.AppID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteAppSecrets = `-- name: DeleteAppSecrets :exec
+DELETE FROM app_secrets WHERE app_id = $1
+`
+
+func (q *Queries) DeleteAppSecrets(ctx context.Context, appID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteAppSecrets, appID)
+	return err
+}
+
 const getApp = `-- name: GetApp :one
-SELECT a.id, a.name, a.require_pkce, a.created_at,
-    ARRAY(SELECT uri FROM app_redirect_uris WHERE app_id = a.id AND kind = 'sign_in')::text[] AS sign_in_uris,
-    ARRAY(SELECT uri FROM app_redirect_uris WHERE app_id = a.id AND kind = 'sign_out')::text[] AS sign_out_uris
+SELECT a.id, a.name, a.require_pkce, a.created_at, a.icon, a.url, a.open, a.default_role, a.roles_sent_at, a.internal,
+    ARRAY(SELECT uri FROM app_redirect_uris WHERE app_id = a.id AND kind = 'sign_in' ORDER BY uri)::text[] AS sign_in_uris,
+    ARRAY(SELECT uri FROM app_redirect_uris WHERE app_id = a.id AND kind = 'sign_out' ORDER BY uri)::text[] AS sign_out_uris
 FROM apps a
 WHERE a.id = $1
 `
@@ -83,10 +150,54 @@ func (q *Queries) GetApp(ctx context.Context, id uuid.UUID) (GetAppRow, error) {
 		&i.App.Name,
 		&i.App.RequirePkce,
 		&i.App.CreatedAt,
+		&i.App.Icon,
+		&i.App.Url,
+		&i.App.Open,
+		&i.App.DefaultRole,
+		&i.App.RolesSentAt,
+		&i.App.Internal,
 		&i.SignInUris,
 		&i.SignOutUris,
 	)
 	return i, err
+}
+
+const listAppRoles = `-- name: ListAppRoles :many
+SELECT r.app_id, r.key, r.label, r.permissions, r.position, r.removed_at FROM app_roles r
+JOIN apps a ON a.id = r.app_id
+WHERE ($1::uuid IS NULL OR r.app_id = $1::uuid)
+    AND (r.removed_at IS NULL OR r.key = a.default_role
+        OR EXISTS (SELECT 1 FROM app_user_roles ur WHERE ur.app_id = r.app_id AND ur.role = r.key)
+        OR EXISTS (SELECT 1 FROM app_group_access ga WHERE ga.app_id = r.app_id AND ga.role = r.key))
+ORDER BY r.app_id, r.removed_at IS NOT NULL, r.position, r.key
+`
+
+// Leaves out a removed role once nobody has it.
+func (q *Queries) ListAppRoles(ctx context.Context, appID pgtype.UUID) ([]AppRole, error) {
+	rows, err := q.db.Query(ctx, listAppRoles, appID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AppRole
+	for rows.Next() {
+		var i AppRole
+		if err := rows.Scan(
+			&i.AppID,
+			&i.Key,
+			&i.Label,
+			&i.Permissions,
+			&i.Position,
+			&i.RemovedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listAppSecretHashes = `-- name: ListAppSecretHashes :many
@@ -111,4 +222,227 @@ func (q *Queries) ListAppSecretHashes(ctx context.Context, appID uuid.UUID) ([][
 		return nil, err
 	}
 	return items, nil
+}
+
+const listAppSecrets = `-- name: ListAppSecrets :many
+SELECT id, created_at FROM app_secrets WHERE app_id = $1 ORDER BY created_at, id
+`
+
+type ListAppSecretsRow struct {
+	ID        uuid.UUID          `json:"id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ListAppSecrets(ctx context.Context, appID uuid.UUID) ([]ListAppSecretsRow, error) {
+	rows, err := q.db.Query(ctx, listAppSecrets, appID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAppSecretsRow
+	for rows.Next() {
+		var i ListAppSecretsRow
+		if err := rows.Scan(&i.ID, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listApps = `-- name: ListApps :many
+SELECT a.id, a.name, a.require_pkce, a.created_at, a.icon, a.url, a.open, a.default_role, a.roles_sent_at, a.internal,
+    (SELECT count(*) FROM app_access x WHERE x.app_id = a.id AND x.allowed)::int AS user_count,
+    (SELECT count(*) FROM app_roles r WHERE r.app_id = a.id AND r.removed_at IS NULL)::int AS role_count
+FROM apps a
+ORDER BY a.internal, lower(a.name), a.id
+`
+
+type ListAppsRow struct {
+	App       App   `json:"app"`
+	UserCount int32 `json:"user_count"`
+	RoleCount int32 `json:"role_count"`
+}
+
+func (q *Queries) ListApps(ctx context.Context) ([]ListAppsRow, error) {
+	rows, err := q.db.Query(ctx, listApps)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAppsRow
+	for rows.Next() {
+		var i ListAppsRow
+		if err := rows.Scan(
+			&i.App.ID,
+			&i.App.Name,
+			&i.App.RequirePkce,
+			&i.App.CreatedAt,
+			&i.App.Icon,
+			&i.App.Url,
+			&i.App.Open,
+			&i.App.DefaultRole,
+			&i.App.RolesSentAt,
+			&i.App.Internal,
+			&i.UserCount,
+			&i.RoleCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockApp = `-- name: LockApp :one
+SELECT id, name, require_pkce, created_at, icon, url, open, default_role, roles_sent_at, internal FROM apps WHERE id = $1 FOR NO KEY UPDATE
+`
+
+// Changes to an app's roles and to who has them take this first, so a role
+// can't be removed while it is being given.
+func (q *Queries) LockApp(ctx context.Context, id uuid.UUID) (App, error) {
+	row := q.db.QueryRow(ctx, lockApp, id)
+	var i App
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.RequirePkce,
+		&i.CreatedAt,
+		&i.Icon,
+		&i.Url,
+		&i.Open,
+		&i.DefaultRole,
+		&i.RolesSentAt,
+		&i.Internal,
+	)
+	return i, err
+}
+
+const lockInternalApp = `-- name: LockInternalApp :one
+SELECT id, name, require_pkce, created_at, icon, url, open, default_role, roles_sent_at, internal FROM apps WHERE internal FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockInternalApp(ctx context.Context) (App, error) {
+	row := q.db.QueryRow(ctx, lockInternalApp)
+	var i App
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.RequirePkce,
+		&i.CreatedAt,
+		&i.Icon,
+		&i.Url,
+		&i.Open,
+		&i.DefaultRole,
+		&i.RolesSentAt,
+		&i.Internal,
+	)
+	return i, err
+}
+
+const markAppRolesSent = `-- name: MarkAppRolesSent :exec
+UPDATE apps SET roles_sent_at = now() WHERE id = $1
+`
+
+func (q *Queries) MarkAppRolesSent(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, markAppRolesSent, id)
+	return err
+}
+
+const removeAppRoles = `-- name: RemoveAppRoles :exec
+UPDATE app_roles SET removed_at = now()
+WHERE app_id = $1 AND removed_at IS NULL AND NOT key = ANY($2::text[])
+`
+
+type RemoveAppRolesParams struct {
+	AppID uuid.UUID `json:"app_id"`
+	Keys  []string  `json:"keys"`
+}
+
+// Removes every role that isn't in keys.
+func (q *Queries) RemoveAppRoles(ctx context.Context, arg RemoveAppRolesParams) error {
+	_, err := q.db.Exec(ctx, removeAppRoles, arg.AppID, arg.Keys)
+	return err
+}
+
+const saveAppRole = `-- name: SaveAppRole :exec
+INSERT INTO app_roles (app_id, key, label, permissions, position) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (app_id, key) DO UPDATE
+SET label = excluded.label, permissions = excluded.permissions, position = excluded.position, removed_at = NULL
+`
+
+type SaveAppRoleParams struct {
+	AppID       uuid.UUID `json:"app_id"`
+	Key         string    `json:"key"`
+	Label       string    `json:"label"`
+	Permissions []string  `json:"permissions"`
+	Position    int32     `json:"position"`
+}
+
+func (q *Queries) SaveAppRole(ctx context.Context, arg SaveAppRoleParams) error {
+	_, err := q.db.Exec(ctx, saveAppRole,
+		arg.AppID,
+		arg.Key,
+		arg.Label,
+		arg.Permissions,
+		arg.Position,
+	)
+	return err
+}
+
+const setAppOpen = `-- name: SetAppOpen :exec
+UPDATE apps SET open = $2, default_role = $3 WHERE id = $1
+`
+
+type SetAppOpenParams struct {
+	ID          uuid.UUID   `json:"id"`
+	Open        bool        `json:"open"`
+	DefaultRole pgtype.Text `json:"default_role"`
+}
+
+func (q *Queries) SetAppOpen(ctx context.Context, arg SetAppOpenParams) error {
+	_, err := q.db.Exec(ctx, setAppOpen, arg.ID, arg.Open, arg.DefaultRole)
+	return err
+}
+
+const updateApp = `-- name: UpdateApp :one
+UPDATE apps SET name = $2, url = $3, icon = $4, require_pkce = $5 WHERE id = $1 RETURNING id, name, require_pkce, created_at, icon, url, open, default_role, roles_sent_at, internal
+`
+
+type UpdateAppParams struct {
+	ID          uuid.UUID `json:"id"`
+	Name        string    `json:"name"`
+	Url         string    `json:"url"`
+	Icon        string    `json:"icon"`
+	RequirePkce bool      `json:"require_pkce"`
+}
+
+func (q *Queries) UpdateApp(ctx context.Context, arg UpdateAppParams) (App, error) {
+	row := q.db.QueryRow(ctx, updateApp,
+		arg.ID,
+		arg.Name,
+		arg.Url,
+		arg.Icon,
+		arg.RequirePkce,
+	)
+	var i App
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.RequirePkce,
+		&i.CreatedAt,
+		&i.Icon,
+		&i.Url,
+		&i.Open,
+		&i.DefaultRole,
+		&i.RolesSentAt,
+		&i.Internal,
+	)
+	return i, err
 }

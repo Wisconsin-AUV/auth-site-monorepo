@@ -21,14 +21,18 @@ import (
 	"github.com/riverqueue/river/rivermigrate"
 
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1/authv1connect"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/access"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/admin"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/app"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/audit"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/backup"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/config"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/email"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/group"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/health"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/idsite"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/invite"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/logs"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/openid"
@@ -174,17 +178,23 @@ func run() error {
 
 	rpcOpts := connect.WithInterceptors(
 		rpc.ErrorInterceptor{},
-		auth.NewInterceptor(auth.LookupSessions(db.New(pool))).
+		auth.NewInterceptor(auth.LookupSessions(db.New(pool)), cookies).
 			RequireVerifiedEmail(func() bool { return live.Load().auth.RequireVerifiedEmail }).
 			TrustClientIPHeader(func() string { return live.Load().cfg.ClientIPHeader }),
 	)
-	mux := http.NewServeMux()
-	mux.Handle(authv1connect.NewHealthServiceHandler(health.NewService(version), rpcOpts))
+	signInMux, accountMux := http.NewServeMux(), http.NewServeMux()
+	// The interceptor decides which site may use which procedure.
+	handle := func(path string, h http.Handler) {
+		signInMux.Handle(path, h)
+		accountMux.Handle(path, h)
+	}
+	handle(authv1connect.NewHealthServiceHandler(health.NewService(version), rpcOpts))
 	authService := auth.NewService(pool, func() auth.Options { return live.Load().auth })
-	mux.Handle(authv1connect.NewAuthServiceHandler(authService, rpcOpts))
+	handle(authv1connect.NewAuthServiceHandler(authService, rpcOpts))
 	slack := auth.NewSlack(pool, func() auth.SlackConfig { return live.Load().slack }, cookies)
-	mux.HandleFunc("GET /auth/slack/login", slack.Login)
-	mux.HandleFunc("GET /auth/slack/callback", slack.Callback)
+	signInMux.HandleFunc("GET /auth/slack/login", slack.Login)
+	signInMux.HandleFunc("GET /auth/slack/callback", slack.Callback)
+	signInMux.HandleFunc("PUT /api/app/roles", app.RolesHandler(pool))
 	provider, err := openid.New(ctx, pool, openid.Options{
 		Issuer:               cfg.PublicURL,
 		EncryptionKey:        cfg.EncryptionKey,
@@ -194,33 +204,46 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	provider.Register(mux)
+	provider.Register(signInMux)
+	accounts, err := idsite.New(ctx, pool, idsite.Options{
+		SignInURL: cfg.PublicURL, AccountURL: cfg.IDURL, Cookies: cookies, SignIn: signInMux,
+	})
+	if err != nil {
+		return err
+	}
+	accounts.Register(accountMux)
 	mailer := func() email.Sender { return live.Load().auth.Mailer }
-	mux.Handle(authv1connect.NewUserServiceHandler(user.NewService(pool, authService), rpcOpts))
-	mux.Handle(authv1connect.NewSessionServiceHandler(user.NewSessionService(pool), rpcOpts))
-	mux.Handle(authv1connect.NewInviteServiceHandler(invite.NewService(pool, func() invite.Options {
+	handle(authv1connect.NewUserServiceHandler(user.NewService(pool, authService), rpcOpts))
+	handle(authv1connect.NewSessionServiceHandler(user.NewSessionService(pool), rpcOpts))
+	handle(authv1connect.NewInviteServiceHandler(invite.NewService(pool, func() invite.Options {
 		rt := live.Load()
 		return invite.Options{Mailer: rt.auth.Mailer, PublicURL: cfg.PublicURL, TeamName: rt.cfg.TeamName}
 	}), rpcOpts))
-	mux.Handle(authv1connect.NewAuditServiceHandler(audit.NewService(pool), rpcOpts))
-	mux.Handle(authv1connect.NewAdminServiceHandler(admin.NewService(settingsStore, mailer), rpcOpts))
-	mux.Handle(authv1connect.NewSettingsCheckServiceHandler(admin.NewSettingsCheck(slack, settingsStore, mailer), rpcOpts))
-	mux.Handle(authv1connect.NewDatabaseServiceHandler(backup.NewService(pool, store, jobs, liveConfig), rpcOpts))
+	handle(authv1connect.NewAppServiceHandler(app.NewService(pool, cfg.PublicURL), rpcOpts))
+	handle(authv1connect.NewGroupServiceHandler(group.NewService(pool), rpcOpts))
+	handle(authv1connect.NewAccessServiceHandler(access.NewService(pool), rpcOpts))
+	handle(authv1connect.NewAuditServiceHandler(audit.NewService(pool), rpcOpts))
+	handle(authv1connect.NewAdminServiceHandler(admin.NewService(settingsStore, mailer), rpcOpts))
+	handle(authv1connect.NewSettingsCheckServiceHandler(admin.NewSettingsCheck(slack, settingsStore, mailer), rpcOpts))
+	handle(authv1connect.NewDatabaseServiceHandler(backup.NewService(pool, store, jobs, liveConfig), rpcOpts))
 	if cfg.WebDir != "" {
 		// No method in the pattern: "GET /" would conflict with the RPC routes.
-		mux.Handle("/", web.Handler(cfg.WebDir))
+		handle("/", web.Handler(cfg.WebDir))
 	}
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+	sites, err := auth.Sites(cfg.PublicURL, cfg.IDURL, signInMux, accountMux, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := pool.Ping(r.Context()); err != nil {
 			http.Error(w, "database unreachable", http.StatusServiceUnavailable)
 			return
 		}
 		_, _ = w.Write([]byte(version))
-	})
+	}))
+	if err != nil {
+		return err
+	}
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           mux,
+		Handler:           sites,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
@@ -267,6 +290,8 @@ func newRuntime(cfg config.Config, cookies auth.Cookies) *runtime {
 		cfg: cfg,
 		auth: auth.Options{
 			Cookies:              cookies,
+			SignInURL:            cfg.PublicURL,
+			AccountURL:           cfg.IDURL,
 			AllowSignup:          cfg.AllowSignup,
 			SignupEmailDomain:    signupDomain,
 			RequireVerifiedEmail: cfg.EmailVerification == config.VerifyCode,
@@ -280,6 +305,7 @@ func newRuntime(cfg config.Config, cookies auth.Cookies) *runtime {
 			ClientSecret: cfg.SlackClientSecret,
 			TeamID:       cfg.SlackTeamID,
 			PublicURL:    cfg.PublicURL,
+			AccountURL:   cfg.IDURL,
 
 			ClientIPHeader: cfg.ClientIPHeader,
 		},

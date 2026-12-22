@@ -4,6 +4,7 @@
 package audit
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -16,16 +17,28 @@ import (
 
 const (
 	AppCreate           = "app.create"
+	AppDelete           = "app.delete"
+	AppOpen             = "app.open"
+	AppRoles            = "app.roles"
+	AppSecretAdd        = "app.secret_add"    //nolint:gosec // the name of an action
+	AppSecretRemove     = "app.secret_remove" //nolint:gosec // the name of an action
+	AppUpdate           = "app.update"
 	ApprovedEmailAdd    = "approved_email.add"
 	ApprovedEmailRemove = "approved_email.remove"
 	BackupCreate        = "backup.create"
 	BackupDownload      = "backup.download"
 	BackupDelete        = "backup.delete"
+	GroupAccess         = "group.access"
+	GroupCreate         = "group.create"
+	GroupDelete         = "group.delete"
+	GroupMemberAdd      = "group.member_add"
+	GroupMemberRemove   = "group.member_remove"
+	GroupUpdate         = "group.update"
 	InviteCreate        = "invite.create"
 	InviteRevoke        = "invite.revoke"
 	SessionRevoke       = "session.revoke"
 	SettingUpdate       = "setting.update"
-	UserAdmin           = "user.admin"
+	UserAccess          = "user.access"
 	UserCreate          = "user.create"
 	UserDelete          = "user.delete"
 	UserDisable         = "user.disable"
@@ -40,6 +53,7 @@ const (
 	TargetApp           = "app"
 	TargetApprovedEmail = "approved_email"
 	TargetBackup        = "backup"
+	TargetGroup         = "group"
 	TargetInvite        = "invite"
 	TargetSetting       = "setting"
 	TargetUser          = "user"
@@ -54,6 +68,8 @@ type Entry struct {
 	TargetName string
 	// Details is stored as JSON. Never put a secret in it.
 	Details any
+	// By names who did it when nobody is signed in, such as an app.
+	By string
 }
 
 // Change is the details of an entry that changed one value.
@@ -62,7 +78,7 @@ func Change(from, to any) map[string]any {
 }
 
 // Record saves e as done by the signed-in caller from their address, or with no
-// actor when nobody is signed in, which the audit log shows as System.
+// actor when nobody is signed in, which the audit log shows as e.By or System.
 func Record(ctx context.Context, q *db.Queries, e Entry) error {
 	details := []byte("{}")
 	if e.Details != nil {
@@ -74,7 +90,7 @@ func Record(ctx context.Context, q *db.Queries, e Entry) error {
 	s, signedIn := auth.SessionFrom(ctx)
 	err := q.InsertAuditEntry(ctx, db.InsertAuditEntryParams{
 		Actor:      pgtype.UUID{Bytes: s.User.ID, Valid: signedIn},
-		ActorName:  s.User.Name,
+		ActorName:  cmp.Or(s.User.Name, e.By),
 		Action:     e.Action,
 		TargetType: e.TargetType,
 		TargetID:   e.TargetID,

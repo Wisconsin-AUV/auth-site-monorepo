@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -33,8 +34,32 @@ func TestPublicURLMustBeHTTPSOffLocalhost(t *testing.T) {
 		"http://auth.example.com":  false,
 	} {
 		t.Setenv("AUTH_PUBLIC_URL", url)
+		scheme, _, _ := strings.Cut(url, ":")
+		t.Setenv("AUTH_ID_URL", scheme+"://id.localhost")
 		if _, err := Load(); (err == nil) != ok {
 			t.Errorf("%s: err = %v", url, err)
+		}
+	}
+}
+
+func TestIDURLNeedsItsOwnHost(t *testing.T) {
+	t.Setenv("AUTH_DATABASE_URL", "postgres://localhost/auth")
+	for _, tt := range []struct {
+		public, id string
+		ok         bool
+	}{
+		{"https://auth.example.com", "https://id.example.com/", true},
+		{"http://localhost:5173", "http://id.localhost:5173", true},
+		{"https://auth.example.com", "http://id.example.com", false},
+		{"https://auth.example.com", "http://id.localhost", false},
+		{"https://auth.example.com", "https://AUTH.example.com:8443", false},
+		{"http://localhost:5173", "http://localhost:5174", false},
+		{"https://auth.example.com", "id.example.com", false},
+	} {
+		t.Setenv("AUTH_PUBLIC_URL", tt.public)
+		t.Setenv("AUTH_ID_URL", tt.id)
+		if _, err := Load(); (err == nil) != tt.ok {
+			t.Errorf("%s and %s: err = %v", tt.public, tt.id, err)
 		}
 	}
 }
@@ -83,6 +108,7 @@ func TestLoadSlackNeedsTeam(t *testing.T) {
 func TestLoadHTTPSNeedsHTTPSBucket(t *testing.T) {
 	t.Setenv("AUTH_DATABASE_URL", "postgres://localhost/auth")
 	t.Setenv("AUTH_PUBLIC_URL", "https://auth.example.com")
+	t.Setenv("AUTH_ID_URL", "https://id.example.com")
 	if _, err := Load(); err != nil {
 		t.Errorf("without a bucket: %v", err)
 	}
@@ -105,6 +131,7 @@ func TestLoadVerifyNeedsResendOffLocalhost(t *testing.T) {
 		t.Errorf("localhost should log emails: %v", err)
 	}
 	t.Setenv("AUTH_PUBLIC_URL", "https://auth.example.com")
+	t.Setenv("AUTH_ID_URL", "https://id.example.com")
 	if _, err := Load(); err == nil {
 		t.Error("expected error when verifying emails with no way to send them")
 	}

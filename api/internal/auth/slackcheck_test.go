@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -32,7 +33,7 @@ func fakeSlack(t *testing.T, tokenError, teamID string) *Slack {
 	}))
 	t.Cleanup(srv.Close)
 	s := NewSlack(nil, func() SlackConfig {
-		return SlackConfig{ClientID: "id", ClientSecret: "secret", TeamID: "T0123", PublicURL: "https://auth.test"}
+		return SlackConfig{ClientID: "id", ClientSecret: "secret", TeamID: "T0123", PublicURL: "https://auth.test", AccountURL: "https://id.test"}
 	}, Cookies{Secure: true})
 	s.baseURL = srv.URL
 	return s
@@ -68,11 +69,11 @@ func TestSlackTestDoesNotSignIn(t *testing.T) {
 			s.Callback(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet,
 				"/auth/slack/callback?code=c&state="+url.QueryEscape(loc.Query().Get("state")), nil))
 
-			if got := rec.Header().Get("Location"); got != "/admin/settings?slack_test="+url.QueryEscape(id) {
+			if got := rec.Header().Get("Location"); got != "https://id.test/admin/settings?slack_test="+url.QueryEscape(id) {
 				t.Errorf("Location = %q", got)
 			}
 			for _, c := range rec.Result().Cookies() {
-				if c.Name == CookieName {
+				if strings.HasSuffix(c.Name, "auth_session") {
 					t.Errorf("set a session cookie")
 				}
 			}

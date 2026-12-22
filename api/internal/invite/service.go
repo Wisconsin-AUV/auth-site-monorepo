@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -31,6 +32,7 @@ const (
 	maxUses         = 100
 	maxExpiry       = 90 * 24 * time.Hour
 	maxNoteLen      = 200
+	maxGroups       = 50
 	maxEmailsAtOnce = 200
 )
 
@@ -79,10 +81,9 @@ func timestamp(t pgtype.Timestamptz) *timestamppb.Timestamp {
 	return timestamppb.New(t.Time)
 }
 
-func toProto(i db.Invite, creator *authv1.Profile, uses []*authv1.InviteUse) *authv1.Invite {
+func toProto(i db.Invite, creator *authv1.Profile, uses []*authv1.InviteUse, groups []*authv1.Group) *authv1.Invite {
 	return &authv1.Invite{
 		Id:        i.ID,
-		Admin:     i.Admin,
 		MaxUses:   i.MaxUses,
 		Uses:      i.Uses,
 		Note:      i.Note,
@@ -92,6 +93,7 @@ func toProto(i db.Invite, creator *authv1.Profile, uses []*authv1.InviteUse) *au
 		CreatedAt: timestamp(i.CreatedAt),
 		CreatedBy: creator,
 		UsedBy:    uses,
+		Groups:    groups,
 		State:     state(i, time.Now()),
 	}
 }
@@ -111,6 +113,18 @@ func listUses(ctx context.Context, q *db.Queries, ids []int64) (map[int64][]*aut
 	return out, nil
 }
 
+func listGroups(ctx context.Context, q *db.Queries, ids []int64) (map[int64][]*authv1.Group, error) {
+	rows, err := q.ListInviteGroups(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := map[int64][]*authv1.Group{}
+	for _, r := range rows {
+		out[r.InviteID] = append(out[r.InviteID], &authv1.Group{Id: r.ID.String(), Name: r.Name})
+	}
+	return out, nil
+}
+
 func (s *Service) ListInvites(ctx context.Context, _ *authv1.ListInvitesRequest) (*authv1.ListInvitesResponse, error) {
 	rows, err := s.q.ListInvites(ctx)
 	if err != nil {
@@ -124,10 +138,14 @@ func (s *Service) ListInvites(ctx context.Context, _ *authv1.ListInvitesRequest)
 	if err != nil {
 		return nil, rpc.Internal(err, "list invite uses")
 	}
+	groups, err := listGroups(ctx, s.q, ids)
+	if err != nil {
+		return nil, rpc.Internal(err, "list invite groups")
+	}
 	out := make([]*authv1.Invite, len(rows))
 	for i, r := range rows {
 		creator := profile(r.Invite.CreatedBy, r.CreatorName, r.CreatorUsername, r.CreatorCreatedAt)
-		out[i] = toProto(r.Invite, creator, uses[r.Invite.ID])
+		out[i] = toProto(r.Invite, creator, uses[r.Invite.ID], groups[r.Invite.ID])
 	}
 	return &authv1.ListInvitesResponse{Invites: out}, nil
 }
@@ -143,6 +161,17 @@ func (s *Service) CreateInvite(ctx context.Context, req *authv1.CreateInviteRequ
 	note := strings.TrimSpace(req.GetNote())
 	if utf8.RuneCountInString(note) > maxNoteLen {
 		return nil, rpc.Invalid("note must be at most %d characters", maxNoteLen)
+	}
+	if len(req.GetGroupIds()) > maxGroups {
+		return nil, rpc.Invalid("an invite can add to at most %d groups", maxGroups)
+	}
+	groupIDs := map[uuid.UUID]bool{}
+	for _, raw := range req.GetGroupIds() {
+		id, err := rpc.ParseID(raw, "group")
+		if err != nil {
+			return nil, err
+		}
+		groupIDs[id] = true
 	}
 	opts := s.opts()
 	var to string
@@ -171,7 +200,6 @@ func (s *Service) CreateInvite(ctx context.Context, req *authv1.CreateInviteRequ
 	q := s.q.WithTx(tx)
 	inv, err := q.CreateInvite(ctx, db.CreateInviteParams{
 		TokenHash: hash,
-		Admin:     req.GetAdmin(),
 		MaxUses:   req.GetMaxUses(),
 		Note:      note,
 		Email:     to,
@@ -181,7 +209,22 @@ func (s *Service) CreateInvite(ctx context.Context, req *authv1.CreateInviteRequ
 	if err != nil {
 		return nil, rpc.Internal(err, "create invite")
 	}
-	details := map[string]any{"admin": inv.Admin, "max_uses": inv.MaxUses, "expires_at": expires.UTC().Format(time.RFC3339)}
+	groups := make([]*authv1.Group, 0, len(groupIDs))
+	groupNames := make([]string, 0, len(groupIDs))
+	for id := range groupIDs {
+		name, err := q.AddInviteGroup(ctx, db.AddInviteGroupParams{InviteID: inv.ID, GroupID: id})
+		if err != nil {
+			return nil, rpc.DBError(err, "group")
+		}
+		groups = append(groups, &authv1.Group{Id: id.String(), Name: name})
+		groupNames = append(groupNames, name)
+	}
+	slices.SortFunc(groups, func(a, b *authv1.Group) int { return strings.Compare(a.GetName(), b.GetName()) })
+	slices.Sort(groupNames)
+	details := map[string]any{"max_uses": inv.MaxUses, "expires_at": expires.UTC().Format(time.RFC3339)}
+	if len(groups) > 0 {
+		details["groups"] = groupNames
+	}
 	if to != "" {
 		details["email"] = to
 	}
@@ -209,7 +252,7 @@ func (s *Service) CreateInvite(ctx context.Context, req *authv1.CreateInviteRequ
 		return nil, rpc.Internal(err, "commit")
 	}
 	creator := auth.PublicProfile(sess.User.ID, sess.User.Name, sess.User.Username, sess.User.CreatedAt)
-	return &authv1.CreateInviteResponse{Invite: toProto(inv, creator, nil), Url: url}, nil
+	return &authv1.CreateInviteResponse{Invite: toProto(inv, creator, nil, groups), Url: url}, nil
 }
 
 func inviteName(i db.Invite) string {
@@ -260,11 +303,15 @@ func (s *Service) RevokeInvite(ctx context.Context, req *authv1.RevokeInviteRequ
 	if err != nil {
 		return nil, rpc.Internal(err, "list invite uses")
 	}
+	groups, err := listGroups(ctx, q, []int64{inv.ID})
+	if err != nil {
+		return nil, rpc.Internal(err, "list invite groups")
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, rpc.Internal(err, "commit")
 	}
 	creator := profile(before.Invite.CreatedBy, before.CreatorName, before.CreatorUsername, before.CreatorCreatedAt)
-	return &authv1.RevokeInviteResponse{Invite: toProto(inv, creator, uses[inv.ID])}, nil
+	return &authv1.RevokeInviteResponse{Invite: toProto(inv, creator, uses[inv.ID], groups[inv.ID])}, nil
 }
 
 func (s *Service) CheckInvite(ctx context.Context, req *authv1.CheckInviteRequest) (*authv1.CheckInviteResponse, error) {
@@ -282,7 +329,7 @@ func (s *Service) CheckInvite(ctx context.Context, req *authv1.CheckInviteReques
 	if state(inv, time.Now()) != authv1.InviteState_INVITE_STATE_ACTIVE {
 		return &authv1.CheckInviteResponse{}, nil
 	}
-	return &authv1.CheckInviteResponse{Valid: true, Admin: inv.Admin, Email: inv.Email}, nil
+	return &authv1.CheckInviteResponse{Valid: true, Email: inv.Email}, nil
 }
 
 func approvedProto(r db.ListApprovedEmailsRow) *authv1.ApprovedEmail {

@@ -18,7 +18,6 @@ import (
 )
 
 const (
-	CookieName = "auth_session"
 	sessionTTL = 30 * 24 * time.Hour
 	// LastLoginCookie names the sign-in method last used on this browser, so
 	// the login page can point it out.
@@ -34,9 +33,10 @@ const (
 )
 
 type Session struct {
-	ID        uuid.UUID
-	User      db.User
-	TokenHash []byte
+	ID   uuid.UUID
+	User db.User
+	// Admin is only ever set on the account site.
+	Admin bool
 	// SignedInAt is when they last proved who they are, not when the session
 	// was last used.
 	SignedInAt time.Time
@@ -49,8 +49,8 @@ func withSession(ctx context.Context, s Session) context.Context {
 	return context.WithValue(ctx, sessionKey{}, s)
 }
 
-// WithUser runs a call as the user without a session token, for tests that
-// call services directly.
+// WithUser runs a call as the user without a session, for tests that call
+// services directly.
 func WithUser(ctx context.Context, u db.User) context.Context {
 	return withSession(ctx, Session{User: u})
 }
@@ -103,10 +103,19 @@ func withClient(ctx context.Context, ip, ua string) context.Context {
 // maxUserAgent keeps a client from storing an arbitrarily long header.
 const maxUserAgent = 512
 
-// LookupSessions finds the session for a token hash, and marks it seen from
-// the caller's address every few minutes.
+// LookupSessions finds the session for a token hash on the site being asked,
+// and marks it seen from the caller's address every few minutes.
 func LookupSessions(q *db.Queries) SessionLookup {
 	return func(ctx context.Context, tokenHash []byte) (Session, error) {
+		if siteFrom(ctx) == AccountSite {
+			row, err := q.LookupIDSession(ctx, db.LookupIDSessionParams{TokenHash: tokenHash, Ip: ClientIP(ctx)})
+			if err != nil {
+				return Session{}, err
+			}
+			return Session{
+				ID: row.ID, User: row.User, Admin: row.Admin, SignedInAt: row.SignedInAt.Time, Method: row.Method,
+			}, nil
+		}
 		row, err := q.LookupSession(ctx, db.LookupSessionParams{TokenHash: tokenHash, Ip: ClientIP(ctx)})
 		if err != nil {
 			return Session{}, err
@@ -114,7 +123,6 @@ func LookupSessions(q *db.Queries) SessionLookup {
 		return Session{
 			ID:         row.ID,
 			User:       row.User,
-			TokenHash:  tokenHash,
 			SignedInAt: row.SignedInAt.Time,
 			Method:     row.Method,
 		}, nil
@@ -123,8 +131,8 @@ func LookupSessions(q *db.Queries) SessionLookup {
 
 // RequestSession is the session of a browser request that isn't an RPC, which
 // the interceptor doesn't see. ok is false when nobody is signed in.
-func RequestSession(ctx context.Context, q *db.Queries, h http.Header) (s Session, ok bool, err error) {
-	token := tokenFromHeader(h)
+func (c Cookies) RequestSession(ctx context.Context, q *db.Queries, h http.Header) (s Session, ok bool, err error) {
+	token := c.token(ctx, h)
 	if token == "" {
 		return Session{}, false, nil
 	}
@@ -149,28 +157,50 @@ func hashToken(token string) []byte {
 	return sum[:]
 }
 
-func tokenFromHeader(h http.Header) string {
-	c, err := (&http.Request{Header: h}).Cookie(CookieName)
-	if err != nil {
-		return ""
-	}
-	return c.Value
-}
-
 type Cookies struct {
 	// Secure is set when the app is served over HTTPS.
 	Secure bool
+}
+
+// Name is what a cookie is called in the browser, which only lets the host it
+// is for set one with this prefix. Otherwise any of the team's subdomains
+// could plant one. It needs HTTPS, so local instances go without.
+func (c Cookies) Name(name string) string {
+	if c.Secure {
+		return "__Host-" + name
+	}
+	return name
+}
+
+func (c Cookies) sessionName(site Site) string {
+	if site == AccountSite {
+		return c.Name("id_session")
+	}
+	return c.Name("auth_session")
+}
+
+func (c Cookies) token(ctx context.Context, h http.Header) string {
+	cookie, err := (&http.Request{Header: h}).Cookie(c.sessionName(siteFrom(ctx)))
+	if err != nil {
+		return ""
+	}
+	return cookie.Value
+}
+
+// newSessionToken returns a token for a session cookie, which is stored as its
+// hash.
+func newSessionToken() string {
+	raw := make([]byte, 32)
+	// Never fails: Go ends the program if the system has no randomness.
+	_, _ = rand.Read(raw)
+	return base64.RawURLEncoding.EncodeToString(raw)
 }
 
 // StartSession signs the user in on the caller's browser. Someone signing in
 // again keeps their session under a new token, and anyone else's session on
 // that browser ends.
 func (c Cookies) StartSession(ctx context.Context, q *db.Queries, userID uuid.UUID, method string) (*http.Cookie, error) {
-	raw := make([]byte, 32)
-	if _, err := rand.Read(raw); err != nil {
-		return nil, fmt.Errorf("read session token: %w", err)
-	}
-	token := base64.RawURLEncoding.EncodeToString(raw)
+	token := newSessionToken()
 	expires := time.Now().Add(sessionTTL)
 	if err := q.DeleteExpiredSessions(ctx); err != nil {
 		return nil, fmt.Errorf("delete expired sessions: %w", err)
@@ -185,16 +215,16 @@ func (c Cookies) StartSession(ctx context.Context, q *db.Queries, userID uuid.UU
 		var err error
 		if old.User.ID == userID {
 			renewed, err = q.RenewSession(ctx, db.RenewSessionParams{
-				OldTokenHash: old.TokenHash,
-				TokenHash:    hashToken(token),
-				UserID:       userID,
-				ExpiresAt:    timestamptz(expires),
-				Ip:           ClientIP(ctx),
-				UserAgent:    ua,
-				Method:       method,
+				ID:        old.ID,
+				TokenHash: hashToken(token),
+				UserID:    userID,
+				ExpiresAt: timestamptz(expires),
+				Ip:        ClientIP(ctx),
+				UserAgent: ua,
+				Method:    method,
 			})
 		} else {
-			err = q.DeleteSession(ctx, old.TokenHash)
+			err = q.DeleteSession(ctx, old.ID)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("replace session: %w", err)
@@ -215,7 +245,27 @@ func (c Cookies) StartSession(ctx context.Context, q *db.Queries, userID uuid.UU
 	if err := q.TouchLogin(ctx, userID); err != nil {
 		return nil, fmt.Errorf("record login: %w", err)
 	}
-	return c.cookie(token, expires), nil
+	return c.session(SignInSite, token, expires), nil
+}
+
+// StartAccountSession signs the browser in to the account site, as part of the
+// session it has on the sign-in site. It returns pgx.ErrNoRows if that one has
+// ended. h has the browser's cookies.
+func (c Cookies) StartAccountSession(ctx context.Context, q *db.Queries, sessionID, userID uuid.UUID, h http.Header) (*http.Cookie, error) {
+	token := newSessionToken()
+	n, err := q.CreateIDSession(ctx, db.CreateIDSessionParams{TokenHash: hashToken(token), SessionID: sessionID, UserID: userID})
+	if err != nil {
+		return nil, fmt.Errorf("create session: %w", err)
+	}
+	if n == 0 {
+		return nil, pgx.ErrNoRows
+	}
+	if old := c.token(WithSite(ctx, AccountSite), h); old != "" {
+		if err := q.DeleteIDSession(ctx, hashToken(old)); err != nil {
+			return nil, fmt.Errorf("delete old session: %w", err)
+		}
+	}
+	return c.session(AccountSite, token, time.Now().Add(sessionTTL)), nil
 }
 
 func (c Cookies) LastLogin(method string) *http.Cookie {
@@ -230,20 +280,22 @@ func (c Cookies) LastLogin(method string) *http.Cookie {
 	}
 }
 
-func (c Cookies) Clear() *http.Cookie {
-	return c.cookie("", time.Unix(0, 0))
+// Clear signs the browser out of the site being asked.
+func (c Cookies) Clear(ctx context.Context) *http.Cookie {
+	return c.session(siteFrom(ctx), "", time.Unix(0, 0))
 }
 
-func (c Cookies) cookie(value string, expires time.Time) *http.Cookie {
+func (c Cookies) session(site Site, value string, expires time.Time) *http.Cookie {
 	//nolint:gosec // Secure is off only when the app is served over plain HTTP
 	return &http.Cookie{
-		Name:     CookieName,
+		Name:     c.sessionName(site),
 		Value:    value,
 		Path:     "/",
 		Expires:  expires,
 		HttpOnly: true,
 		Secure:   c.Secure,
-		// Lax keeps the cookie off cross-site POSTs, which covers CSRF for RPCs.
+		// Lax, not Strict, so people are still signed in when an app sends them
+		// here.
 		SameSite: http.SameSiteLaxMode,
 	}
 }

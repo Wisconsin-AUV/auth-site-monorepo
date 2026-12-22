@@ -13,3 +13,6 @@ All notable changes to this project are documented here. The format follows
 - Admin panel for users, invites, sessions, the audit log, settings, emails, and backups
 - `auth user create` and `auth user role` on the server
 - Sign in to other apps with OpenID Connect, and connect them with `auth app create`
+- Apps, groups, and roles: who can use which app, and as what
+- Apps send the roles they have to `PUT /api/app/roles`
+- Accounts and the admin panel have their own address, `AUTH_ID_URL`

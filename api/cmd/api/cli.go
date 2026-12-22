@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/term"
 
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/access"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/audit"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/config"
@@ -25,12 +26,13 @@ const usage = `usage:
   auth                                       start the server
   auth user create <email> --name <name> --username <username> [--admin]
                                              make an account, asking for its password
-  auth user role <email or username> <role>  set a user's role: user or admin
-  auth app create <name> --redirect-uri <url> [--logout-uri <url>] [--no-pkce] [--json]
-                                             connect an app; repeat a URL flag to add more`
+  auth user role <email or username> <role>  set a user's role here: user or admin
+  auth app create <name> --redirect-uri <url> [--logout-uri <url>] [--no-pkce] [--open] [--json]
+                                             connect an app; repeat a URL flag to add more,
+                                             and add --open to let everyone use it`
 
 // runCommand runs a command typed on the server. This is how the first admin
-// is made, since sign-up never makes one without an invite.
+// is made, since sign-up only makes one through an invite's groups.
 func runCommand(ctx context.Context, args []string) error {
 	if len(args) < 2 {
 		return errors.New(usage)
@@ -89,6 +91,13 @@ type newUser struct {
 	admin   bool
 }
 
+func (n newUser) role() string {
+	if n.admin {
+		return access.RoleAdmin
+	}
+	return access.RoleUser
+}
+
 func parseCreate(args []string) (newUser, error) {
 	fs := flag.NewFlagSet("user create", flag.ContinueOnError)
 	name := fs.String("name", "", "")
@@ -123,7 +132,7 @@ func createCommand(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("created %s <%s> as %s\n", u.Username, u.Email, roleName(u.Admin))
+	fmt.Printf("created %s <%s> as %s\n", u.Username, u.Email, n.role())
 	return nil
 }
 
@@ -180,7 +189,7 @@ func createUser(ctx context.Context, pool *pgxpool.Pool, n newUser, password str
 	q := db.New(tx)
 
 	u, err := q.CreateUser(ctx, db.CreateUserParams{
-		Name: n.profile.Name, Username: n.profile.Username, Email: n.profile.Email, Admin: n.admin,
+		Name: n.profile.Name, Username: n.profile.Username, Email: n.profile.Email,
 	})
 	if err != nil {
 		var dup *connect.Error
@@ -200,10 +209,15 @@ func createUser(ctx context.Context, pool *pgxpool.Pool, n newUser, password str
 		TargetType: audit.TargetUser,
 		TargetID:   u.ID.String(),
 		TargetName: u.Name,
-		Details:    map[string]any{"email": u.Email, "admin": u.Admin},
+		Details:    map[string]any{"email": u.Email, "admin": n.admin},
 	})
 	if err != nil {
 		return db.User{}, err
+	}
+	if n.admin {
+		if _, err := access.SetSiteRole(ctx, q, u, access.RoleAdmin); err != nil {
+			return db.User{}, err
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return db.User{}, fmt.Errorf("commit: %w", err)
@@ -211,19 +225,12 @@ func createUser(ctx context.Context, pool *pgxpool.Pool, n newUser, password str
 	return u, nil
 }
 
-func roleName(admin bool) string {
-	if admin {
-		return "admin"
-	}
-	return "user"
-}
-
 func roleCommand(ctx context.Context, args []string) error {
 	if len(args) != 2 {
 		return errors.New(usage)
 	}
 	login, role := args[0], args[1]
-	if role != "user" && role != "admin" {
+	if role != access.RoleUser && role != access.RoleAdmin {
 		return fmt.Errorf("unknown role %q; use user or admin", role)
 	}
 	pool, err := openDatabase(ctx)
@@ -231,21 +238,21 @@ func roleCommand(ctx context.Context, args []string) error {
 		return err
 	}
 	defer pool.Close()
-	u, changed, err := setAdmin(ctx, pool, login, role == "admin")
+	u, changed, err := setRole(ctx, pool, login, role)
 	if err != nil {
 		return err
 	}
 	if changed {
-		fmt.Printf("%s <%s> is now %s, was %s\n", u.Username, u.Email, role, roleName(!u.Admin))
+		fmt.Printf("%s <%s> is now %s\n", u.Username, u.Email, role)
 	} else {
 		fmt.Printf("%s <%s> is already %s\n", u.Username, u.Email, role)
 	}
 	return nil
 }
 
-// setAdmin makes the user with login an admin or not, and reports whether that
+// setRole sets the role of the user with login, and reports whether that
 // changed anything.
-func setAdmin(ctx context.Context, pool *pgxpool.Pool, login string, admin bool) (db.User, bool, error) {
+func setRole(ctx context.Context, pool *pgxpool.Pool, login, role string) (db.User, bool, error) {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return db.User{}, false, fmt.Errorf("begin: %w", err)
@@ -260,24 +267,15 @@ func setAdmin(ctx context.Context, pool *pgxpool.Pool, login string, admin bool)
 	if err != nil {
 		return db.User{}, false, fmt.Errorf("load user: %w", err)
 	}
-	if u.Admin == admin {
-		return u, false, nil
+	if u.Disabled {
+		return db.User{}, false, fmt.Errorf("%s is deactivated; reactivate them first", u.Email)
 	}
-	if u, err = q.SetUserAdmin(ctx, db.SetUserAdminParams{ID: u.ID, Admin: admin}); err != nil {
-		return db.User{}, false, fmt.Errorf("set admin: %w", err)
-	}
-	err = audit.Record(ctx, q, audit.Entry{
-		Action:     audit.UserAdmin,
-		TargetType: audit.TargetUser,
-		TargetID:   u.ID.String(),
-		TargetName: u.Name,
-		Details:    audit.Change(!admin, admin),
-	})
+	changed, err := access.SetSiteRole(ctx, q, u, role)
 	if err != nil {
 		return db.User{}, false, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return db.User{}, false, fmt.Errorf("commit: %w", err)
 	}
-	return u, true, nil
+	return u, changed, nil
 }

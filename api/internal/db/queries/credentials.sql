@@ -16,7 +16,8 @@ WHERE i.provider = $1 AND i.subject = $2;
 -- name: AddIdentity :exec
 INSERT INTO identities (provider, subject, user_id) VALUES ($1, $2, $3);
 
--- name: GetSignInMethods :one
+-- name: GetUserDetails :one
 SELECT
+    is_admin(@user_id) AS admin,
     EXISTS (SELECT 1 FROM passwords p WHERE p.user_id = @user_id) AS has_password,
     EXISTS (SELECT 1 FROM identities i WHERE i.user_id = @user_id AND i.provider = 'slack') AS slack_linked;

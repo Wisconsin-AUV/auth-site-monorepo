@@ -44,10 +44,11 @@ const allowed = {
 
 // Warnings don't stop certification. Any other than these counts as a problem.
 const knownWarnings = {
-  // zitadel/oidc puts client_id in every ID token and can't be told not to. The
-  // second message sums up any number of the first.
+  // zitadel/oidc puts client_id in every ID token and can't be told not to, and
+  // every app gets roles without asking. The last message sums up the others.
   'oidcc-server': [
     "EnsureIdTokenDoesNotContainNonRequestedClaims: id_token contains non-requested claim 'client_id'",
+    "EnsureIdTokenDoesNotContainNonRequestedClaims: id_token contains non-requested claim 'roles'",
     'EnsureIdTokenDoesNotContainNonRequestedClaims: id_token contains non-requested claims.',
   ],
   // Apps get a name and username, not all 14 profile claims.

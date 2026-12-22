@@ -10,10 +10,12 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"io"
 	"log"
 	"net/http"
 	"net/url"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -31,6 +33,14 @@ const (
 var files embed.FS
 
 var page = template.Must(template.ParseFS(files, "page.html"))
+
+// roles are the app's own, lowest first. Admins of Wisconsin AUV Auth decide who
+// has them.
+const roles = `{"roles": [
+	{"key": "labeler", "label": "Labeler", "permissions": ["View videos", "Label clips"]},
+	{"key": "developer", "label": "Developer", "permissions": ["Upload, edit, and delete videos"]},
+	{"key": "admin", "label": "Admin", "permissions": ["Everything a developer can do", "Change the app's settings"]}
+]}`
 
 func main() {
 	if err := run(); err != nil {
@@ -64,6 +74,9 @@ func run() error {
 	if err := provider.Claims(&found); err != nil {
 		return err
 	}
+	if err := sendRoles(saved.Issuer, saved.ClientID, saved.ClientSecret); err != nil {
+		return fmt.Errorf("send roles: %w", err)
+	}
 	a := &app{
 		provider:   provider,
 		endSession: found.EndSession,
@@ -87,6 +100,24 @@ func run() error {
 	return srv.ListenAndServe()
 }
 
+func sendRoles(issuer, clientID, secret string) error {
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPut, issuer+"/api/app/roles", strings.NewReader(roles))
+	if err != nil {
+		return err
+	}
+	req.SetBasicAuth(clientID, secret)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode != http.StatusNoContent {
+		body, _ := io.ReadAll(res.Body)
+		return fmt.Errorf("%s: %s", res.Status, body)
+	}
+	return nil
+}
+
 type app struct {
 	provider   *oidc.Provider
 	endSession string
@@ -102,6 +133,7 @@ type visitor struct {
 
 	token     *oauth2.Token
 	idToken   string
+	Roles     []string
 	Claims    string
 	Profile   string
 	Refreshes int
@@ -191,9 +223,13 @@ func (a *app) load(ctx context.Context, v *visitor, tok *oauth2.Token) error {
 		return err
 	}
 	var claims, profile map[string]any
-	if err := errors.Join(id.Claims(&claims), info.Claims(&profile)); err != nil {
+	var granted struct {
+		Roles []string `json:"roles"`
+	}
+	if err := errors.Join(id.Claims(&claims), id.Claims(&granted), info.Claims(&profile)); err != nil {
 		return err
 	}
+	v.Roles = granted.Roles
 	v.token, v.idToken, v.Claims, v.Profile = tok, raw, pretty(claims), pretty(profile)
 	return nil
 }

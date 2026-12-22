@@ -13,10 +13,14 @@ import (
 
 type Querier interface {
 	AddAppRedirectURI(ctx context.Context, arg AddAppRedirectURIParams) error
-	AddAppSecret(ctx context.Context, arg AddAppSecretParams) error
+	AddAppSecret(ctx context.Context, arg AddAppSecretParams) (AddAppSecretRow, error)
 	AddApprovedEmail(ctx context.Context, arg AddApprovedEmailParams) (ApprovedEmail, error)
+	AddGroupMember(ctx context.Context, arg AddGroupMemberParams) (int64, error)
 	AddIdentity(ctx context.Context, arg AddIdentityParams) error
+	// Returns the group's name, or no row if there's no such group.
+	AddInviteGroup(ctx context.Context, arg AddInviteGroupParams) (string, error)
 	AddInviteUse(ctx context.Context, arg AddInviteUseParams) error
+	AddUserRole(ctx context.Context, arg AddUserRoleParams) error
 	AdminExists(ctx context.Context) (bool, error)
 	ApprovedSignupOpen(ctx context.Context) (bool, error)
 	CountEmailCodeAttempt(ctx context.Context, arg CountEmailCodeAttemptParams) error
@@ -25,27 +29,38 @@ type Querier interface {
 	CreateAppSession(ctx context.Context, arg CreateAppSessionParams) (AppSession, error)
 	CreateAuthRequest(ctx context.Context, arg CreateAuthRequestParams) (AuthRequest, error)
 	CreateBackup(ctx context.Context, arg CreateBackupParams) (Backup, error)
+	CreateGroup(ctx context.Context, arg CreateGroupParams) (Group, error)
+	// Adds nothing if the session has ended or isn't this person's.
+	CreateIDSession(ctx context.Context, arg CreateIDSessionParams) (int64, error)
 	CreateInvite(ctx context.Context, arg CreateInviteParams) (Invite, error)
 	CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) error
 	CreateSession(ctx context.Context, arg CreateSessionParams) error
 	CreateSigningKey(ctx context.Context, arg CreateSigningKeyParams) error
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	DatabaseSize(ctx context.Context) (int64, error)
+	DeleteApp(ctx context.Context, id uuid.UUID) error
 	DeleteAppAccessToken(ctx context.Context, arg DeleteAppAccessTokenParams) error
+	DeleteAppRedirectURIs(ctx context.Context, appID uuid.UUID) error
+	DeleteAppSecret(ctx context.Context, arg DeleteAppSecretParams) (int64, error)
+	DeleteAppSecrets(ctx context.Context, appID uuid.UUID) error
 	DeleteAppSession(ctx context.Context, id uuid.UUID) error
 	DeleteAuthRequest(ctx context.Context, id uuid.UUID) error
 	DeleteBackup(ctx context.Context, id int64) (Backup, error)
 	DeleteEmailCode(ctx context.Context, arg DeleteEmailCodeParams) error
 	DeleteExpiredAccessTokens(ctx context.Context) error
 	DeleteExpiredSessions(ctx context.Context) error
+	DeleteGroup(ctx context.Context, id uuid.UUID) error
+	DeleteGroupAccess(ctx context.Context, arg DeleteGroupAccessParams) error
+	DeleteIDSession(ctx context.Context, tokenHash []byte) error
 	// Skipping locked rows keeps this from deadlocking with a sign-in that is ending.
 	DeleteOldAuthRequests(ctx context.Context) error
 	DeleteOtherSessions(ctx context.Context, arg DeleteOtherSessionsParams) error
 	DeletePassword(ctx context.Context, userID uuid.UUID) error
-	DeleteSession(ctx context.Context, tokenHash []byte) error
+	DeleteSession(ctx context.Context, id uuid.UUID) error
 	DeleteSessionByID(ctx context.Context, arg DeleteSessionByIDParams) (DeleteSessionByIDRow, error)
 	DeleteSetting(ctx context.Context, key string) error
 	DeleteUser(ctx context.Context, id uuid.UUID) (int64, error)
+	DeleteUserAccess(ctx context.Context, arg DeleteUserAccessParams) error
 	DeleteUserEmailCodes(ctx context.Context, userID uuid.UUID) error
 	DeleteUserSessions(ctx context.Context, userID uuid.UUID) error
 	// Rules out the tokens that replaced this one and were never used. Using one
@@ -58,64 +73,102 @@ type Querier interface {
 	FailInterruptedBackups(ctx context.Context) (int64, error)
 	FinishAuthRequest(ctx context.Context, arg FinishAuthRequestParams) (int64, error)
 	FinishBackup(ctx context.Context, arg FinishBackupParams) error
+	GetAccess(ctx context.Context, arg GetAccessParams) (AppAccess, error)
 	GetAccessTokenUser(ctx context.Context, id uuid.UUID) (GetAccessTokenUserRow, error)
 	GetApp(ctx context.Context, id uuid.UUID) (GetAppRow, error)
-	// Returns no row once the session has ended or the account is disabled.
+	// Returns no row once the session has ended or the person can't use the app.
 	GetAppSession(ctx context.Context, id uuid.UUID) (GetAppSessionRow, error)
 	GetBackup(ctx context.Context, id int64) (Backup, error)
+	GetGroup(ctx context.Context, id uuid.UUID) (Group, error)
+	GetGroupAccess(ctx context.Context, arg GetGroupAccessParams) (AppGroupAccess, error)
 	GetInvite(ctx context.Context, id int64) (GetInviteRow, error)
 	GetInviteByToken(ctx context.Context, tokenHash []byte) (Invite, error)
 	// Returns a request nobody has signed in for yet.
 	GetOpenAuthRequest(ctx context.Context, id uuid.UUID) (AuthRequest, error)
+	// One person's own setting, whether or not it applies.
+	GetOwnAccess(ctx context.Context, arg GetOwnAccessParams) (GetOwnAccessRow, error)
 	GetPasswordHash(ctx context.Context, userID uuid.UUID) (string, error)
 	GetRefreshTokenAppSession(ctx context.Context, tokenHash []byte) (uuid.UUID, error)
-	GetSignInMethods(ctx context.Context, userID uuid.UUID) (GetSignInMethodsRow, error)
 	GetUser(ctx context.Context, id uuid.UUID) (User, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserByIdentity(ctx context.Context, arg GetUserByIdentityParams) (User, error)
 	GetUserByLogin(ctx context.Context, login string) (User, error)
+	GetUserDetails(ctx context.Context, userID uuid.UUID) (GetUserDetailsRow, error)
+	GetWaitingApp(ctx context.Context, id uuid.UUID) (App, error)
 	InsertAuditEntry(ctx context.Context, arg InsertAuditEntryParams) error
+	IsAdmin(ctx context.Context, id uuid.UUID) (bool, error)
 	// Replaces the user's code for this purpose once the cooldown has passed. With
 	// keep_live, a code that has not expired and went to the same address is kept.
 	// No row means nothing was issued.
 	IssueEmailCode(ctx context.Context, arg IssueEmailCodeParams) (pgtype.Timestamptz, error)
+	JoinInviteGroups(ctx context.Context, arg JoinInviteGroupsParams) error
 	LastScheduledBackupAt(ctx context.Context) (pgtype.Timestamptz, error)
+	ListAppAccess(ctx context.Context, appID uuid.UUID) ([]ListAppAccessRow, error)
+	// Leaves out a removed role once nobody has it.
+	ListAppRoles(ctx context.Context, appID pgtype.UUID) ([]AppRole, error)
 	ListAppSecretHashes(ctx context.Context, appID uuid.UUID) ([][]byte, error)
+	ListAppSecrets(ctx context.Context, appID uuid.UUID) ([]ListAppSecretsRow, error)
 	ListApprovedEmails(ctx context.Context) ([]ListApprovedEmailsRow, error)
+	ListApps(ctx context.Context) ([]ListAppsRow, error)
 	ListAuditActions(ctx context.Context) ([]string, error)
 	ListAuditActors(ctx context.Context) ([]User, error)
 	ListAuditLog(ctx context.Context, arg ListAuditLogParams) ([]ListAuditLogRow, error)
 	ListBackups(ctx context.Context) ([]ListBackupsRow, error)
 	ListExpiredScheduledBackups(ctx context.Context, offset int32) ([]Backup, error)
+	// What people's groups give them, for one person or in one app.
+	ListGrants(ctx context.Context, arg ListGrantsParams) ([]ListGrantsRow, error)
+	// What groups give, for one group, in one app, or both.
+	ListGroupAccess(ctx context.Context, arg ListGroupAccessParams) ([]ListGroupAccessRow, error)
+	ListGroupMembers(ctx context.Context, groupID uuid.UUID) ([]ListGroupMembersRow, error)
+	ListGroups(ctx context.Context) ([]ListGroupsRow, error)
+	ListInviteGroups(ctx context.Context, inviteIds []int64) ([]ListInviteGroupsRow, error)
 	ListInviteUses(ctx context.Context, inviteIds []int64) ([]ListInviteUsesRow, error)
 	ListInvites(ctx context.Context) ([]ListInvitesRow, error)
 	ListSessions(ctx context.Context, arg ListSessionsParams) ([]ListSessionsRow, error)
 	ListSettings(ctx context.Context) ([]ListSettingsRow, error)
 	ListSigningKeys(ctx context.Context) ([]SigningKey, error)
+	ListUserAccess(ctx context.Context, userID uuid.UUID) ([]ListUserAccessRow, error)
+	ListUserGroups(ctx context.Context, userID uuid.UUID) ([]Group, error)
 	ListUsers(ctx context.Context) ([]ListUsersRow, error)
+	// Changes to an app's roles and to who has them take this first, so a role
+	// can't be removed while it is being given.
+	LockApp(ctx context.Context, id uuid.UUID) (App, error)
 	// Taken before touching a sign-in's tokens. Ending the sign-in locks this row
 	// first too, so the two can't deadlock.
 	LockAppSession(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	LockApprovedEmail(ctx context.Context, email string) (ApprovedEmail, error)
 	LockEmailCode(ctx context.Context, arg LockEmailCodeParams) (LockEmailCodeRow, error)
+	LockInternalApp(ctx context.Context) (App, error)
 	LockRefreshToken(ctx context.Context, arg LockRefreshTokenParams) (LockRefreshTokenRow, error)
+	// Returns the session behind a sign-in to the account pages, unless the person
+	// can't use them. It is marked seen like in LookupSession.
+	LookupIDSession(ctx context.Context, arg LookupIDSessionParams) (LookupIDSessionRow, error)
 	// Returns the session with its active user. A session not seen for five minutes is
 	// marked seen in the same statement, so most requests don't write.
 	LookupSession(ctx context.Context, arg LookupSessionParams) (LookupSessionRow, error)
+	MarkAppRolesSent(ctx context.Context, id uuid.UUID) error
 	MarkEmailVerified(ctx context.Context, id uuid.UUID) (User, error)
+	// Removes every role that isn't in keys.
+	RemoveAppRoles(ctx context.Context, arg RemoveAppRolesParams) error
 	RemoveApprovedEmail(ctx context.Context, email string) (ApprovedEmail, error)
-	// Signs the same person in again on the session with old_token_hash.
+	RemoveGroupMember(ctx context.Context, arg RemoveGroupMemberParams) (int64, error)
+	// Signs the same person in again on the session they have.
 	RenewSession(ctx context.Context, arg RenewSessionParams) (int64, error)
 	ReplaceRefreshToken(ctx context.Context, tokenHash []byte) error
 	RevokeInvite(ctx context.Context, id int64) (Invite, error)
+	SaveAppRole(ctx context.Context, arg SaveAppRoleParams) error
 	SaveAuthCode(ctx context.Context, arg SaveAuthCodeParams) (int64, error)
+	SaveGroupAccess(ctx context.Context, arg SaveGroupAccessParams) error
+	SaveUserAccess(ctx context.Context, arg SaveUserAccessParams) error
 	ServerVersion(ctx context.Context) (string, error)
+	SetAppOpen(ctx context.Context, arg SetAppOpenParams) error
 	SetPassword(ctx context.Context, arg SetPasswordParams) error
 	SetPendingEmail(ctx context.Context, arg SetPendingEmailParams) (User, error)
-	SetUserAdmin(ctx context.Context, arg SetUserAdminParams) (User, error)
 	SetUserDisabled(ctx context.Context, arg SetUserDisabledParams) (User, error)
 	StartBackup(ctx context.Context, id int64) (int64, error)
 	TouchLogin(ctx context.Context, id uuid.UUID) error
+	UpdateApp(ctx context.Context, arg UpdateAppParams) (App, error)
+	UpdateGroup(ctx context.Context, arg UpdateGroupParams) (Group, error)
 	UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error)
 	UpsertSetting(ctx context.Context, arg UpsertSettingParams) error
 	UseApprovedEmail(ctx context.Context, arg UseApprovedEmailParams) error

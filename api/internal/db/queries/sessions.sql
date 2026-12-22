@@ -1,7 +1,7 @@
 -- name: ListSessions :many
 SELECT
     s.id, s.ip, s.user_agent, s.created_at, s.last_seen_at, s.expires_at,
-    s.token_hash = @current::bytea AS current,
+    s.id = @current::uuid AS current,
     u.id AS user_id, u.name AS user_name, u.username, u.created_at AS user_created_at
 FROM sessions s
 JOIN users u ON u.id = s.user_id
@@ -13,4 +13,4 @@ ORDER BY s.last_seen_at DESC, s.created_at DESC;
 DELETE FROM sessions
 WHERE id = @id
     AND (sqlc.narg('user_id')::uuid IS NULL OR user_id = sqlc.narg('user_id')::uuid)
-RETURNING user_id, ip, user_agent, token_hash;
+RETURNING user_id, ip, user_agent;

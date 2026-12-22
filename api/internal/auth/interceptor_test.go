@@ -29,8 +29,10 @@ func TestEveryProcedureHasPolicy(t *testing.T) {
 			for j := range svc.Methods().Len() {
 				count++
 				procedure := fmt.Sprintf("/%s/%s", svc.FullName(), svc.Methods().Get(j).Name())
-				if _, ok := policy[procedure]; !ok {
-					t.Errorf("%s has no entry in policy", procedure)
+				_, onSignIn := policies[SignInSite][procedure]
+				_, onAccount := policies[AccountSite][procedure]
+				if !onSignIn && !onAccount {
+					t.Errorf("%s has no policy", procedure)
 				}
 			}
 		}
@@ -57,27 +59,33 @@ func (sessionStub) ListMySessions(context.Context, *authv1.ListMySessionsRequest
 	return &authv1.ListMySessionsResponse{}, nil
 }
 
-func lookupFrom(users map[string]db.User) SessionLookup {
+func lookupFrom(sessions map[string]Session) SessionLookup {
 	return func(_ context.Context, hash []byte) (Session, error) {
 		if string(hash) == string(hashToken("broken-db-case")) {
 			return Session{}, errors.New("db down")
 		}
-		for token, u := range users {
+		for token, s := range sessions {
 			if string(hashToken(token)) == string(hash) {
-				return Session{User: u, TokenHash: hash}, nil
+				return s, nil
 			}
 		}
 		return Session{}, pgx.ErrNoRows
 	}
 }
 
+func onSite(site Site, h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h.ServeHTTP(w, r.WithContext(WithSite(r.Context(), site)))
+	})
+}
+
 func TestInterceptor(t *testing.T) {
-	lookup := lookupFrom(map[string]db.User{"user-token": {}, "admin-token": {Admin: true}})
-	opts := connect.WithInterceptors(NewInterceptor(lookup))
+	lookup := lookupFrom(map[string]Session{"user-token": {}, "admin-token": {Admin: true}})
+	opts := connect.WithInterceptors(NewInterceptor(lookup, Cookies{}))
 	mux := http.NewServeMux()
 	mux.Handle(authv1connect.NewAdminServiceHandler(adminStub{}, opts))
 	mux.Handle(authv1connect.NewSessionServiceHandler(sessionStub{}, opts))
-	srv := httptest.NewServer(mux)
+	srv := httptest.NewServer(onSite(AccountSite, mux))
 	defer srv.Close()
 
 	for _, tt := range []struct {
@@ -112,16 +120,37 @@ func TestInterceptor(t *testing.T) {
 func TestOnlyThesePoliciesAreBelowAdmin(t *testing.T) {
 	want := map[string]bool{
 		authv1connect.HealthServiceCheckProcedure:            true,
+		authv1connect.AppServiceListMyAppsProcedure:          true,
 		authv1connect.InviteServiceCheckInviteProcedure:      true,
 		authv1connect.SessionServiceListMySessionsProcedure:  true,
 		authv1connect.SessionServiceRevokeMySessionProcedure: true,
 	}
-	for procedure, need := range policy {
-		if strings.HasPrefix(procedure, "/"+authv1connect.AuthServiceName+"/") {
-			continue
+	for _, policy := range policies {
+		for procedure, need := range policy {
+			if strings.HasPrefix(procedure, "/"+authv1connect.AuthServiceName+"/") {
+				continue
+			}
+			if below := need != admin; below != want[procedure] {
+				t.Errorf("%s: open to non-admins = %v, want %v", procedure, below, want[procedure])
+			}
 		}
-		if below := need != admin; below != want[procedure] {
-			t.Errorf("%s: open to non-admins = %v, want %v", procedure, below, want[procedure])
+	}
+}
+
+// Whoever gets hold of a session on the sign-in site must not be able to do
+// anything as an admin with it, and nobody can start one on the account site.
+func TestSitesOnlyServeTheirOwnProcedures(t *testing.T) {
+	for procedure, need := range policies[SignInSite] {
+		if need == admin || need == signedIn {
+			t.Errorf("%s is on the sign-in site", procedure)
+		}
+	}
+	for _, procedure := range []string{
+		authv1connect.AuthServiceLoginProcedure, authv1connect.AuthServiceRegisterProcedure,
+		authv1connect.AuthServiceSignInWithCodeProcedure, authv1connect.AuthServiceResetPasswordProcedure,
+	} {
+		if _, ok := policies[AccountSite][procedure]; ok {
+			t.Errorf("%s is on the account site", procedure)
 		}
 	}
 }
@@ -136,17 +165,17 @@ func (authStub) VerifyEmail(context.Context, *authv1.VerifyEmailRequest) (*authv
 
 func TestInterceptorRequiresVerifiedEmail(t *testing.T) {
 	verified := pgtype.Timestamptz{Time: time.Now(), Valid: true}
-	lookup := lookupFrom(map[string]db.User{
-		"verified":   {Admin: true, EmailVerifiedAt: verified},
+	lookup := lookupFrom(map[string]Session{
+		"verified":   {Admin: true, User: db.User{EmailVerifiedAt: verified}},
 		"unverified": {Admin: true},
 	})
 
 	for _, required := range []bool{true, false} {
 		mux := http.NewServeMux()
-		opts := connect.WithInterceptors(NewInterceptor(lookup).RequireVerifiedEmail(func() bool { return required }))
+		opts := connect.WithInterceptors(NewInterceptor(lookup, Cookies{}).RequireVerifiedEmail(func() bool { return required }))
 		mux.Handle(authv1connect.NewAdminServiceHandler(adminStub{}, opts))
 		mux.Handle(authv1connect.NewAuthServiceHandler(authStub{}, opts))
-		srv := httptest.NewServer(mux)
+		srv := httptest.NewServer(onSite(AccountSite, mux))
 
 		for _, tt := range []struct {
 			token string
@@ -176,7 +205,7 @@ func withCookie(token string) connect.ClientOption {
 	return connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 			if token != "" {
-				req.Header().Set("Cookie", CookieName+"="+token)
+				req.Header().Set("Cookie", "id_session="+token)
 			}
 			return next(ctx, req)
 		}

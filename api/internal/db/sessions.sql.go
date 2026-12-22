@@ -16,7 +16,7 @@ const deleteSessionByID = `-- name: DeleteSessionByID :one
 DELETE FROM sessions
 WHERE id = $1
     AND ($2::uuid IS NULL OR user_id = $2::uuid)
-RETURNING user_id, ip, user_agent, token_hash
+RETURNING user_id, ip, user_agent
 `
 
 type DeleteSessionByIDParams struct {
@@ -28,25 +28,19 @@ type DeleteSessionByIDRow struct {
 	UserID    uuid.UUID `json:"user_id"`
 	Ip        string    `json:"ip"`
 	UserAgent string    `json:"user_agent"`
-	TokenHash []byte    `json:"token_hash"`
 }
 
 func (q *Queries) DeleteSessionByID(ctx context.Context, arg DeleteSessionByIDParams) (DeleteSessionByIDRow, error) {
 	row := q.db.QueryRow(ctx, deleteSessionByID, arg.ID, arg.UserID)
 	var i DeleteSessionByIDRow
-	err := row.Scan(
-		&i.UserID,
-		&i.Ip,
-		&i.UserAgent,
-		&i.TokenHash,
-	)
+	err := row.Scan(&i.UserID, &i.Ip, &i.UserAgent)
 	return i, err
 }
 
 const listSessions = `-- name: ListSessions :many
 SELECT
     s.id, s.ip, s.user_agent, s.created_at, s.last_seen_at, s.expires_at,
-    s.token_hash = $1::bytea AS current,
+    s.id = $1::uuid AS current,
     u.id AS user_id, u.name AS user_name, u.username, u.created_at AS user_created_at
 FROM sessions s
 JOIN users u ON u.id = s.user_id
@@ -56,7 +50,7 @@ ORDER BY s.last_seen_at DESC, s.created_at DESC
 `
 
 type ListSessionsParams struct {
-	Current []byte      `json:"current"`
+	Current uuid.UUID   `json:"current"`
 	UserID  pgtype.UUID `json:"user_id"`
 }
 

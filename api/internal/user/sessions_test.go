@@ -1,7 +1,6 @@
 package user
 
 import (
-	"context"
 	"errors"
 	"testing"
 
@@ -30,14 +29,10 @@ func testSession(t *testing.T, pool *pgxpool.Pool, u db.User, lastSeen string) (
 	return id, hash
 }
 
-func withSession(ctx context.Context, u db.User, hash []byte) context.Context {
-	return auth.WithSession(ctx, auth.Session{User: u, TokenHash: hash})
-}
-
 func TestDeactivateUser(t *testing.T) {
 	pool := testPool(t)
 	s := NewService(pool, nil)
-	admin := testAdmin(t, pool)
+	admin := testUser(t, pool)
 	u := testUser(t, pool)
 	_, hash := testSession(t, pool, u, "0")
 
@@ -63,10 +58,10 @@ func TestRevokeMySession(t *testing.T) {
 	s := NewSessionService(pool)
 	me := testUser(t, pool)
 	other := testUser(t, pool)
-	_, current := testSession(t, pool, me, "0")
+	current, _ := testSession(t, pool, me, "0")
 	laptop, _ := testSession(t, pool, me, "0")
 	theirs, _ := testSession(t, pool, other, "0")
-	ctx := withSession(t.Context(), me, current)
+	ctx := auth.WithSession(t.Context(), auth.Session{ID: current, User: me})
 
 	list, err := s.ListMySessions(ctx, &authv1.ListMySessionsRequest{})
 	if err != nil {
@@ -101,7 +96,7 @@ func TestRevokeMySession(t *testing.T) {
 			}
 		}
 	}
-	if count(t, pool, `SELECT count(*) FROM sessions WHERE token_hash = $1`, current) != 1 {
+	if count(t, pool, `SELECT count(*) FROM sessions WHERE id = $1`, current) != 1 {
 		t.Error("revoked the current session")
 	}
 

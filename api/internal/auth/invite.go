@@ -42,18 +42,16 @@ type signupRules struct {
 	emailDomain string
 }
 
-// grant is what a new account gets, and what to record once it exists.
+// grant is what to do for a new account once it exists.
 type grant struct {
-	admin  bool
 	redeem func(ctx context.Context, q *db.Queries, userID uuid.UUID) error
 }
 
-// grantSignup decides whether an account with email may sign up and whether
-// it is an admin. An invite token or a pre-approved email skips the rules, but
-// only an invite can make an admin: an approved email is easy to guess and may
-// not be verified. Without checkApproved a pre-approval is ignored, for emails
-// Slack hasn't verified. The first admin is made on the server with
-// `auth user create`.
+// grantSignup decides whether an account with email may sign up. An invite
+// token or a pre-approved email skips the rules, but only an invite can add to
+// groups: an approved email is easy to guess and may not be verified. Without
+// checkApproved a pre-approval is ignored, for emails Slack hasn't verified.
+// The first admin is made on the server with `auth user create`.
 //
 // It runs in the sign-up's transaction. A used invite or pre-approval stays
 // locked until it commits, so it can't be used twice at once.
@@ -67,9 +65,11 @@ func grantSignup(ctx context.Context, q *db.Queries, rules signupRules, token, e
 			return grant{}, fmt.Errorf("use invite: %w", err)
 		}
 		return grant{
-			admin: inv.Admin,
 			redeem: func(ctx context.Context, q *db.Queries, userID uuid.UUID) error {
-				return q.AddInviteUse(ctx, db.AddInviteUseParams{InviteID: inv.ID, UserID: userID})
+				if err := q.AddInviteUse(ctx, db.AddInviteUseParams{InviteID: inv.ID, UserID: userID}); err != nil {
+					return err
+				}
+				return q.JoinInviteGroups(ctx, db.JoinInviteGroupsParams{InviteID: inv.ID, UserID: userID})
 			},
 		}, nil
 	}

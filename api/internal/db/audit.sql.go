@@ -66,7 +66,7 @@ func (q *Queries) ListAuditActions(ctx context.Context) ([]string, error) {
 }
 
 const listAuditActors = `-- name: ListAuditActors :many
-SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.pending_email, u.admin, u.disabled, u.created_at, u.last_login_at FROM users u
+SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.pending_email, u.disabled, u.created_at, u.last_login_at FROM users u
 WHERE EXISTS (SELECT 1 FROM audit_log a WHERE a.actor = u.id)
 ORDER BY u.name, u.username
 `
@@ -87,7 +87,6 @@ func (q *Queries) ListAuditActors(ctx context.Context) ([]User, error) {
 			&i.Email,
 			&i.EmailVerifiedAt,
 			&i.PendingEmail,
-			&i.Admin,
 			&i.Disabled,
 			&i.CreatedAt,
 			&i.LastLoginAt,

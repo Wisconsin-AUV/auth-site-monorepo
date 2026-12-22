@@ -269,16 +269,18 @@ func (q *Queries) FinishAuthRequest(ctx context.Context, arg FinishAuthRequestPa
 }
 
 const getAccessTokenUser = `-- name: GetAccessTokenUser :one
-SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.pending_email, u.admin, u.disabled, u.created_at, u.last_login_at, t.scopes FROM access_tokens t
+SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.pending_email, u.disabled, u.created_at, u.last_login_at, t.scopes, x.roles FROM access_tokens t
 JOIN app_sessions a ON a.id = t.app_session_id
 JOIN sessions s ON s.id = a.session_id
 JOIN users u ON u.id = s.user_id
-WHERE t.id = $1 AND t.expires_at > now() AND s.expires_at > now() AND NOT u.disabled
+JOIN app_access x ON x.app_id = a.app_id AND x.user_id = u.id
+WHERE t.id = $1 AND t.expires_at > now() AND s.expires_at > now() AND x.allowed
 `
 
 type GetAccessTokenUserRow struct {
 	User   User     `json:"user"`
 	Scopes []string `json:"scopes"`
+	Roles  []string `json:"roles"`
 }
 
 func (q *Queries) GetAccessTokenUser(ctx context.Context, id uuid.UUID) (GetAccessTokenUserRow, error) {
@@ -291,20 +293,20 @@ func (q *Queries) GetAccessTokenUser(ctx context.Context, id uuid.UUID) (GetAcce
 		&i.User.Email,
 		&i.User.EmailVerifiedAt,
 		&i.User.PendingEmail,
-		&i.User.Admin,
 		&i.User.Disabled,
 		&i.User.CreatedAt,
 		&i.User.LastLoginAt,
 		&i.Scopes,
+		&i.Roles,
 	)
 	return i, err
 }
 
 const getAppSession = `-- name: GetAppSession :one
-SELECT a.id, a.session_id, a.app_id, a.scopes, a.signed_in_at, a.method, a.created_at, s.user_id FROM app_sessions a
+SELECT a.id, a.session_id, a.app_id, a.scopes, a.signed_in_at, a.method, a.created_at, s.user_id, x.roles FROM app_sessions a
 JOIN sessions s ON s.id = a.session_id
-JOIN users u ON u.id = s.user_id
-WHERE a.id = $1 AND s.expires_at > now() AND NOT u.disabled
+JOIN app_access x ON x.app_id = a.app_id AND x.user_id = s.user_id
+WHERE a.id = $1 AND s.expires_at > now() AND x.allowed
 `
 
 type GetAppSessionRow struct {
@@ -316,9 +318,10 @@ type GetAppSessionRow struct {
 	Method     string             `json:"method"`
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 	UserID     uuid.UUID          `json:"user_id"`
+	Roles      []string           `json:"roles"`
 }
 
-// Returns no row once the session has ended or the account is disabled.
+// Returns no row once the session has ended or the person can't use the app.
 func (q *Queries) GetAppSession(ctx context.Context, id uuid.UUID) (GetAppSessionRow, error) {
 	row := q.db.QueryRow(ctx, getAppSession, id)
 	var i GetAppSessionRow
@@ -331,6 +334,7 @@ func (q *Queries) GetAppSession(ctx context.Context, id uuid.UUID) (GetAppSessio
 		&i.Method,
 		&i.CreatedAt,
 		&i.UserID,
+		&i.Roles,
 	)
 	return i, err
 }
@@ -375,6 +379,29 @@ func (q *Queries) GetRefreshTokenAppSession(ctx context.Context, tokenHash []byt
 	var app_session_id uuid.UUID
 	err := row.Scan(&app_session_id)
 	return app_session_id, err
+}
+
+const getWaitingApp = `-- name: GetWaitingApp :one
+SELECT a.id, a.name, a.require_pkce, a.created_at, a.icon, a.url, a.open, a.default_role, a.roles_sent_at, a.internal FROM auth_requests r JOIN apps a ON a.id = r.app_id
+WHERE r.id = $1 AND r.app_session_id IS NULL AND r.expires_at > now()
+`
+
+func (q *Queries) GetWaitingApp(ctx context.Context, id uuid.UUID) (App, error) {
+	row := q.db.QueryRow(ctx, getWaitingApp, id)
+	var i App
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.RequirePkce,
+		&i.CreatedAt,
+		&i.Icon,
+		&i.Url,
+		&i.Open,
+		&i.DefaultRole,
+		&i.RolesSentAt,
+		&i.Internal,
+	)
+	return i, err
 }
 
 const listSigningKeys = `-- name: ListSigningKeys :many

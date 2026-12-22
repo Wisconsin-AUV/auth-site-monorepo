@@ -16,16 +16,16 @@ import (
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/rpc"
 )
 
-func toProto(u db.User, hasPassword, slackLinked bool) *authv1.User {
+func toProto(u db.User, d db.GetUserDetailsRow) *authv1.User {
 	return &authv1.User{
 		Id:          u.ID.String(),
 		Name:        u.Name,
 		Username:    u.Username,
 		Email:       u.Email,
-		Admin:       u.Admin,
+		Admin:       d.Admin,
 		Disabled:    u.Disabled,
-		HasPassword: hasPassword,
-		SlackLinked: slackLinked,
+		HasPassword: d.HasPassword,
+		SlackLinked: d.SlackLinked,
 		CreatedAt:   timestamp(u.CreatedAt),
 		LastLoginAt: timestamp(u.LastLoginAt),
 
@@ -34,17 +34,18 @@ func toProto(u db.User, hasPassword, slackLinked bool) *authv1.User {
 	}
 }
 
-// ToProto loads how u can sign in and returns the whole account.
+// ToProto loads the rest of what is known about u and returns the whole
+// account.
 func ToProto(ctx context.Context, q *db.Queries, u db.User) (*authv1.User, error) {
-	m, err := q.GetSignInMethods(ctx, u.ID)
+	d, err := q.GetUserDetails(ctx, u.ID)
 	if err != nil {
-		return nil, rpc.Internal(err, "load sign-in methods")
+		return nil, rpc.Internal(err, "load account details")
 	}
-	return toProto(u, m.HasPassword, m.SlackLinked), nil
+	return toProto(u, d), nil
 }
 
 func ListedToProto(r db.ListUsersRow) *authv1.User {
-	u := toProto(r.User, r.HasPassword, r.SlackLinked)
+	u := toProto(r.User, db.GetUserDetailsRow{Admin: r.Admin, HasPassword: r.HasPassword, SlackLinked: r.SlackLinked})
 	u.ActiveSessions = r.ActiveSessions
 	return u
 }
@@ -57,6 +58,11 @@ func PublicProfile(id uuid.UUID, name, username string, createdAt pgtype.Timesta
 		Username:  username,
 		CreatedAt: timestamppb.New(createdAt.Time),
 	}
+}
+
+// AppSummary is the part of an app shown wherever it is named.
+func AppSummary(a db.App) *authv1.AppSummary {
+	return &authv1.AppSummary{Id: a.ID.String(), Name: a.Name, Icon: a.Icon, Url: a.Url, Internal: a.Internal}
 }
 
 // DuplicateError turns a unique violation on an account into an AlreadyExists

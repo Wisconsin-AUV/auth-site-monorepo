@@ -21,12 +21,41 @@ type App struct {
 	Name        string             `json:"name"`
 	RequirePkce bool               `json:"require_pkce"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	Icon        string             `json:"icon"`
+	Url         string             `json:"url"`
+	Open        bool               `json:"open"`
+	DefaultRole pgtype.Text        `json:"default_role"`
+	RolesSentAt pgtype.Timestamptz `json:"roles_sent_at"`
+	Internal    bool               `json:"internal"`
+}
+
+type AppAccess struct {
+	AppID   uuid.UUID `json:"app_id"`
+	UserID  uuid.UUID `json:"user_id"`
+	Source  string    `json:"source"`
+	Allowed bool      `json:"allowed"`
+	Roles   []string  `json:"roles"`
+}
+
+type AppGroupAccess struct {
+	AppID   uuid.UUID   `json:"app_id"`
+	GroupID uuid.UUID   `json:"group_id"`
+	Role    pgtype.Text `json:"role"`
 }
 
 type AppRedirectUri struct {
 	AppID uuid.UUID `json:"app_id"`
 	Kind  string    `json:"kind"`
 	Uri   string    `json:"uri"`
+}
+
+type AppRole struct {
+	AppID       uuid.UUID          `json:"app_id"`
+	Key         string             `json:"key"`
+	Label       string             `json:"label"`
+	Permissions []string           `json:"permissions"`
+	Position    int32              `json:"position"`
+	RemovedAt   pgtype.Timestamptz `json:"removed_at"`
 }
 
 type AppSecret struct {
@@ -44,6 +73,18 @@ type AppSession struct {
 	SignedInAt pgtype.Timestamptz `json:"signed_in_at"`
 	Method     string             `json:"method"`
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+}
+
+type AppUserAccess struct {
+	AppID   uuid.UUID `json:"app_id"`
+	UserID  uuid.UUID `json:"user_id"`
+	Allowed bool      `json:"allowed"`
+}
+
+type AppUserRole struct {
+	AppID  uuid.UUID `json:"app_id"`
+	UserID uuid.UUID `json:"user_id"`
+	Role   string    `json:"role"`
 }
 
 type ApprovedEmail struct {
@@ -110,6 +151,25 @@ type EmailCode struct {
 	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
 }
 
+type Group struct {
+	ID          uuid.UUID          `json:"id"`
+	Name        string             `json:"name"`
+	Description string             `json:"description"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+type GroupMember struct {
+	GroupID uuid.UUID          `json:"group_id"`
+	UserID  uuid.UUID          `json:"user_id"`
+	AddedAt pgtype.Timestamptz `json:"added_at"`
+}
+
+type IDSession struct {
+	TokenHash []byte             `json:"token_hash"`
+	SessionID uuid.UUID          `json:"session_id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
 type Identity struct {
 	Provider  string             `json:"provider"`
 	Subject   string             `json:"subject"`
@@ -120,7 +180,6 @@ type Identity struct {
 type Invite struct {
 	ID        int64              `json:"id"`
 	TokenHash []byte             `json:"token_hash"`
-	Admin     bool               `json:"admin"`
 	MaxUses   int32              `json:"max_uses"`
 	Uses      int32              `json:"uses"`
 	Note      string             `json:"note"`
@@ -129,6 +188,11 @@ type Invite struct {
 	RevokedAt pgtype.Timestamptz `json:"revoked_at"`
 	CreatedBy pgtype.UUID        `json:"created_by"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type InviteGroup struct {
+	InviteID int64     `json:"invite_id"`
+	GroupID  uuid.UUID `json:"group_id"`
 }
 
 type InviteUse struct {
@@ -184,7 +248,6 @@ type User struct {
 	Email           string             `json:"email"`
 	EmailVerifiedAt pgtype.Timestamptz `json:"email_verified_at"`
 	PendingEmail    pgtype.Text        `json:"pending_email"`
-	Admin           bool               `json:"admin"`
 	Disabled        bool               `json:"disabled"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	LastLoginAt     pgtype.Timestamptz `json:"last_login_at"`

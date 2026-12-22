@@ -46,26 +46,8 @@ func (q *Queries) GetPasswordHash(ctx context.Context, userID uuid.UUID) (string
 	return hash, err
 }
 
-const getSignInMethods = `-- name: GetSignInMethods :one
-SELECT
-    EXISTS (SELECT 1 FROM passwords p WHERE p.user_id = $1) AS has_password,
-    EXISTS (SELECT 1 FROM identities i WHERE i.user_id = $1 AND i.provider = 'slack') AS slack_linked
-`
-
-type GetSignInMethodsRow struct {
-	HasPassword bool `json:"has_password"`
-	SlackLinked bool `json:"slack_linked"`
-}
-
-func (q *Queries) GetSignInMethods(ctx context.Context, userID uuid.UUID) (GetSignInMethodsRow, error) {
-	row := q.db.QueryRow(ctx, getSignInMethods, userID)
-	var i GetSignInMethodsRow
-	err := row.Scan(&i.HasPassword, &i.SlackLinked)
-	return i, err
-}
-
 const getUserByIdentity = `-- name: GetUserByIdentity :one
-SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.pending_email, u.admin, u.disabled, u.created_at, u.last_login_at FROM users u
+SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.pending_email, u.disabled, u.created_at, u.last_login_at FROM users u
 JOIN identities i ON i.user_id = u.id
 WHERE i.provider = $1 AND i.subject = $2
 `
@@ -85,11 +67,30 @@ func (q *Queries) GetUserByIdentity(ctx context.Context, arg GetUserByIdentityPa
 		&i.Email,
 		&i.EmailVerifiedAt,
 		&i.PendingEmail,
-		&i.Admin,
 		&i.Disabled,
 		&i.CreatedAt,
 		&i.LastLoginAt,
 	)
+	return i, err
+}
+
+const getUserDetails = `-- name: GetUserDetails :one
+SELECT
+    is_admin($1) AS admin,
+    EXISTS (SELECT 1 FROM passwords p WHERE p.user_id = $1) AS has_password,
+    EXISTS (SELECT 1 FROM identities i WHERE i.user_id = $1 AND i.provider = 'slack') AS slack_linked
+`
+
+type GetUserDetailsRow struct {
+	Admin       bool `json:"admin"`
+	HasPassword bool `json:"has_password"`
+	SlackLinked bool `json:"slack_linked"`
+}
+
+func (q *Queries) GetUserDetails(ctx context.Context, userID uuid.UUID) (GetUserDetailsRow, error) {
+	row := q.db.QueryRow(ctx, getUserDetails, userID)
+	var i GetUserDetailsRow
+	err := row.Scan(&i.Admin, &i.HasPassword, &i.SlackLinked)
 	return i, err
 }
 

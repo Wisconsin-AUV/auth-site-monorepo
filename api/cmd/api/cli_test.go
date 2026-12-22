@@ -11,9 +11,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/app"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
-	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/openid"
 )
 
 func testPool(t *testing.T) *pgxpool.Pool {
@@ -90,8 +90,8 @@ func TestCreateUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = q.DeleteUser(context.Background(), u.ID) })
-	if !u.Admin || !u.EmailVerifiedAt.Valid {
-		t.Errorf("user = %+v, want a verified admin", u)
+	if admin, err := q.IsAdmin(t.Context(), u.ID); err != nil || !admin || !u.EmailVerifiedAt.Valid {
+		t.Errorf("user = %+v, admin = %v, %v, want a verified admin", u, admin, err)
 	}
 	hash, err := q.GetPasswordHash(t.Context(), u.ID)
 	if err != nil {
@@ -109,7 +109,7 @@ func TestCreateUser(t *testing.T) {
 	}
 }
 
-func TestSetAdminPromotesAndAudits(t *testing.T) {
+func TestSetRolePromotesAndAudits(t *testing.T) {
 	pool := testPool(t)
 	ctx := t.Context()
 	q := db.New(pool)
@@ -120,43 +120,43 @@ func TestSetAdminPromotesAndAudits(t *testing.T) {
 	}
 	t.Cleanup(func() { _, _ = q.DeleteUser(context.Background(), u.ID) })
 
-	if _, _, err := setAdmin(ctx, pool, "nobody-"+name+"@example.com", true); err == nil {
+	if _, _, err := setRole(ctx, pool, "nobody-"+name+"@example.com", "admin"); err == nil {
 		t.Fatal("promoted a user that doesn't exist")
 	}
 	// Typed the way people type emails, not how they're stored.
 	login := "  " + strings.ToUpper(u.Email) + " "
 	for _, wantChange := range []bool{true, false} {
-		got, changed, err := setAdmin(ctx, pool, login, true)
+		_, changed, err := setRole(ctx, pool, login, "admin")
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !got.Admin || changed != wantChange {
-			t.Fatalf("admin = %v, changed = %v, want true and %v", got.Admin, changed, wantChange)
+		if admin, err := q.IsAdmin(ctx, u.ID); err != nil || !admin || changed != wantChange {
+			t.Fatalf("admin = %v, %v, changed = %v, want true and %v", admin, err, changed, wantChange)
 		}
 	}
-	if d := systemEntry(t, pool, "user.admin", u); d["from"] != false || d["to"] != true {
+	if d := systemEntry(t, pool, "user.access", u); d["from"] != "no setting" || d["to"] != "admin" {
 		t.Errorf("audit details = %v", d)
 	}
 }
 
 func TestParseCreateApp(t *testing.T) {
-	want := openid.NewApp{
+	want := app.Settings{
 		Name:        "Krill",
 		SignInURIs:  []string{"https://a.example/cb", "https://b.example/cb"},
 		SignOutURIs: []string{"https://a.example/"},
 		RequirePKCE: true,
 	}
-	got, asJSON, err := parseCreateApp([]string{
+	got, err := parseCreateApp([]string{
 		"Krill", "--redirect-uri", "https://a.example/cb", "--redirect-uri=https://b.example/cb", "--logout-uri", "https://a.example/",
 	})
-	if err != nil || asJSON || !reflect.DeepEqual(got, want) {
-		t.Errorf("got %+v, %v, %v", got, asJSON, err)
+	if err != nil || got.asJSON || got.open || !reflect.DeepEqual(got.settings, want) {
+		t.Errorf("got %+v, %v", got, err)
 	}
-	if got, asJSON, err = parseCreateApp([]string{"--no-pkce", "--json", "Krill"}); err != nil || !asJSON || got.RequirePKCE {
-		t.Errorf("got %+v, %v, %v", got, asJSON, err)
+	if got, err = parseCreateApp([]string{"--no-pkce", "--open", "--json", "Krill"}); err != nil || !got.asJSON || !got.open || got.settings.RequirePKCE {
+		t.Errorf("got %+v, %v", got, err)
 	}
 	for _, args := range [][]string{{}, {"--json"}, {"Krill", "extra"}, {"Krill", "--secret", "x"}} {
-		if _, _, err := parseCreateApp(args); err == nil {
+		if _, err := parseCreateApp(args); err == nil {
 			t.Errorf("%q: want an error", args)
 		}
 	}
@@ -164,13 +164,13 @@ func TestParseCreateApp(t *testing.T) {
 
 func TestCreateAppAuditsWithoutTheSecret(t *testing.T) {
 	pool := testPool(t)
-	app, secret, err := openid.CreateApp(t.Context(), pool, openid.NewApp{Name: "Krill", SignInURIs: []string{"https://a.example/cb"}})
+	a, secret, err := app.Create(t.Context(), pool, app.Settings{Name: "Krill", SignInURIs: []string{"https://a.example/cb"}}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM apps WHERE id = $1`, app.ID) })
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM apps WHERE id = $1`, a.ID) })
 	var entry string
-	err = pool.QueryRow(t.Context(), `DELETE FROM audit_log WHERE action = 'app.create' AND target_id = $1 RETURNING details::text`, app.ID.String()).Scan(&entry)
+	err = pool.QueryRow(t.Context(), `DELETE FROM audit_log WHERE action = 'app.create' AND target_id = $1 RETURNING details::text`, a.ID.String()).Scan(&entry)
 	if err != nil {
 		t.Fatal(err)
 	}

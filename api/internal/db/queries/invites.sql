@@ -1,6 +1,6 @@
 -- name: CreateInvite :one
-INSERT INTO invites (token_hash, admin, max_uses, note, email, expires_at, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO invites (token_hash, max_uses, note, email, expires_at, created_by)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING *;
 
 -- name: ListInvites :many
@@ -67,3 +67,23 @@ UPDATE approved_emails SET used_by = $2, used_at = now() WHERE email = $1;
 
 -- name: ApprovedSignupOpen :one
 SELECT EXISTS (SELECT 1 FROM approved_emails WHERE used_at IS NULL);
+
+-- name: AddInviteGroup :one
+-- Returns the group's name, or no row if there's no such group.
+WITH added AS (
+    INSERT INTO invite_groups (invite_id, group_id)
+    SELECT @invite_id, g.id FROM groups g WHERE g.id = @group_id
+    RETURNING group_id
+)
+SELECT g.name FROM groups g JOIN added ON added.group_id = g.id;
+
+-- name: ListInviteGroups :many
+SELECT ig.invite_id, g.id, g.name FROM invite_groups ig
+JOIN groups g ON g.id = ig.group_id
+WHERE ig.invite_id = ANY(@invite_ids::bigint[])
+ORDER BY lower(g.name);
+
+-- name: JoinInviteGroups :exec
+INSERT INTO group_members (group_id, user_id)
+SELECT group_id, @user_id FROM invite_groups WHERE invite_id = @invite_id
+ON CONFLICT DO NOTHING;

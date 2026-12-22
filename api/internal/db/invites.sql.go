@@ -37,6 +37,28 @@ func (q *Queries) AddApprovedEmail(ctx context.Context, arg AddApprovedEmailPara
 	return i, err
 }
 
+const addInviteGroup = `-- name: AddInviteGroup :one
+WITH added AS (
+    INSERT INTO invite_groups (invite_id, group_id)
+    SELECT $1, g.id FROM groups g WHERE g.id = $2
+    RETURNING group_id
+)
+SELECT g.name FROM groups g JOIN added ON added.group_id = g.id
+`
+
+type AddInviteGroupParams struct {
+	InviteID int64     `json:"invite_id"`
+	GroupID  uuid.UUID `json:"group_id"`
+}
+
+// Returns the group's name, or no row if there's no such group.
+func (q *Queries) AddInviteGroup(ctx context.Context, arg AddInviteGroupParams) (string, error) {
+	row := q.db.QueryRow(ctx, addInviteGroup, arg.InviteID, arg.GroupID)
+	var name string
+	err := row.Scan(&name)
+	return name, err
+}
+
 const addInviteUse = `-- name: AddInviteUse :exec
 INSERT INTO invite_uses (invite_id, user_id) VALUES ($1, $2)
 `
@@ -63,14 +85,13 @@ func (q *Queries) ApprovedSignupOpen(ctx context.Context) (bool, error) {
 }
 
 const createInvite = `-- name: CreateInvite :one
-INSERT INTO invites (token_hash, admin, max_uses, note, email, expires_at, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, token_hash, admin, max_uses, uses, note, email, expires_at, revoked_at, created_by, created_at
+INSERT INTO invites (token_hash, max_uses, note, email, expires_at, created_by)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, token_hash, max_uses, uses, note, email, expires_at, revoked_at, created_by, created_at
 `
 
 type CreateInviteParams struct {
 	TokenHash []byte             `json:"token_hash"`
-	Admin     bool               `json:"admin"`
 	MaxUses   int32              `json:"max_uses"`
 	Note      string             `json:"note"`
 	Email     string             `json:"email"`
@@ -81,7 +102,6 @@ type CreateInviteParams struct {
 func (q *Queries) CreateInvite(ctx context.Context, arg CreateInviteParams) (Invite, error) {
 	row := q.db.QueryRow(ctx, createInvite,
 		arg.TokenHash,
-		arg.Admin,
 		arg.MaxUses,
 		arg.Note,
 		arg.Email,
@@ -92,7 +112,6 @@ func (q *Queries) CreateInvite(ctx context.Context, arg CreateInviteParams) (Inv
 	err := row.Scan(
 		&i.ID,
 		&i.TokenHash,
-		&i.Admin,
 		&i.MaxUses,
 		&i.Uses,
 		&i.Note,
@@ -106,7 +125,7 @@ func (q *Queries) CreateInvite(ctx context.Context, arg CreateInviteParams) (Inv
 }
 
 const getInvite = `-- name: GetInvite :one
-SELECT i.id, i.token_hash, i.admin, i.max_uses, i.uses, i.note, i.email, i.expires_at, i.revoked_at, i.created_by, i.created_at, c.name AS creator_name, c.username AS creator_username,
+SELECT i.id, i.token_hash, i.max_uses, i.uses, i.note, i.email, i.expires_at, i.revoked_at, i.created_by, i.created_at, c.name AS creator_name, c.username AS creator_username,
     c.created_at AS creator_created_at
 FROM invites i
 LEFT JOIN users c ON c.id = i.created_by
@@ -126,7 +145,6 @@ func (q *Queries) GetInvite(ctx context.Context, id int64) (GetInviteRow, error)
 	err := row.Scan(
 		&i.Invite.ID,
 		&i.Invite.TokenHash,
-		&i.Invite.Admin,
 		&i.Invite.MaxUses,
 		&i.Invite.Uses,
 		&i.Invite.Note,
@@ -143,7 +161,7 @@ func (q *Queries) GetInvite(ctx context.Context, id int64) (GetInviteRow, error)
 }
 
 const getInviteByToken = `-- name: GetInviteByToken :one
-SELECT id, token_hash, admin, max_uses, uses, note, email, expires_at, revoked_at, created_by, created_at FROM invites WHERE token_hash = $1
+SELECT id, token_hash, max_uses, uses, note, email, expires_at, revoked_at, created_by, created_at FROM invites WHERE token_hash = $1
 `
 
 func (q *Queries) GetInviteByToken(ctx context.Context, tokenHash []byte) (Invite, error) {
@@ -152,7 +170,6 @@ func (q *Queries) GetInviteByToken(ctx context.Context, tokenHash []byte) (Invit
 	err := row.Scan(
 		&i.ID,
 		&i.TokenHash,
-		&i.Admin,
 		&i.MaxUses,
 		&i.Uses,
 		&i.Note,
@@ -163,6 +180,22 @@ func (q *Queries) GetInviteByToken(ctx context.Context, tokenHash []byte) (Invit
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const joinInviteGroups = `-- name: JoinInviteGroups :exec
+INSERT INTO group_members (group_id, user_id)
+SELECT group_id, $1 FROM invite_groups WHERE invite_id = $2
+ON CONFLICT DO NOTHING
+`
+
+type JoinInviteGroupsParams struct {
+	UserID   uuid.UUID `json:"user_id"`
+	InviteID int64     `json:"invite_id"`
+}
+
+func (q *Queries) JoinInviteGroups(ctx context.Context, arg JoinInviteGroupsParams) error {
+	_, err := q.db.Exec(ctx, joinInviteGroups, arg.UserID, arg.InviteID)
+	return err
 }
 
 const listApprovedEmails = `-- name: ListApprovedEmails :many
@@ -218,6 +251,39 @@ func (q *Queries) ListApprovedEmails(ctx context.Context) ([]ListApprovedEmailsR
 	return items, nil
 }
 
+const listInviteGroups = `-- name: ListInviteGroups :many
+SELECT ig.invite_id, g.id, g.name FROM invite_groups ig
+JOIN groups g ON g.id = ig.group_id
+WHERE ig.invite_id = ANY($1::bigint[])
+ORDER BY lower(g.name)
+`
+
+type ListInviteGroupsRow struct {
+	InviteID int64     `json:"invite_id"`
+	ID       uuid.UUID `json:"id"`
+	Name     string    `json:"name"`
+}
+
+func (q *Queries) ListInviteGroups(ctx context.Context, inviteIds []int64) ([]ListInviteGroupsRow, error) {
+	rows, err := q.db.Query(ctx, listInviteGroups, inviteIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListInviteGroupsRow
+	for rows.Next() {
+		var i ListInviteGroupsRow
+		if err := rows.Scan(&i.InviteID, &i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listInviteUses = `-- name: ListInviteUses :many
 SELECT iu.invite_id, iu.used_at, u.id, u.name, u.username, u.created_at
 FROM invite_uses iu
@@ -263,7 +329,7 @@ func (q *Queries) ListInviteUses(ctx context.Context, inviteIds []int64) ([]List
 }
 
 const listInvites = `-- name: ListInvites :many
-SELECT i.id, i.token_hash, i.admin, i.max_uses, i.uses, i.note, i.email, i.expires_at, i.revoked_at, i.created_by, i.created_at, c.name AS creator_name, c.username AS creator_username,
+SELECT i.id, i.token_hash, i.max_uses, i.uses, i.note, i.email, i.expires_at, i.revoked_at, i.created_by, i.created_at, c.name AS creator_name, c.username AS creator_username,
     c.created_at AS creator_created_at
 FROM invites i
 LEFT JOIN users c ON c.id = i.created_by
@@ -289,7 +355,6 @@ func (q *Queries) ListInvites(ctx context.Context) ([]ListInvitesRow, error) {
 		if err := rows.Scan(
 			&i.Invite.ID,
 			&i.Invite.TokenHash,
-			&i.Invite.Admin,
 			&i.Invite.MaxUses,
 			&i.Invite.Uses,
 			&i.Invite.Note,
@@ -347,7 +412,7 @@ func (q *Queries) RemoveApprovedEmail(ctx context.Context, email string) (Approv
 }
 
 const revokeInvite = `-- name: RevokeInvite :one
-UPDATE invites SET revoked_at = coalesce(revoked_at, now()) WHERE id = $1 RETURNING id, token_hash, admin, max_uses, uses, note, email, expires_at, revoked_at, created_by, created_at
+UPDATE invites SET revoked_at = coalesce(revoked_at, now()) WHERE id = $1 RETURNING id, token_hash, max_uses, uses, note, email, expires_at, revoked_at, created_by, created_at
 `
 
 func (q *Queries) RevokeInvite(ctx context.Context, id int64) (Invite, error) {
@@ -356,7 +421,6 @@ func (q *Queries) RevokeInvite(ctx context.Context, id int64) (Invite, error) {
 	err := row.Scan(
 		&i.ID,
 		&i.TokenHash,
-		&i.Admin,
 		&i.MaxUses,
 		&i.Uses,
 		&i.Note,
@@ -386,7 +450,7 @@ func (q *Queries) UseApprovedEmail(ctx context.Context, arg UseApprovedEmailPara
 const useInvite = `-- name: UseInvite :one
 UPDATE invites SET uses = uses + 1
 WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > now() AND uses < max_uses
-RETURNING id, token_hash, admin, max_uses, uses, note, email, expires_at, revoked_at, created_by, created_at
+RETURNING id, token_hash, max_uses, uses, note, email, expires_at, revoked_at, created_by, created_at
 `
 
 // Counts a use only while the invite is live. The row stays locked until the
@@ -397,7 +461,6 @@ func (q *Queries) UseInvite(ctx context.Context, tokenHash []byte) (Invite, erro
 	err := row.Scan(
 		&i.ID,
 		&i.TokenHash,
-		&i.Admin,
 		&i.MaxUses,
 		&i.Uses,
 		&i.Note,

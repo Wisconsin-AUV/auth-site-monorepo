@@ -21,6 +21,7 @@ type signIn struct {
 	scopes    []string
 	at        time.Time
 	method    string
+	roles     []string
 }
 
 func (s signIn) GetSubject() string     { return s.userID.String() }

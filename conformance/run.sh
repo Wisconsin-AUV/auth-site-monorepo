@@ -51,6 +51,8 @@ wait "$containers" || { cat results/compose.log; exit 1; }
 host=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
 export AUTH_API_ADDR=$host:$PROVIDER_PORT
 export AUTH_PUBLIC_URL=$issuer
+# Nothing here opens it.
+export AUTH_ID_URL=https://id.test
 export AUTH_DATABASE_URL="postgres://auth:auth@127.0.0.1:$POSTGRES_PORT/auth?sslmode=disable"
 export AUTH_WEB_DIR=$work/web
 export AUTH_EMAIL_VERIFICATION=domain
@@ -58,8 +60,8 @@ AUTH_ENCRYPTION_KEY=$(head -c 32 /dev/urandom | base64)
 export AUTH_ENCRYPTION_KEY
 
 printf '%s\n' "$PASSWORD" | "$work/auth" user create "$LOGIN" --name "Bucky Badger" --username bucky
-CLIENT=$("$work/auth" app create "Conformance 1" --redirect-uri "$redirect" --no-pkce --json)
-CLIENT2=$("$work/auth" app create "Conformance 2" --redirect-uri "$redirect" --no-pkce --json)
+CLIENT=$("$work/auth" app create "Conformance 1" --redirect-uri "$redirect" --no-pkce --open --json)
+CLIENT2=$("$work/auth" app create "Conformance 2" --redirect-uri "$redirect" --no-pkce --open --json)
 export CLIENT CLIENT2
 
 "$work/auth" >results/server.log 2>&1 &

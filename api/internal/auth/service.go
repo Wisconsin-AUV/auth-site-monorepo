@@ -25,7 +25,10 @@ import (
 var errBadLogin = connect.NewError(connect.CodeUnauthenticated, errors.New("incorrect username or password"))
 
 type Options struct {
-	Cookies     Cookies
+	Cookies Cookies
+	// SignInURL and AccountURL are where browsers reach each site.
+	SignInURL   string
+	AccountURL  string
 	AllowSignup bool
 	// SignupEmailDomain is empty when any email may be used.
 	SignupEmailDomain string
@@ -85,6 +88,8 @@ func (s *Service) GetSession(ctx context.Context, _ *authv1.GetSessionRequest) (
 		SlackEnabled:  s.opts().SlackEnabled,
 		SignupEnabled: s.opts().AllowSignup,
 		TeamName:      s.opts().TeamName,
+		AuthUrl:       s.opts().SignInURL,
+		IdUrl:         s.opts().AccountURL,
 
 		EmailVerificationRequired: s.opts().RequireVerifiedEmail,
 		EmailCodesEnabled:         s.opts().Mailer != nil,
@@ -105,6 +110,18 @@ func (s *Service) GetSession(ctx context.Context, _ *authv1.GetSessionRequest) (
 		out.ApprovedSignupOpen = open
 	}
 	return out, nil
+}
+
+func (s *Service) GetWaitingApp(ctx context.Context, req *authv1.GetWaitingAppRequest) (*authv1.GetWaitingAppResponse, error) {
+	id, err := rpc.ParseID(req.GetRequestId(), "request")
+	if err != nil {
+		return nil, err
+	}
+	app, err := s.q.GetWaitingApp(ctx, id)
+	if err != nil {
+		return nil, rpc.DBError(err, "sign-in")
+	}
+	return &authv1.GetWaitingAppResponse{App: AppSummary(app)}, nil
 }
 
 func (s *Service) Login(ctx context.Context, req *authv1.LoginRequest) (*authv1.LoginResponse, error) {
@@ -214,7 +231,7 @@ func (s *Service) Register(ctx context.Context, req *authv1.RegisterRequest) (*a
 		return nil, signupError(err)
 	}
 	user, err := q.CreateUser(ctx, db.CreateUserParams{
-		Name: p.Name, Username: p.Username, Email: p.Email, Admin: g.admin,
+		Name: p.Name, Username: p.Username, Email: p.Email,
 	})
 	if err != nil {
 		if dup := DuplicateError(err); dup != nil {
@@ -266,11 +283,11 @@ func signupError(err error) error {
 
 func (s *Service) Logout(ctx context.Context, _ *authv1.LogoutRequest) (*authv1.LogoutResponse, error) {
 	if sess, ok := SessionFrom(ctx); ok {
-		if err := s.q.DeleteSession(ctx, sess.TokenHash); err != nil {
+		if err := s.q.DeleteSession(ctx, sess.ID); err != nil {
 			return nil, rpc.Internal(err, "delete session")
 		}
 	}
-	setCookie(ctx, s.opts().Cookies.Clear())
+	setCookie(ctx, s.opts().Cookies.Clear(ctx))
 	return &authv1.LogoutResponse{}, nil
 }
 
@@ -380,7 +397,7 @@ func (s *Service) ChangePassword(ctx context.Context, req *authv1.ChangePassword
 	if err := q.SetPassword(ctx, db.SetPasswordParams{UserID: sess.User.ID, Hash: hash}); err != nil {
 		return nil, rpc.Internal(err, "set password")
 	}
-	if err := q.DeleteOtherSessions(ctx, db.DeleteOtherSessionsParams{UserID: sess.User.ID, TokenHash: sess.TokenHash}); err != nil {
+	if err := q.DeleteOtherSessions(ctx, db.DeleteOtherSessionsParams{UserID: sess.User.ID, ID: sess.ID}); err != nil {
 		return nil, rpc.Internal(err, "delete sessions")
 	}
 	if err := q.DeleteEmailCode(ctx, db.DeleteEmailCodeParams{UserID: sess.User.ID, Purpose: purposeReset}); err != nil {

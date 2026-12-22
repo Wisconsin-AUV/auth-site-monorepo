@@ -8,11 +8,17 @@ import (
 	"io"
 	"os"
 
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/app"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/config"
-	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/openid"
 )
 
-func parseCreateApp(args []string) (app openid.NewApp, asJSON bool, err error) {
+type newApp struct {
+	settings app.Settings
+	open     bool
+	asJSON   bool
+}
+
+func parseCreateApp(args []string) (n newApp, err error) {
 	fs := flag.NewFlagSet("app create", flag.ContinueOnError)
 	list := func(to *[]string) func(string) error {
 		return func(v string) error {
@@ -20,17 +26,18 @@ func parseCreateApp(args []string) (app openid.NewApp, asJSON bool, err error) {
 			return nil
 		}
 	}
-	fs.Func("redirect-uri", "", list(&app.SignInURIs))
-	fs.Func("logout-uri", "", list(&app.SignOutURIs))
+	fs.Func("redirect-uri", "", list(&n.settings.SignInURIs))
+	fs.Func("logout-uri", "", list(&n.settings.SignOutURIs))
 	noPKCE := fs.Bool("no-pkce", false, "")
-	fs.BoolVar(&asJSON, "json", false, "")
-	app.Name, err = parseOne(fs, args)
-	app.RequirePKCE = !*noPKCE
-	return app, asJSON, err
+	fs.BoolVar(&n.open, "open", false, "")
+	fs.BoolVar(&n.asJSON, "json", false, "")
+	n.settings.Name, err = parseOne(fs, args)
+	n.settings.RequirePKCE = !*noPKCE
+	return n, err
 }
 
 func createAppCommand(ctx context.Context, args []string) error {
-	n, asJSON, err := parseCreateApp(args)
+	n, err := parseCreateApp(args)
 	if err != nil {
 		return err
 	}
@@ -39,11 +46,11 @@ func createAppCommand(ctx context.Context, args []string) error {
 		return err
 	}
 	defer pool.Close()
-	app, secret, err := openid.CreateApp(ctx, pool, n)
+	a, secret, err := app.Create(ctx, pool, n.settings, n.open)
 	if err != nil {
 		return err
 	}
-	return printApp(os.Stdout, asJSON, config.PublicURL(config.Env), app.ID.String(), secret)
+	return printApp(os.Stdout, n.asJSON, config.PublicURL(config.Env), a.ID.String(), secret)
 }
 
 func printApp(w io.Writer, asJSON bool, issuer, id, secret string) error {

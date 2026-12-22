@@ -129,7 +129,7 @@ func TestEnvOnlySettingsCantBeSaved(t *testing.T) {
 }
 
 func TestInvalidChangesApplyNothing(t *testing.T) {
-	s, pool := testStore(t, map[string]string{"AUTH_PUBLIC_URL": "https://auth.example.com"})
+	s, pool := testStore(t, map[string]string{"AUTH_PUBLIC_URL": "https://auth.example.com", "AUTH_ID_URL": "https://id.example.com"})
 
 	// Verification codes need a way to send them, so the team name in the
 	// same save must not stick either.
@@ -156,7 +156,7 @@ func TestInvalidChangesApplyNothing(t *testing.T) {
 }
 
 func TestSecretsAreNeverListed(t *testing.T) {
-	s, _ := testStore(t, map[string]string{"AUTH_PUBLIC_URL": "https://auth.example.com"})
+	s, _ := testStore(t, map[string]string{"AUTH_PUBLIC_URL": "https://auth.example.com", "AUTH_ID_URL": "https://id.example.com"})
 	err := s.Update(t.Context(), uuid.Nil, []Change{
 		{Key: "AUTH_RESEND_API_KEY", Value: "re_secret"},
 		{Key: "AUTH_EMAIL_FROM", Value: "Wisconsin AUV <noreply@example.com>"},
@@ -174,7 +174,7 @@ func TestSecretsAreNeverListed(t *testing.T) {
 }
 
 func TestSecretChangesAreAuditedWithoutTheirValue(t *testing.T) {
-	s, pool := testStore(t, map[string]string{"AUTH_PUBLIC_URL": "https://auth.example.com"})
+	s, pool := testStore(t, map[string]string{"AUTH_PUBLIC_URL": "https://auth.example.com", "AUTH_ID_URL": "https://id.example.com"})
 	for _, changes := range [][]Change{
 		{{Key: "AUTH_RESEND_API_KEY", Value: "re_secret"}, {Key: "AUTH_EMAIL_FROM", Value: "Wisconsin AUV <noreply@example.com>"}},
 		{{Key: "AUTH_RESEND_API_KEY", Reset: true}},

@@ -10,7 +10,7 @@ import (
 
 func testSlack() *Slack {
 	return NewSlack(nil, func() SlackConfig {
-		return SlackConfig{ClientID: "id", ClientSecret: "secret", TeamID: "T1", PublicURL: "https://auth.test"}
+		return SlackConfig{ClientID: "id", ClientSecret: "secret", TeamID: "T1", PublicURL: "https://auth.test", AccountURL: "https://id.test"}
 	}, Cookies{Secure: true})
 }
 
@@ -27,7 +27,8 @@ func TestSlackLogin(t *testing.T) {
 		t.Errorf("redirect = %s", loc)
 	}
 	cookies := rec.Result().Cookies()
-	if len(cookies) != 1 || cookies[0].Value != q.Get("state") || !cookies[0].Secure {
+	if len(cookies) != 1 || cookies[0].Value != q.Get("state") || !cookies[0].Secure ||
+		cookies[0].Name != "__Host-"+stateCookie || cookies[0].Path != "/" {
 		t.Errorf("state cookie = %+v, state = %q", cookies, q.Get("state"))
 	}
 }
@@ -64,7 +65,7 @@ func TestSlackReturnsOnlyToAppSignIns(t *testing.T) {
 
 func TestSlackErrorShowsWhenSigningInAgain(t *testing.T) {
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/auth/slack/callback?error=access_denied", nil)
-	req.Header.Set("Cookie", CookieName+"=token; "+nextCookie+"="+url.QueryEscape(ContinuePath+"?request=1"))
+	req.Header.Set("Cookie", "__Host-auth_session=token; __Host-"+nextCookie+"="+url.QueryEscape(ContinuePath+"?request=1"))
 	rec := httptest.NewRecorder()
 	testSlack().Callback(rec, req)
 	if loc := rec.Header().Get("Location"); !strings.HasSuffix(loc, "&again=1") {
@@ -76,7 +77,7 @@ func TestSlackCallbackRejectsBadState(t *testing.T) {
 	for _, cookie := range []string{"", "other"} {
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/auth/slack/callback?code=good-code&state=abc", nil)
 		if cookie != "" {
-			req.Header.Set("Cookie", stateCookie+"="+cookie)
+			req.Header.Set("Cookie", "__Host-"+stateCookie+"="+cookie)
 		}
 		rec := httptest.NewRecorder()
 		testSlack().Callback(rec, req)
@@ -91,7 +92,7 @@ func TestSlackTurnedOffStopsSignIn(t *testing.T) {
 	for _, path := range []string{"/auth/slack/login", "/auth/slack/callback?code=c&state=s"} {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
-		req.Header.Set("Cookie", stateCookie+"=s")
+		req.Header.Set("Cookie", "__Host-"+stateCookie+"=s")
 		if strings.HasPrefix(path, "/auth/slack/login") {
 			s.Login(rec, req)
 		} else {

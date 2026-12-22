@@ -37,10 +37,12 @@ type Config struct {
 	// WebDir holds the built web app. Empty means the API serves only RPCs,
 	// which is the case in development where Vite serves the app.
 	WebDir string
-	// PublicURL is where browsers reach the app, and the OpenID issuer that
-	// connected apps save, so changing it breaks their sign-in. Cookies are
-	// marked Secure when it is HTTPS.
+	// PublicURL is where people sign in, and the OpenID issuer that connected
+	// apps save, so changing it breaks their sign-in. Cookies are marked Secure
+	// when it is HTTPS.
 	PublicURL string
+	// IDURL is where everyone's account and the admin panel are.
+	IDURL string
 	// AllowSignup lets anyone register.
 	AllowSignup bool
 	// SignupEmailDomain limits password sign-up to emails at this domain.
@@ -117,6 +119,7 @@ func Parse(lookup Lookup) (Config, error) {
 		S3SecretKey:       p.str("AUTH_S3_SECRET_KEY"),
 		WebDir:            p.str("AUTH_WEB_DIR"),
 		PublicURL:         PublicURL(lookup),
+		IDURL:             strings.TrimRight(p.str("AUTH_ID_URL"), "/"),
 		TeamName:          p.str("AUTH_TEAM_NAME"),
 		AllowSignup:       p.bool("AUTH_ALLOW_SIGNUP"),
 		SignupEmailDomain: strings.ToLower(p.str("AUTH_SIGNUP_EMAIL_DOMAIN")),
@@ -153,6 +156,9 @@ func (c Config) validate() error {
 	if !strings.HasPrefix(c.PublicURL, "https://") && !IsLocal(c.PublicURL) {
 		return invalid("AUTH_PUBLIC_URL", "must be HTTPS except on localhost")
 	}
+	if err := c.validateIDURL(); err != nil {
+		return err
+	}
 	if c.S3Endpoint != "" && strings.HasPrefix(c.PublicURL, "https://") && !strings.HasPrefix(c.S3PublicEndpoint, "https://") {
 		return invalid("AUTH_S3_PUBLIC_ENDPOINT", "must be HTTPS when AUTH_PUBLIC_URL is")
 	}
@@ -176,6 +182,28 @@ func (c Config) validate() error {
 	return nil
 }
 
+func (c Config) validateIDURL() error {
+	if !strings.HasPrefix(c.IDURL, "https://") && !IsLocal(c.IDURL) {
+		return invalid("AUTH_ID_URL", "must be HTTPS except on localhost")
+	}
+	id, err := url.Parse(c.IDURL)
+	if err != nil {
+		return invalid("AUTH_ID_URL", "is not an address")
+	}
+	public, err := url.Parse(c.PublicURL)
+	if err != nil {
+		return invalid("AUTH_PUBLIC_URL", "is not an address")
+	}
+	if id.Scheme != public.Scheme {
+		return invalid("AUTH_ID_URL", "must be HTTPS if AUTH_PUBLIC_URL is, and HTTP if not")
+	}
+	// Another port isn't enough, since browsers share cookies between ports.
+	if strings.EqualFold(id.Hostname(), public.Hostname()) {
+		return invalid("AUTH_ID_URL", "must have a different host than AUTH_PUBLIC_URL")
+	}
+	return nil
+}
+
 // CanEmail reports whether the API can send email, for real or to its log.
 func (c Config) CanEmail() bool {
 	return c.ResendAPIKey != "" || c.LogEmails
@@ -187,11 +215,12 @@ func IsLocal(rawURL string) bool {
 	if err != nil {
 		return false
 	}
-	switch u.Hostname() {
+	switch host := u.Hostname(); host {
 	case "localhost", "127.0.0.1", "::1":
 		return true
+	default:
+		return strings.HasSuffix(host, ".localhost")
 	}
-	return false
 }
 
 // parser keeps the first error so Parse reads as a list of fields.

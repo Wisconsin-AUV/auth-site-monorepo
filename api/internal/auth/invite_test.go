@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"strings"
 	"sync"
@@ -28,7 +29,7 @@ func closedService(t *testing.T) *Service {
 }
 
 type inviteSpec struct {
-	admin    bool
+	group    uuid.UUID
 	maxUses  int32
 	expires  time.Duration
 	revoked  bool
@@ -42,13 +43,18 @@ func testInvite(t *testing.T, s *Service, spec inviteSpec) string {
 		t.Fatal(err)
 	}
 	inv, err := s.q.CreateInvite(t.Context(), db.CreateInviteParams{
-		TokenHash: hash, Admin: spec.admin, MaxUses: spec.maxUses,
+		TokenHash: hash, MaxUses: spec.maxUses,
 		ExpiresAt: timestamptz(time.Now().Add(spec.expires)),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = s.pool.Exec(context.Background(), `DELETE FROM invites WHERE id = $1`, inv.ID) })
+	if spec.group != uuid.Nil {
+		if _, err := s.q.AddInviteGroup(t.Context(), db.AddInviteGroupParams{InviteID: inv.ID, GroupID: spec.group}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if spec.revoked {
 		if _, err := s.q.RevokeInvite(t.Context(), inv.ID); err != nil {
 			t.Fatal(err)
@@ -60,6 +66,21 @@ func testInvite(t *testing.T, s *Service, spec inviteSpec) string {
 		}
 	}
 	return token
+}
+
+// adminGroup gives everyone in it the admin role on this site.
+func adminGroup(t *testing.T, s *Service) uuid.UUID {
+	t.Helper()
+	g, err := s.q.CreateGroup(t.Context(), db.CreateGroupParams{Name: "Leads " + rand.Text()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.q.DeleteGroup(context.Background(), g.ID) })
+	_, err = s.pool.Exec(t.Context(), `INSERT INTO app_group_access (app_id, group_id, role) SELECT id, $1, 'admin' FROM apps WHERE internal`, g.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return g.ID
 }
 
 func registration(email, token string) *authv1.RegisterRequest {
@@ -96,12 +117,12 @@ func TestFirstAccountGetsNoSpecialTreatment(t *testing.T) {
 	if _, err := grantSignup(ctx, q, signupRules{allowSignup: false}, "", "first@example.com", false); !errors.Is(err, errClosed) {
 		t.Errorf("closed sign-up err = %v, want sign-up closed", err)
 	}
-	g, err := grantSignup(ctx, q, signupRules{allowSignup: true}, "", "first@example.com", false)
+	u, err := q.CreateUser(ctx, db.CreateUserParams{Name: "First", Username: "first", Email: "first@example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if g.admin {
-		t.Error("the first account to sign up became an admin")
+	if admin, err := q.IsAdmin(ctx, u.ID); err != nil || admin {
+		t.Errorf("the first account to sign up: admin = %v, %v", admin, err)
 	}
 }
 
@@ -116,14 +137,14 @@ func TestInviteSignsUpPastClosedSignup(t *testing.T) {
 	cleanupUser(t, s, res)
 	wantCode(t, err, connect.CodePermissionDenied)
 
-	token := testInvite(t, s, inviteSpec{admin: true, maxUses: 2, expires: time.Hour, usesLeft: 2})
+	token := testInvite(t, s, inviteSpec{group: adminGroup(t, s), maxUses: 2, expires: time.Hour, usesLeft: 2})
 	res, err = s.Register(t.Context(), registration("", token))
 	cleanupUser(t, s, res)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !res.GetUser().GetAdmin() {
-		t.Error("an admin invite made an account without admin access")
+		t.Error("the invite's group didn't give its role")
 	}
 	var uses, recorded int
 	err = s.pool.QueryRow(t.Context(), `
@@ -227,7 +248,7 @@ func TestApprovedEmailSignsUpOnce(t *testing.T) {
 func TestSlackSignUpTakesInvite(t *testing.T) {
 	s := closedService(t)
 	slack := NewSlack(s.pool, func() SlackConfig { return SlackConfig{TeamID: "T1"} }, Cookies{})
-	token := testInvite(t, s, inviteSpec{admin: true, maxUses: 1, expires: time.Hour, usesLeft: 1})
+	token := testInvite(t, s, inviteSpec{group: adminGroup(t, s), maxUses: 1, expires: time.Hour, usesLeft: 1})
 	name := "t" + strings.ReplaceAll(uuid.NewString(), "-", "")[:12]
 	id := slackIdentity{Sub: "U" + name, TeamID: "T1", Name: name, Email: name + "@example.com", EmailVerified: true}
 
@@ -239,8 +260,8 @@ func TestSlackSignUpTakesInvite(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = s.q.DeleteUser(context.Background(), u.ID) })
-	if !u.Admin {
-		t.Error("an admin invite made an account without admin access")
+	if admin, err := s.q.IsAdmin(t.Context(), u.ID); err != nil || !admin {
+		t.Errorf("the invite's group didn't give its role: %v", err)
 	}
 
 	other := id

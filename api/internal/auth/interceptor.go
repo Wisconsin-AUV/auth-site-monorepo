@@ -16,13 +16,15 @@ type SessionLookup func(ctx context.Context, tokenHash []byte) (Session, error)
 // Interceptor loads the caller's session and enforces the access policy.
 type Interceptor struct {
 	lookup         SessionLookup
+	cookies        Cookies
 	verifiedEmail  func() bool
 	clientIPHeader func() string
 }
 
-func NewInterceptor(lookup SessionLookup) *Interceptor {
+func NewInterceptor(lookup SessionLookup, cookies Cookies) *Interceptor {
 	return &Interceptor{
 		lookup:         lookup,
+		cookies:        cookies,
 		verifiedEmail:  func() bool { return false },
 		clientIPHeader: func() string { return "" },
 	}
@@ -70,11 +72,11 @@ func (i *Interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) co
 
 func (i *Interceptor) authorize(ctx context.Context, procedure, peer string, h http.Header) (context.Context, error) {
 	ctx = withClient(ctx, clientIP(peer, h, i.clientIPHeader()), h.Get("User-Agent"))
-	need, ok := policy[procedure]
+	need, ok := policies[siteFrom(ctx)][procedure]
 	if !ok {
-		return ctx, connect.NewError(connect.CodePermissionDenied, fmt.Errorf("%s has no access policy", procedure))
+		return ctx, connect.NewError(connect.CodePermissionDenied, fmt.Errorf("%s isn't available on this site", procedure))
 	}
-	if token := tokenFromHeader(h); token != "" {
+	if token := i.cookies.token(ctx, h); token != "" {
 		s, err := i.lookup(ctx, hashToken(token))
 		switch {
 		case err == nil:
@@ -96,7 +98,7 @@ func (i *Interceptor) authorize(ctx context.Context, procedure, peer string, h h
 	if i.verifiedEmail() && !s.User.EmailVerifiedAt.Valid {
 		return ctx, connect.NewError(connect.CodePermissionDenied, errors.New("verify your email to continue"))
 	}
-	if need != signedIn && !s.User.Admin {
+	if need != signedIn && !s.Admin {
 		return ctx, connect.NewError(connect.CodePermissionDenied, errors.New("only admins can do this"))
 	}
 	return ctx, nil

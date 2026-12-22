@@ -1,114 +1,18 @@
 package openid
 
 import (
-	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"errors"
-	"fmt"
 	"net/url"
-	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	"github.com/zitadel/oidc/v3/pkg/op"
 
-	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/audit"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
-	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/config"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
 )
-
-const (
-	kindSignIn  = "sign_in"
-	kindSignOut = "sign_out"
-)
-
-// NewApp describes an app to connect.
-type NewApp struct {
-	Name string
-	// SignInURIs and SignOutURIs are where the app may have people sent back to.
-	SignInURIs  []string
-	SignOutURIs []string
-	RequirePKCE bool
-}
-
-// CreateApp adds an app and returns it with its secret, which is only kept as
-// a hash.
-func CreateApp(ctx context.Context, pool *pgxpool.Pool, n NewApp) (db.App, string, error) {
-	n.Name = strings.TrimSpace(n.Name)
-	if n.Name == "" || len(n.Name) > 100 {
-		return db.App{}, "", errors.New("name must be 1 to 100 characters")
-	}
-	if len(n.SignInURIs) == 0 {
-		return db.App{}, "", errors.New("an app needs at least one redirect URI")
-	}
-	uris := map[string][]string{kindSignIn: n.SignInURIs, kindSignOut: n.SignOutURIs}
-	for _, list := range uris {
-		for _, uri := range list {
-			if err := checkRedirectURI(uri); err != nil {
-				return db.App{}, "", err
-			}
-		}
-	}
-
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return db.App{}, "", fmt.Errorf("begin: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	q := db.New(tx)
-	a, err := q.CreateApp(ctx, db.CreateAppParams{Name: n.Name, RequirePkce: n.RequirePKCE})
-	if err != nil {
-		return db.App{}, "", fmt.Errorf("create app: %w", err)
-	}
-	for kind, list := range uris {
-		for _, uri := range list {
-			if err := q.AddAppRedirectURI(ctx, db.AddAppRedirectURIParams{AppID: a.ID, Kind: kind, Uri: uri}); err != nil {
-				return db.App{}, "", fmt.Errorf("add redirect uri: %w", err)
-			}
-		}
-	}
-	secret := newToken()
-	if err := q.AddAppSecret(ctx, db.AddAppSecretParams{AppID: a.ID, SecretHash: hashToken(secret)}); err != nil {
-		return db.App{}, "", fmt.Errorf("add secret: %w", err)
-	}
-	err = audit.Record(ctx, q, audit.Entry{
-		Action:     audit.AppCreate,
-		TargetType: audit.TargetApp,
-		TargetID:   a.ID.String(),
-		TargetName: a.Name,
-		Details: map[string]any{
-			"redirect_uris": n.SignInURIs,
-			"sign_out_uris": n.SignOutURIs,
-			"pkce":          n.RequirePKCE,
-		},
-	})
-	if err != nil {
-		return db.App{}, "", err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return db.App{}, "", fmt.Errorf("commit: %w", err)
-	}
-	return a, secret, nil
-}
-
-// checkRedirectURI keeps codes from being sent anywhere they could be read on
-// the way. Plain HTTP is fine on localhost, where they never leave the machine.
-func checkRedirectURI(raw string) error {
-	u, err := url.Parse(raw)
-	switch {
-	case err != nil || u.Host == "" || u.User != nil:
-		return fmt.Errorf("%q is not a full address like https://krill.example.com/callback", raw)
-	case u.Scheme != "https" && (u.Scheme != "http" || !config.IsLocal(raw)):
-		return fmt.Errorf("%q must be HTTPS except on localhost", raw)
-	case strings.ContainsAny(raw, "*#"):
-		return fmt.Errorf("%q can't have a wildcard or a fragment", raw)
-	}
-	return nil
-}
 
 func newToken() string {
 	raw := make([]byte, 32)

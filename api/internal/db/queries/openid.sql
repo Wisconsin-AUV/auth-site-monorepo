@@ -14,6 +14,10 @@ RETURNING *;
 -- Returns a request nobody has signed in for yet.
 SELECT * FROM auth_requests WHERE id = $1 AND app_session_id IS NULL AND expires_at > now();
 
+-- name: GetWaitingApp :one
+SELECT a.* FROM auth_requests r JOIN apps a ON a.id = r.app_id
+WHERE r.id = $1 AND r.app_session_id IS NULL AND r.expires_at > now();
+
 -- name: FinishAuthRequest :execrows
 UPDATE auth_requests SET app_session_id = @app_session_id::uuid
 WHERE id = @id AND app_session_id IS NULL AND expires_at > now();
@@ -52,11 +56,11 @@ SELECT s.id, @app_id, @scopes, s.signed_in_at, s.method FROM sessions s WHERE s.
 RETURNING *;
 
 -- name: GetAppSession :one
--- Returns no row once the session has ended or the account is disabled.
-SELECT a.*, s.user_id FROM app_sessions a
+-- Returns no row once the session has ended or the person can't use the app.
+SELECT a.*, s.user_id, x.roles FROM app_sessions a
 JOIN sessions s ON s.id = a.session_id
-JOIN users u ON u.id = s.user_id
-WHERE a.id = $1 AND s.expires_at > now() AND NOT u.disabled;
+JOIN app_access x ON x.app_id = a.app_id AND x.user_id = s.user_id
+WHERE a.id = $1 AND s.expires_at > now() AND x.allowed;
 
 -- name: LockAppSession :one
 -- Taken before touching a sign-in's tokens. Ending the sign-in locks this row
@@ -72,11 +76,12 @@ VALUES (@app_session_id, @scopes, now() + make_interval(secs => @ttl_seconds::fl
 RETURNING id, expires_at;
 
 -- name: GetAccessTokenUser :one
-SELECT sqlc.embed(u), t.scopes FROM access_tokens t
+SELECT sqlc.embed(u), t.scopes, x.roles FROM access_tokens t
 JOIN app_sessions a ON a.id = t.app_session_id
 JOIN sessions s ON s.id = a.session_id
 JOIN users u ON u.id = s.user_id
-WHERE t.id = $1 AND t.expires_at > now() AND s.expires_at > now() AND NOT u.disabled;
+JOIN app_access x ON x.app_id = a.app_id AND x.user_id = u.id
+WHERE t.id = $1 AND t.expires_at > now() AND s.expires_at > now() AND x.allowed;
 
 -- name: DeleteAppAccessToken :exec
 DELETE FROM access_tokens t USING app_sessions a

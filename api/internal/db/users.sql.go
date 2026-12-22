@@ -13,7 +13,7 @@ import (
 )
 
 const adminExists = `-- name: AdminExists :one
-SELECT EXISTS (SELECT 1 FROM users WHERE admin AND NOT disabled)
+SELECT EXISTS (SELECT 1 FROM users WHERE is_admin(id))
 `
 
 func (q *Queries) AdminExists(ctx context.Context) (bool, error) {
@@ -21,6 +21,27 @@ func (q *Queries) AdminExists(ctx context.Context) (bool, error) {
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const createIDSession = `-- name: CreateIDSession :execrows
+INSERT INTO id_sessions (token_hash, session_id)
+SELECT $1, s.id FROM sessions s
+WHERE s.id = $2 AND s.user_id = $3 AND s.expires_at > now()
+`
+
+type CreateIDSessionParams struct {
+	TokenHash []byte    `json:"token_hash"`
+	SessionID uuid.UUID `json:"session_id"`
+	UserID    uuid.UUID `json:"user_id"`
+}
+
+// Adds nothing if the session has ended or isn't this person's.
+func (q *Queries) CreateIDSession(ctx context.Context, arg CreateIDSessionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, createIDSession, arg.TokenHash, arg.SessionID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const createSession = `-- name: CreateSession :exec
@@ -49,23 +70,17 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 }
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (name, username, email, admin) VALUES ($1, $2, $3, $4) RETURNING id, name, username, email, email_verified_at, pending_email, admin, disabled, created_at, last_login_at
+INSERT INTO users (name, username, email) VALUES ($1, $2, $3) RETURNING id, name, username, email, email_verified_at, pending_email, disabled, created_at, last_login_at
 `
 
 type CreateUserParams struct {
 	Name     string `json:"name"`
 	Username string `json:"username"`
 	Email    string `json:"email"`
-	Admin    bool   `json:"admin"`
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
-	row := q.db.QueryRow(ctx, createUser,
-		arg.Name,
-		arg.Username,
-		arg.Email,
-		arg.Admin,
-	)
+	row := q.db.QueryRow(ctx, createUser, arg.Name, arg.Username, arg.Email)
 	var i User
 	err := row.Scan(
 		&i.ID,
@@ -74,7 +89,6 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Email,
 		&i.EmailVerifiedAt,
 		&i.PendingEmail,
-		&i.Admin,
 		&i.Disabled,
 		&i.CreatedAt,
 		&i.LastLoginAt,
@@ -91,26 +105,35 @@ func (q *Queries) DeleteExpiredSessions(ctx context.Context) error {
 	return err
 }
 
+const deleteIDSession = `-- name: DeleteIDSession :exec
+DELETE FROM id_sessions WHERE token_hash = $1
+`
+
+func (q *Queries) DeleteIDSession(ctx context.Context, tokenHash []byte) error {
+	_, err := q.db.Exec(ctx, deleteIDSession, tokenHash)
+	return err
+}
+
 const deleteOtherSessions = `-- name: DeleteOtherSessions :exec
-DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2
+DELETE FROM sessions WHERE user_id = $1 AND id <> $2
 `
 
 type DeleteOtherSessionsParams struct {
-	UserID    uuid.UUID `json:"user_id"`
-	TokenHash []byte    `json:"token_hash"`
+	UserID uuid.UUID `json:"user_id"`
+	ID     uuid.UUID `json:"id"`
 }
 
 func (q *Queries) DeleteOtherSessions(ctx context.Context, arg DeleteOtherSessionsParams) error {
-	_, err := q.db.Exec(ctx, deleteOtherSessions, arg.UserID, arg.TokenHash)
+	_, err := q.db.Exec(ctx, deleteOtherSessions, arg.UserID, arg.ID)
 	return err
 }
 
 const deleteSession = `-- name: DeleteSession :exec
-DELETE FROM sessions WHERE token_hash = $1
+DELETE FROM sessions WHERE id = $1
 `
 
-func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) error {
-	_, err := q.db.Exec(ctx, deleteSession, tokenHash)
+func (q *Queries) DeleteSession(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteSession, id)
 	return err
 }
 
@@ -173,7 +196,7 @@ func (q *Queries) EndUserSessions(ctx context.Context, userID uuid.UUID) (int64,
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, name, username, email, email_verified_at, pending_email, admin, disabled, created_at, last_login_at FROM users WHERE id = $1
+SELECT id, name, username, email, email_verified_at, pending_email, disabled, created_at, last_login_at FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
@@ -186,7 +209,6 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.Email,
 		&i.EmailVerifiedAt,
 		&i.PendingEmail,
-		&i.Admin,
 		&i.Disabled,
 		&i.CreatedAt,
 		&i.LastLoginAt,
@@ -195,7 +217,7 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, name, username, email, email_verified_at, pending_email, admin, disabled, created_at, last_login_at FROM users WHERE email = $1
+SELECT id, name, username, email, email_verified_at, pending_email, disabled, created_at, last_login_at FROM users WHERE email = $1
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -208,7 +230,6 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.Email,
 		&i.EmailVerifiedAt,
 		&i.PendingEmail,
-		&i.Admin,
 		&i.Disabled,
 		&i.CreatedAt,
 		&i.LastLoginAt,
@@ -217,7 +238,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 }
 
 const getUserByLogin = `-- name: GetUserByLogin :one
-SELECT id, name, username, email, email_verified_at, pending_email, admin, disabled, created_at, last_login_at FROM users WHERE username = $1::text OR email = $1::text
+SELECT id, name, username, email, email_verified_at, pending_email, disabled, created_at, last_login_at FROM users WHERE username = $1::text OR email = $1::text
 `
 
 func (q *Queries) GetUserByLogin(ctx context.Context, login string) (User, error) {
@@ -230,7 +251,6 @@ func (q *Queries) GetUserByLogin(ctx context.Context, login string) (User, error
 		&i.Email,
 		&i.EmailVerifiedAt,
 		&i.PendingEmail,
-		&i.Admin,
 		&i.Disabled,
 		&i.CreatedAt,
 		&i.LastLoginAt,
@@ -239,7 +259,7 @@ func (q *Queries) GetUserByLogin(ctx context.Context, login string) (User, error
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.pending_email, u.admin, u.disabled, u.created_at, u.last_login_at,
+SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.pending_email, u.disabled, u.created_at, u.last_login_at, is_admin(u.id) AS admin,
     EXISTS (SELECT 1 FROM passwords p WHERE p.user_id = u.id) AS has_password,
     EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id AND i.provider = 'slack') AS slack_linked,
     (SELECT count(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > now())::int AS active_sessions
@@ -249,6 +269,7 @@ ORDER BY u.created_at, u.id
 
 type ListUsersRow struct {
 	User           User  `json:"user"`
+	Admin          bool  `json:"admin"`
 	HasPassword    bool  `json:"has_password"`
 	SlackLinked    bool  `json:"slack_linked"`
 	ActiveSessions int32 `json:"active_sessions"`
@@ -270,10 +291,10 @@ func (q *Queries) ListUsers(ctx context.Context) ([]ListUsersRow, error) {
 			&i.User.Email,
 			&i.User.EmailVerifiedAt,
 			&i.User.PendingEmail,
-			&i.User.Admin,
 			&i.User.Disabled,
 			&i.User.CreatedAt,
 			&i.User.LastLoginAt,
+			&i.Admin,
 			&i.HasPassword,
 			&i.SlackLinked,
 			&i.ActiveSessions,
@@ -288,6 +309,60 @@ func (q *Queries) ListUsers(ctx context.Context) ([]ListUsersRow, error) {
 	return items, nil
 }
 
+const lookupIDSession = `-- name: LookupIDSession :one
+WITH seen AS (
+    UPDATE sessions
+    SET last_seen_at = now(), ip = CASE WHEN $2::text = '' THEN sessions.ip ELSE $2::text END
+    FROM id_sessions i
+    WHERE i.token_hash = $1 AND sessions.id = i.session_id
+        AND sessions.expires_at > now()
+        AND sessions.last_seen_at < now() - interval '5 minutes'
+)
+SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.pending_email, u.disabled, u.created_at, u.last_login_at, s.id, s.signed_in_at, s.method, ('admin' = ANY (x.roles))::boolean AS admin
+FROM id_sessions i
+JOIN sessions s ON s.id = i.session_id
+JOIN users u ON u.id = s.user_id
+JOIN app_access x ON x.user_id = u.id
+JOIN apps a ON a.id = x.app_id AND a.internal
+WHERE i.token_hash = $1 AND s.expires_at > now() AND x.allowed
+`
+
+type LookupIDSessionParams struct {
+	TokenHash []byte `json:"token_hash"`
+	Ip        string `json:"ip"`
+}
+
+type LookupIDSessionRow struct {
+	User       User               `json:"user"`
+	ID         uuid.UUID          `json:"id"`
+	SignedInAt pgtype.Timestamptz `json:"signed_in_at"`
+	Method     string             `json:"method"`
+	Admin      bool               `json:"admin"`
+}
+
+// Returns the session behind a sign-in to the account pages, unless the person
+// can't use them. It is marked seen like in LookupSession.
+func (q *Queries) LookupIDSession(ctx context.Context, arg LookupIDSessionParams) (LookupIDSessionRow, error) {
+	row := q.db.QueryRow(ctx, lookupIDSession, arg.TokenHash, arg.Ip)
+	var i LookupIDSessionRow
+	err := row.Scan(
+		&i.User.ID,
+		&i.User.Name,
+		&i.User.Username,
+		&i.User.Email,
+		&i.User.EmailVerifiedAt,
+		&i.User.PendingEmail,
+		&i.User.Disabled,
+		&i.User.CreatedAt,
+		&i.User.LastLoginAt,
+		&i.ID,
+		&i.SignedInAt,
+		&i.Method,
+		&i.Admin,
+	)
+	return i, err
+}
+
 const lookupSession = `-- name: LookupSession :one
 WITH seen AS (
     UPDATE sessions
@@ -296,7 +371,7 @@ WITH seen AS (
         AND sessions.expires_at > now()
         AND sessions.last_seen_at < now() - interval '5 minutes'
 )
-SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.pending_email, u.admin, u.disabled, u.created_at, u.last_login_at, s.id, s.signed_in_at, s.method FROM sessions s
+SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.pending_email, u.disabled, u.created_at, u.last_login_at, s.id, s.signed_in_at, s.method FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = $1 AND s.expires_at > now() AND NOT u.disabled
 `
@@ -325,7 +400,6 @@ func (q *Queries) LookupSession(ctx context.Context, arg LookupSessionParams) (L
 		&i.User.Email,
 		&i.User.EmailVerifiedAt,
 		&i.User.PendingEmail,
-		&i.User.Admin,
 		&i.User.Disabled,
 		&i.User.CreatedAt,
 		&i.User.LastLoginAt,
@@ -337,7 +411,7 @@ func (q *Queries) LookupSession(ctx context.Context, arg LookupSessionParams) (L
 }
 
 const markEmailVerified = `-- name: MarkEmailVerified :one
-UPDATE users SET email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1 RETURNING id, name, username, email, email_verified_at, pending_email, admin, disabled, created_at, last_login_at
+UPDATE users SET email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1 RETURNING id, name, username, email, email_verified_at, pending_email, disabled, created_at, last_login_at
 `
 
 func (q *Queries) MarkEmailVerified(ctx context.Context, id uuid.UUID) (User, error) {
@@ -350,7 +424,6 @@ func (q *Queries) MarkEmailVerified(ctx context.Context, id uuid.UUID) (User, er
 		&i.Email,
 		&i.EmailVerifiedAt,
 		&i.PendingEmail,
-		&i.Admin,
 		&i.Disabled,
 		&i.CreatedAt,
 		&i.LastLoginAt,
@@ -362,20 +435,20 @@ const renewSession = `-- name: RenewSession :execrows
 UPDATE sessions
 SET token_hash = $1, expires_at = $2, ip = $3, user_agent = $4,
     method = $5, signed_in_at = now(), last_seen_at = now()
-WHERE token_hash = $6 AND user_id = $7
+WHERE id = $6 AND user_id = $7
 `
 
 type RenewSessionParams struct {
-	TokenHash    []byte             `json:"token_hash"`
-	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
-	Ip           string             `json:"ip"`
-	UserAgent    string             `json:"user_agent"`
-	Method       string             `json:"method"`
-	OldTokenHash []byte             `json:"old_token_hash"`
-	UserID       uuid.UUID          `json:"user_id"`
+	TokenHash []byte             `json:"token_hash"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+	Ip        string             `json:"ip"`
+	UserAgent string             `json:"user_agent"`
+	Method    string             `json:"method"`
+	ID        uuid.UUID          `json:"id"`
+	UserID    uuid.UUID          `json:"user_id"`
 }
 
-// Signs the same person in again on the session with old_token_hash.
+// Signs the same person in again on the session they have.
 func (q *Queries) RenewSession(ctx context.Context, arg RenewSessionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, renewSession,
 		arg.TokenHash,
@@ -383,7 +456,7 @@ func (q *Queries) RenewSession(ctx context.Context, arg RenewSessionParams) (int
 		arg.Ip,
 		arg.UserAgent,
 		arg.Method,
-		arg.OldTokenHash,
+		arg.ID,
 		arg.UserID,
 	)
 	if err != nil {
@@ -393,7 +466,7 @@ func (q *Queries) RenewSession(ctx context.Context, arg RenewSessionParams) (int
 }
 
 const setPendingEmail = `-- name: SetPendingEmail :one
-UPDATE users SET pending_email = $2 WHERE id = $1 RETURNING id, name, username, email, email_verified_at, pending_email, admin, disabled, created_at, last_login_at
+UPDATE users SET pending_email = $2 WHERE id = $1 RETURNING id, name, username, email, email_verified_at, pending_email, disabled, created_at, last_login_at
 `
 
 type SetPendingEmailParams struct {
@@ -411,34 +484,6 @@ func (q *Queries) SetPendingEmail(ctx context.Context, arg SetPendingEmailParams
 		&i.Email,
 		&i.EmailVerifiedAt,
 		&i.PendingEmail,
-		&i.Admin,
-		&i.Disabled,
-		&i.CreatedAt,
-		&i.LastLoginAt,
-	)
-	return i, err
-}
-
-const setUserAdmin = `-- name: SetUserAdmin :one
-UPDATE users SET admin = $2 WHERE id = $1 RETURNING id, name, username, email, email_verified_at, pending_email, admin, disabled, created_at, last_login_at
-`
-
-type SetUserAdminParams struct {
-	ID    uuid.UUID `json:"id"`
-	Admin bool      `json:"admin"`
-}
-
-func (q *Queries) SetUserAdmin(ctx context.Context, arg SetUserAdminParams) (User, error) {
-	row := q.db.QueryRow(ctx, setUserAdmin, arg.ID, arg.Admin)
-	var i User
-	err := row.Scan(
-		&i.ID,
-		&i.Name,
-		&i.Username,
-		&i.Email,
-		&i.EmailVerifiedAt,
-		&i.PendingEmail,
-		&i.Admin,
 		&i.Disabled,
 		&i.CreatedAt,
 		&i.LastLoginAt,
@@ -447,7 +492,7 @@ func (q *Queries) SetUserAdmin(ctx context.Context, arg SetUserAdminParams) (Use
 }
 
 const setUserDisabled = `-- name: SetUserDisabled :one
-UPDATE users SET disabled = $2 WHERE id = $1 RETURNING id, name, username, email, email_verified_at, pending_email, admin, disabled, created_at, last_login_at
+UPDATE users SET disabled = $2 WHERE id = $1 RETURNING id, name, username, email, email_verified_at, pending_email, disabled, created_at, last_login_at
 `
 
 type SetUserDisabledParams struct {
@@ -465,7 +510,6 @@ func (q *Queries) SetUserDisabled(ctx context.Context, arg SetUserDisabledParams
 		&i.Email,
 		&i.EmailVerifiedAt,
 		&i.PendingEmail,
-		&i.Admin,
 		&i.Disabled,
 		&i.CreatedAt,
 		&i.LastLoginAt,
@@ -487,7 +531,7 @@ UPDATE users
 SET name = $2, username = $3, email = $4,
     email_verified_at = CASE WHEN email = $4 THEN email_verified_at END
 WHERE id = $1
-RETURNING id, name, username, email, email_verified_at, pending_email, admin, disabled, created_at, last_login_at
+RETURNING id, name, username, email, email_verified_at, pending_email, disabled, created_at, last_login_at
 `
 
 type UpdateUserProfileParams struct {
@@ -512,7 +556,6 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		&i.Email,
 		&i.EmailVerifiedAt,
 		&i.PendingEmail,
-		&i.Admin,
 		&i.Disabled,
 		&i.CreatedAt,
 		&i.LastLoginAt,
@@ -532,7 +575,7 @@ func (q *Queries) UsernameExists(ctx context.Context, username string) (bool, er
 }
 
 const verifyUserEmail = `-- name: VerifyUserEmail :one
-UPDATE users SET email = $2, email_verified_at = now(), pending_email = NULL WHERE id = $1 RETURNING id, name, username, email, email_verified_at, pending_email, admin, disabled, created_at, last_login_at
+UPDATE users SET email = $2, email_verified_at = now(), pending_email = NULL WHERE id = $1 RETURNING id, name, username, email, email_verified_at, pending_email, disabled, created_at, last_login_at
 `
 
 type VerifyUserEmailParams struct {
@@ -550,7 +593,6 @@ func (q *Queries) VerifyUserEmail(ctx context.Context, arg VerifyUserEmailParams
 		&i.Email,
 		&i.EmailVerifiedAt,
 		&i.PendingEmail,
-		&i.Admin,
 		&i.Disabled,
 		&i.CreatedAt,
 		&i.LastLoginAt,

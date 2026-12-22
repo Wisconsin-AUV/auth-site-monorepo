@@ -207,7 +207,7 @@ func (s *Slack) TestResult(owner uuid.UUID, id string) SlackCheck {
 
 func (s *Slack) finishTest(w http.ResponseWriter, r *http.Request, id string) {
 	s.tests.finish(id, s.runTest(r.Context(), r.URL.Query()))
-	http.Redirect(w, r, "/admin/settings?slack_test="+url.QueryEscape(id), http.StatusFound)
+	http.Redirect(w, r, s.cfg().AccountURL+"/admin/settings?slack_test="+url.QueryEscape(id), http.StatusFound)
 }
 
 func (s *Slack) runTest(ctx context.Context, query url.Values) SlackCheck {
