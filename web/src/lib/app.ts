@@ -4,6 +4,7 @@ export interface AppFields {
   // One address per line.
   signInUris: string
   signOutUris: string
+  backchannelLogoutUri: string
 }
 
 export function parseUris(text: string): string[] {

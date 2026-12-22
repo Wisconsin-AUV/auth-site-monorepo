@@ -61,6 +61,20 @@ export function AppFormFields({
           spellCheck={false}
         />
       </Field>
+      <Field>
+        <Label>Back-channel logout address</Label>
+        <Description>
+          Where we tell the app that someone was signed out or lost access. Without it, the app only
+          finds out the next time it refreshes.
+        </Description>
+        <Input
+          type="url"
+          value={value.backchannelLogoutUri}
+          onChange={(e) => onChange({ backchannelLogoutUri: e.target.value })}
+          autoComplete="off"
+          placeholder="Optional"
+        />
+      </Field>
     </>
   )
 }

@@ -5,6 +5,7 @@ import {
   Cog6ToothIcon,
   ComputerDesktopIcon,
   EnvelopeIcon,
+  KeyIcon,
   Squares2X2Icon,
   TicketIcon,
   UserGroupIcon,
@@ -50,6 +51,7 @@ const sections = [
     items: [
       { label: 'Emails', to: '/admin/emails', icon: EnvelopeIcon },
       { label: 'Settings', to: '/admin/settings', icon: Cog6ToothIcon },
+      { label: 'Signing keys', to: '/admin/signing-keys', icon: KeyIcon },
       { label: 'Database', to: '/admin/database', icon: CircleStackIcon },
     ],
   },

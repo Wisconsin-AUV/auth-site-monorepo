@@ -9,6 +9,7 @@ import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
 import { GroupService } from '@/gen/wisconsinauv/auth/v1/group_pb'
 import { InviteService } from '@/gen/wisconsinauv/auth/v1/invite_pb'
 import { SessionService } from '@/gen/wisconsinauv/auth/v1/session_pb'
+import { SigningKeyService, SigningKeyState } from '@/gen/wisconsinauv/auth/v1/signing_key_pb'
 import { UserService } from '@/gen/wisconsinauv/auth/v1/user_pb'
 import { queryClient } from '@/lib/queryClient'
 import { router } from '@/router'
@@ -46,6 +47,7 @@ function setup({
     setGroupAccess: vi.fn(),
     createInvite: vi.fn(),
     setAppRoles: vi.fn(),
+    replaceSigningKeys: vi.fn(),
   }
   const app = { ...krill, url: 'https://krill.test/' }
   const transport = createRouterTransport(({ service }) => {
@@ -58,6 +60,13 @@ function setup({
     })
     service(UserService, { listUsers: () => ({ users: [{ ...cooper, admin: true }, giddey] }) })
     service(SessionService, { listSessions: () => ({}) })
+    service(SigningKeyService, {
+      listSigningKeys: () => ({ keys: [{ id: 'key-1', state: SigningKeyState.CURRENT }] }),
+      replaceSigningKeys: () => {
+        calls.replaceSigningKeys()
+        return {}
+      },
+    })
     service(AuditService, { listAuditLog: () => ({}) })
     service(GroupService, {
       listGroups: () => ({ groups: [{ group: leads }, { group: software }] }),
@@ -127,6 +136,17 @@ describe('admin', () => {
     cleanup()
     queryClient.clear()
     await router.navigate('/')
+  })
+
+  it('replaces the signing keys only once it’s confirmed', async () => {
+    await router.navigate('/admin/signing-keys')
+    const calls = setup()
+    await screen.findByText('key-1')
+    click('button', 'Replace now')
+    const confirm = await screen.findByRole('button', { name: 'Replace keys' })
+    expect(calls.replaceSigningKeys).not.toHaveBeenCalled()
+    fireEvent.click(confirm)
+    await waitFor(() => expect(calls.replaceSigningKeys).toHaveBeenCalledOnce())
   })
 
   it('shows a new app’s secret once and keeps it nowhere else', async () => {

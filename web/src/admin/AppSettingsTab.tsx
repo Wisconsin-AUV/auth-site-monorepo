@@ -113,6 +113,7 @@ function SettingsForm({ app, settings: { settings } }: Props) {
     icon: settings?.icon ?? '',
     signInUris: settings?.signInUris.join('\n') ?? '',
     signOutUris: settings?.signOutUris.join('\n') ?? '',
+    backchannelLogoutUri: settings?.backchannelLogoutUri ?? '',
     allowWithoutPkce: settings?.allowWithoutPkce ?? false,
   }
   const [form, setForm] = useState(saved)

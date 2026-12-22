@@ -127,6 +127,13 @@ export const router = createBrowserRouter([
                       import('@/admin/SettingsPage').then((m) => ({ Component: m.SettingsPage })),
                   },
                   {
+                    path: 'signing-keys',
+                    lazy: () =>
+                      import('@/admin/SigningKeysPage').then((m) => ({
+                        Component: m.SigningKeysPage,
+                      })),
+                  },
+                  {
                     path: 'database',
                     lazy: () =>
                       import('@/admin/DatabasePage').then((m) => ({ Component: m.DatabasePage })),

@@ -29,7 +29,7 @@ import { refreshAccess } from '@/lib/queryClient'
 import { AppCredentials, AppFormFields } from './AppForm'
 import { AppLink } from './Cells'
 
-const blank = { name: '', url: '', signInUris: '', signOutUris: '' }
+const blank = { name: '', url: '', signInUris: '', signOutUris: '', backchannelLogoutUri: '' }
 
 function NewApp({
   onClose,
@@ -83,7 +83,7 @@ function NewApp({
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        create.mutate({ settings: { name: form.name, url: form.url, signInUris, signOutUris } })
+        create.mutate({ settings: { ...form, signInUris, signOutUris } })
       }}
     >
       <DialogTitle>New app</DialogTitle>
