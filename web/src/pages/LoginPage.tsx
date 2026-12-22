@@ -360,7 +360,7 @@ function PasskeyButton({
       >
         {waiting ? (
           <>
-            <LoadingSpinner className="my-1 size-4" />
+            <LoadingSpinner className="my-1 size-4 shrink-0 self-center" />
             Waiting for {name ?? 'your passkey'}…
           </>
         ) : (

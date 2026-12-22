@@ -208,7 +208,7 @@ function Add({
         <Button onClick={() => void add()} disabled={waiting} className="w-full">
           {waiting ? (
             <>
-              <LoadingSpinner className="my-1 size-4" />
+              <LoadingSpinner className="my-1 size-4 shrink-0 self-center" />
               {way.waiting}
             </>
           ) : (
