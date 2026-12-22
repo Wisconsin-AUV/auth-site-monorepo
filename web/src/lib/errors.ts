@@ -5,6 +5,11 @@ export function sentenceCase(message: string): string {
   return message.charAt(0).toUpperCase() + message.slice(1)
 }
 
+// Someone who changed their mind doesn't need to be told it didn't work.
+export function isCancelled(err: unknown): boolean {
+  return err instanceof ConnectError && err.code === Code.Canceled
+}
+
 export function errorMessage(err: unknown): string {
   if (err instanceof ConnectError) {
     if (err.code === Code.Unavailable) return 'Could not reach the server'

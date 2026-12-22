@@ -4,7 +4,7 @@ import {
   ExclamationTriangleIcon,
 } from '@heroicons/react/20/solid'
 import { clsx } from 'clsx'
-import { errorMessage } from '@/lib/errors'
+import { errorMessage, isCancelled } from '@/lib/errors'
 
 const styles = {
   error: 'bg-red-500/10 text-red-700 dark:bg-red-500/15 dark:text-red-400',
@@ -54,7 +54,7 @@ export function Callout({
 }
 
 export function FormError({ error, className }: { error: unknown; className?: string }) {
-  if (!error) return null
+  if (!error || isCancelled(error)) return null
   return <Callout className={className}>{errorMessage(error)}</Callout>
 }
 

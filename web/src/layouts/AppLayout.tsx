@@ -6,6 +6,7 @@ import {
   UserCircleIcon,
 } from '@heroicons/react/20/solid'
 import { Outlet } from 'react-router'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Avatar } from '@/components/ui/Avatar'
 import {
   Dropdown,
@@ -72,13 +73,14 @@ export function UserMenu({ user, anchor }: { user: User; anchor: 'bottom end' | 
   )
 }
 
-// Toasts and the progress bar live above every layout so they survive moving
+// Toasts, the progress bar, and the password prompt live above every layout so they survive moving
 // between the account page and the admin panel.
 export function AppChrome() {
   return (
     <>
       <ProgressBar />
       <FlashMessageRender />
+      <ConfirmDialog />
       <Outlet />
     </>
   )
