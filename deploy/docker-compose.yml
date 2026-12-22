@@ -47,7 +47,8 @@ services:
       AUTH_SLACK_TEAM_ID: ${AUTH_SLACK_TEAM_ID:-}
       AUTH_BACKUP_SCHEDULE: ${AUTH_BACKUP_SCHEDULE:-}
       AUTH_BACKUP_KEEP: ${AUTH_BACKUP_KEEP:-}
-    ports: ["8080:8080"]
+    # Anyone reaching this without the proxy in front could make up their address.
+    ports: ["127.0.0.1:8080:8080"]
     depends_on:
       postgres: { condition: service_healthy }
 

@@ -7,6 +7,15 @@ SELECT EXISTS (SELECT 1 FROM users WHERE is_admin(id));
 -- name: GetUser :one
 SELECT * FROM users WHERE id = $1;
 
+-- name: LockUser :one
+-- Taken before starting a session, and before changing an email, a password, or
+-- who can sign in. Otherwise a sign-in that has already checked the old
+-- password could start a session just after a new one ended them all.
+SELECT * FROM users WHERE id = $1 FOR NO KEY UPDATE;
+
+-- name: SessionExists :one
+SELECT EXISTS (SELECT 1 FROM sessions WHERE id = $1 AND user_id = $2);
+
 -- name: GetUserByLogin :one
 SELECT * FROM users WHERE username = sqlc.arg('login')::text OR email = sqlc.arg('login')::text;
 
@@ -117,10 +126,14 @@ UPDATE users SET pending_email = $2 WHERE id = $1 RETURNING *;
 SELECT EXISTS (SELECT 1 FROM users WHERE email = $1 AND id <> $2);
 
 -- name: MarkEmailVerified :one
-UPDATE users SET email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1 RETURNING *;
+-- Finds nobody if email isn't theirs anymore, since that is the one proven.
+UPDATE users SET email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1 AND email = $2 RETURNING *;
 
 -- name: EndUserSessions :execrows
 DELETE FROM sessions WHERE user_id = $1;
+
+-- name: DeleteUserIdentities :exec
+DELETE FROM identities WHERE user_id = $1;
 
 -- name: DeleteUserEmailCodes :exec
 DELETE FROM email_codes WHERE user_id = $1;

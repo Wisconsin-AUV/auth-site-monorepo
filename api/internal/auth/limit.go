@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"net/netip"
 	"sync"
 	"time"
 )
@@ -34,8 +35,8 @@ func (l *failureLimiter) blocked(key string) (bool, time.Duration) {
 }
 
 // attempt counts a failure before the outcome is known, unless key is blocked,
-// so that many attempts at once can't get past the limit. Call clear if it
-// succeeds.
+// so that many attempts at once can't get past the limit. Call clear or forgive
+// if it succeeds.
 func (l *failureLimiter) attempt(key string) (blocked bool, wait time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -78,6 +79,15 @@ func (l *failureLimiter) add(key string) {
 	e.count++
 }
 
+// forgive takes back one attempt.
+func (l *failureLimiter) forgive(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if e, ok := l.entries[key]; ok && e.count > 0 {
+		e.count--
+	}
+}
+
 func (l *failureLimiter) clear(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -90,4 +100,37 @@ func (l *failureLimiter) prune(now time.Time) {
 			delete(l.entries, k)
 		}
 	}
+}
+
+type limit struct {
+	*failureLimiter
+	key string
+}
+
+// attemptAll counts an attempt against every limit, or against none if one of
+// them blocks it.
+func attemptAll(limits ...limit) (blocked bool, wait time.Duration) {
+	for i, l := range limits {
+		if blocked, wait = l.attempt(l.key); blocked {
+			for _, counted := range limits[:i] {
+				counted.forgive(counted.key)
+			}
+			return blocked, wait
+		}
+	}
+	return false, 0
+}
+
+// limitKey is what an address is limited by. One IPv6 customer has at least a
+// whole /64 to pick addresses from.
+func limitKey(ip string) string {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil || addr.Unmap().Is4() {
+		return ip
+	}
+	network, err := addr.WithZone("").Prefix(64)
+	if err != nil {
+		return ip
+	}
+	return network.String()
 }

@@ -40,8 +40,11 @@ func asksToConfirm(err error) bool {
 }
 
 // oldCtx is a call on the account site from someone who signed in an hour ago.
-func oldCtx(ctx context.Context, u db.User) context.Context {
-	return withSession(WithSite(ctx, AccountSite), Session{User: u, SignedInAt: time.Now().Add(-time.Hour)})
+func oldCtx(t *testing.T, s *Service, u db.User) context.Context {
+	t.Helper()
+	sess, _ := SessionFrom(sessionCtx(t, s, u.ID))
+	sess.SignedInAt = time.Now().Add(-time.Hour)
+	return withSession(WithSite(t.Context(), AccountSite), sess)
 }
 
 func confirmed(ctx context.Context) context.Context {
@@ -114,11 +117,15 @@ func TestOldSessionsCantUseSensitiveProcedures(t *testing.T) {
 func TestOldSessionCantChangeEmail(t *testing.T) {
 	s, mail := testService(t)
 	u := testUser(t, s, true)
-	ctx := oldCtx(t.Context(), u)
+	ctx := oldCtx(t, s, u)
+	u, err := s.q.GetUser(t.Context(), u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	next := "new-" + u.Email
 	change := &authv1.UpdateProfileRequest{Name: "Josh Giddey", Username: u.Username, Email: next}
 
-	_, err := s.UpdateProfile(ctx, change)
+	_, err = s.UpdateProfile(ctx, change)
 	if !asksToConfirm(err) {
 		t.Fatalf("err = %v", err)
 	}
@@ -144,7 +151,7 @@ func TestOldSessionCantChangeEmail(t *testing.T) {
 func TestOldSessionCantSetFirstPassword(t *testing.T) {
 	s, _ := testService(t)
 	u := testUser(t, s, true)
-	ctx := oldCtx(t.Context(), u)
+	ctx := oldCtx(t, s, u)
 	req := &authv1.ChangePasswordRequest{NewPassword: goodPassword}
 
 	if _, err := s.ChangePassword(ctx, req); !asksToConfirm(err) {
@@ -190,8 +197,9 @@ func TestStolenSessionCantGuessThePassword(t *testing.T) {
 			// All at once, so none has failed yet when the rest start.
 			errs := make(chan error, 30)
 			var wg sync.WaitGroup
+			stolen := oldCtx(t, s, u)
 			for range cap(errs) {
-				wg.Go(func() { errs <- guess(s, oldCtx(t.Context(), u), "Wrong-Horse-9") })
+				wg.Go(func() { errs <- guess(s, stolen, "Wrong-Horse-9") })
 			}
 			wg.Wait()
 			close(errs)
@@ -208,9 +216,9 @@ func TestStolenSessionCantGuessThePassword(t *testing.T) {
 			}
 
 			// Even the right one is refused now, either way.
-			wantCode(t, confirm(s, oldCtx(t.Context(), u), goodPassword), connect.CodeResourceExhausted)
-			wantCode(t, change(s, oldCtx(t.Context(), u), goodPassword), connect.CodeResourceExhausted)
-			if err := change(s, oldCtx(t.Context(), other), goodPassword); err != nil {
+			wantCode(t, confirm(s, oldCtx(t, s, u), goodPassword), connect.CodeResourceExhausted)
+			wantCode(t, change(s, oldCtx(t, s, u), goodPassword), connect.CodeResourceExhausted)
+			if err := change(s, oldCtx(t, s, other), goodPassword); err != nil {
 				t.Errorf("someone else is locked out: %v", err)
 			}
 		})

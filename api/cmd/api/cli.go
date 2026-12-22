@@ -202,7 +202,7 @@ func createUser(ctx context.Context, pool *pgxpool.Pool, n newUser, password str
 	if err := q.SetPassword(ctx, db.SetPasswordParams{UserID: u.ID, Hash: hash}); err != nil {
 		return db.User{}, fmt.Errorf("set password: %w", err)
 	}
-	if u, err = q.MarkEmailVerified(ctx, u.ID); err != nil {
+	if u, err = q.MarkEmailVerified(ctx, db.MarkEmailVerifiedParams{ID: u.ID, Email: u.Email}); err != nil {
 		return db.User{}, fmt.Errorf("verify email: %w", err)
 	}
 	err = audit.Record(ctx, q, audit.Entry{

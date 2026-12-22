@@ -86,20 +86,25 @@ func testUser(t *testing.T, s *Service, verified bool) db.User {
 	}
 	t.Cleanup(func() { _, _ = s.q.DeleteUser(context.Background(), u.ID) })
 	if verified {
-		if u, err = s.q.MarkEmailVerified(t.Context(), u.ID); err != nil {
+		if u, err = s.q.MarkEmailVerified(t.Context(), db.MarkEmailVerifiedParams{ID: u.ID, Email: u.Email}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	return u
 }
 
+// sessionCtx is a call from someone who has just signed in.
 func sessionCtx(t *testing.T, s *Service, id uuid.UUID) context.Context {
 	t.Helper()
-	u, err := s.q.GetUser(t.Context(), id)
+	cookie, err := Cookies{}.StartSession(t.Context(), s.q, id, MethodPassword)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return withSession(t.Context(), Session{User: u, SignedInAt: time.Now()})
+	sess, err := LookupSessions(s.q)(t.Context(), hashToken(cookie.Value))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return withSession(t.Context(), sess)
 }
 
 func wantCode(t *testing.T, err error, code connect.Code) {

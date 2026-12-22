@@ -27,6 +27,7 @@ import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
 import { lastLoginMethod, refreshSession, useSession, withNext } from '@/lib/auth'
 import { errorMessage } from '@/lib/errors'
 import { flash } from '@/lib/flash'
+import { signInError } from '@/lib/signInError'
 
 export function LoginPage() {
   const { data } = useSession()
@@ -37,7 +38,7 @@ export function LoginPage() {
 
   const [step, setStep] = useState<'login' | 'password' | 'code'>('login')
   const [continuing, setContinuing] = useState(false)
-  const [error, setError] = useState<string | null>(params.get('error'))
+  const [error, setError] = useState(() => signInError(params.get('error')))
   const [wrong, setWrong] = useState(false)
   const [shake, setShake] = useState(0)
   const [lastUsed] = useState(lastLoginMethod)

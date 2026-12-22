@@ -65,6 +65,7 @@ type Querier interface {
 	DeleteUser(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteUserAccess(ctx context.Context, arg DeleteUserAccessParams) error
 	DeleteUserEmailCodes(ctx context.Context, userID uuid.UUID) error
+	DeleteUserIdentities(ctx context.Context, userID uuid.UUID) error
 	DeleteUserSessions(ctx context.Context, userID uuid.UUID) error
 	// Rules out the tokens that replaced this one and were never used. Using one
 	// after this counts as reuse.
@@ -150,6 +151,10 @@ type Querier interface {
 	LockRefreshToken(ctx context.Context, arg LockRefreshTokenParams) (LockRefreshTokenRow, error)
 	// Held while deciding whether a new key is due, so only one is made.
 	LockSigningKeys(ctx context.Context) error
+	// Taken before starting a session, and before changing an email, a password, or
+	// who can sign in. Otherwise a sign-in that has already checked the old
+	// password could start a session just after a new one ended them all.
+	LockUser(ctx context.Context, id uuid.UUID) (User, error)
 	// Returns the session behind a sign-in to the account pages, unless the person
 	// can't use them. It is marked seen like in LookupSession.
 	LookupIDSession(ctx context.Context, arg LookupIDSessionParams) (LookupIDSessionRow, error)
@@ -157,7 +162,8 @@ type Querier interface {
 	// marked seen in the same statement, so most requests don't write.
 	LookupSession(ctx context.Context, arg LookupSessionParams) (LookupSessionRow, error)
 	MarkAppRolesSent(ctx context.Context, id uuid.UUID) error
-	MarkEmailVerified(ctx context.Context, id uuid.UUID) (User, error)
+	// Finds nobody if email isn't theirs anymore, since that is the one proven.
+	MarkEmailVerified(ctx context.Context, arg MarkEmailVerifiedParams) (User, error)
 	// Removes every role that isn't in keys.
 	RemoveAppRoles(ctx context.Context, arg RemoveAppRolesParams) error
 	RemoveApprovedEmail(ctx context.Context, email string) (ApprovedEmail, error)
@@ -171,6 +177,7 @@ type Querier interface {
 	SaveGroupAccess(ctx context.Context, arg SaveGroupAccessParams) error
 	SaveUserAccess(ctx context.Context, arg SaveUserAccessParams) error
 	ServerVersion(ctx context.Context) (string, error)
+	SessionExists(ctx context.Context, arg SessionExistsParams) (bool, error)
 	SetAppOpen(ctx context.Context, arg SetAppOpenParams) error
 	SetPassword(ctx context.Context, arg SetPasswordParams) error
 	SetPendingEmail(ctx context.Context, arg SetPendingEmailParams) (User, error)

@@ -150,7 +150,10 @@ func (s *Service) MarkEmailVerified(ctx context.Context, req *authv1.MarkEmailVe
 	}
 	var out *authv1.User
 	err = s.inTx(ctx, id, func(q *db.Queries, u db.User) error {
-		v, err := q.MarkEmailVerified(ctx, id)
+		if u.Email != req.GetEmail() {
+			return connect.NewError(connect.CodeFailedPrecondition, errors.New("their email just changed; check it again"))
+		}
+		v, err := q.MarkEmailVerified(ctx, db.MarkEmailVerifiedParams{ID: id, Email: u.Email})
 		if err != nil {
 			return rpc.Internal(err, "mark email verified")
 		}
@@ -263,7 +266,7 @@ func (s *Service) SendPasswordReset(ctx context.Context, req *authv1.SendPasswor
 	return &authv1.SendPasswordResetResponse{}, nil
 }
 
-// inTx runs fn in a transaction with the user it acts on.
+// inTx runs fn in a transaction with the user it acts on, locked.
 func (s *Service) inTx(ctx context.Context, id uuid.UUID, fn func(q *db.Queries, u db.User) error) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -271,7 +274,7 @@ func (s *Service) inTx(ctx context.Context, id uuid.UUID, fn func(q *db.Queries,
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := s.q.WithTx(tx)
-	u, err := q.GetUser(ctx, id)
+	u, err := q.LockUser(ctx, id)
 	if err != nil {
 		return rpc.DBError(err, "user")
 	}

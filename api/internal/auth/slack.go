@@ -92,8 +92,31 @@ func (c SlackConfig) redirectURL() string {
 	return c.PublicURL + "/auth/slack/callback"
 }
 
-func (s *Slack) signInError(w http.ResponseWriter, r *http.Request, msg, next string) {
-	to := "/login?error=" + url.QueryEscape(msg)
+// userError names a message the sign-in page has. The page is sent the name and
+// not the text, or a link could put any words on it.
+type userError string
+
+func (e userError) Error() string { return string(e) }
+
+// Keep these the same as in web/src/lib/signInError.ts.
+const (
+	// errSlackOff is for when an admin turned Slack off after the sign-in page
+	// loaded.
+	errSlackOff         userError = "slack_off"
+	errSlackCancelled   userError = "slack_cancelled"
+	errSlackExpired     userError = "slack_expired"
+	errSlackUnreachable userError = "slack_unreachable"
+	errSlackWorkspace   userError = "slack_workspace"
+	errSlackFailed      userError = "slack_failed"
+	errSlackNoEmail     userError = "slack_no_email"
+	errSlackLinked      userError = "slack_linked"
+	errEmailTaken       userError = "email_taken"
+	errInviteGone       userError = "invite_used"
+	errDisabled         userError = "disabled"
+)
+
+func (s *Slack) signInError(w http.ResponseWriter, r *http.Request, reason userError, next string) {
+	to := "/login?error=" + string(reason)
 	if next != "" {
 		to += "&next=" + url.QueryEscape(next)
 		// Someone already signed in is only here because the app asked for it.
@@ -104,10 +127,6 @@ func (s *Slack) signInError(w http.ResponseWriter, r *http.Request, msg, next st
 	}
 	http.Redirect(w, r, to, http.StatusFound)
 }
-
-// errSlackOff is shown when an admin turned Slack off after the sign-in page
-// loaded.
-const errSlackOff = "Sign in with Slack is turned off."
 
 func (s *Slack) Login(w http.ResponseWriter, r *http.Request) {
 	cfg := s.cfg()
@@ -148,7 +167,7 @@ func (s *Slack) authorizeURL(cfg SlackConfig, state string) string {
 }
 
 // Callback finishes sign-in and redirects to the app, or to the login page
-// with an error message.
+// with an error.
 func (s *Slack) Callback(w http.ResponseWriter, r *http.Request) {
 	if id, ok := s.tests.take(r.URL.Query().Get("state")); ok {
 		s.finishTest(w, r, id)
@@ -161,7 +180,7 @@ func (s *Slack) Callback(w http.ResponseWriter, r *http.Request) {
 		}
 		http.SetCookie(w, s.cookie(nextCookie, "", -1))
 	}
-	fail := func(msg string) { s.signInError(w, r, msg, next) }
+	fail := func(reason userError) { s.signInError(w, r, reason, next) }
 	http.SetCookie(w, s.stateCookie("", -1))
 	var invite string
 	if c, err := r.Cookie(s.cookies.Name(inviteCookie)); err == nil {
@@ -176,43 +195,43 @@ func (s *Slack) Callback(w http.ResponseWriter, r *http.Request) {
 
 	query := r.URL.Query()
 	if query.Get("error") != "" {
-		fail("Slack sign-in was cancelled.")
+		fail(errSlackCancelled)
 		return
 	}
 	c, err := r.Cookie(s.cookies.Name(stateCookie))
 	if err != nil || query.Get("state") == "" ||
 		subtle.ConstantTimeCompare([]byte(c.Value), []byte(query.Get("state"))) != 1 {
-		fail("Slack sign-in expired. Try again.")
+		fail(errSlackExpired)
 		return
 	}
 
 	id, err := s.identity(r.Context(), cfg, query.Get("code"))
 	if err != nil {
 		slog.Error("slack sign-in", "err", err)
-		fail("Could not reach Slack. Try again.")
+		fail(errSlackUnreachable)
 		return
 	}
 	if id.TeamID != cfg.TeamID {
-		fail("That Slack workspace can't sign in here.")
+		fail(errSlackWorkspace)
 		return
 	}
 	ctx := withClient(r.Context(), clientIP(r.RemoteAddr, r.Header, cfg.ClientIPHeader), r.UserAgent())
 	if sess, ok, err := s.cookies.RequestSession(ctx, s.q, r.Header); err != nil {
 		slog.Error("slack sign-in", "err", err)
-		fail("Could not sign in with Slack.")
+		fail(errSlackFailed)
 		return
 	} else if ok {
 		ctx = withSession(ctx, sess)
 	}
 	cookie, err := s.signIn(ctx, id, invite)
 	if err != nil {
-		var msg userError
-		if errors.As(err, &msg) {
-			fail(string(msg))
+		var reason userError
+		if errors.As(err, &reason) {
+			fail(reason)
 			return
 		}
 		slog.Error("slack sign-in", "err", err)
-		fail("Could not sign in with Slack.")
+		fail(errSlackFailed)
 		return
 	}
 	http.SetCookie(w, cookie)
@@ -237,10 +256,6 @@ func (s *Slack) cookie(name, value string, maxAge int) *http.Cookie {
 		SameSite: http.SameSiteLaxMode,
 	}
 }
-
-type userError string
-
-func (e userError) Error() string { return string(e) }
 
 type slackIdentity struct {
 	OK            bool   `json:"ok"`
@@ -320,7 +335,7 @@ func (s *Slack) signIn(ctx context.Context, id slackIdentity, invite string) (*h
 		return nil, err
 	}
 	if user.Disabled {
-		return nil, userError("This account is disabled.")
+		return nil, errDisabled
 	}
 	cookie, err := s.cookies.StartSession(ctx, q, user.ID, MethodSlack)
 	if err != nil {
@@ -334,27 +349,44 @@ func (s *Slack) signIn(ctx context.Context, id slackIdentity, invite string) (*h
 
 func (s *Slack) findOrCreate(ctx context.Context, q *db.Queries, id slackIdentity, invite string) (db.User, error) {
 	user, err := q.GetUserByIdentity(ctx, db.GetUserByIdentityParams{Provider: providerSlack, Subject: id.Sub})
-	if !errors.Is(err, pgx.ErrNoRows) {
+	if err == nil {
+		if _, err := q.LockUser(ctx, user.ID); err != nil {
+			return db.User{}, err
+		}
+		// Someone proving the email is theirs may just have unlinked it.
+		user, err = q.GetUserByIdentity(ctx, db.GetUserByIdentityParams{Provider: providerSlack, Subject: id.Sub})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return db.User{}, errSlackExpired
+		}
 		return user, err
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return db.User{}, err
 	}
 	email := strings.ToLower(strings.TrimSpace(id.Email))
 	if id.EmailVerified {
 		user, err := q.GetUserByEmail(ctx, email)
 		if err == nil {
-			details, err := q.GetUserDetails(ctx, user.ID)
-			if err != nil {
+			if user, err = q.LockUser(ctx, user.ID); err != nil {
 				return db.User{}, err
 			}
-			if details.SlackLinked {
-				return db.User{}, userError("That email belongs to an account linked to a different Slack user.")
+			if user.Email != email {
+				return db.User{}, errSlackExpired
 			}
 			if !user.EmailVerifiedAt.Valid {
 				if err := dropSignIns(ctx, q, user.ID); err != nil {
 					return db.User{}, err
 				}
-				if user, err = q.MarkEmailVerified(ctx, user.ID); err != nil {
+				if user, err = q.MarkEmailVerified(ctx, db.MarkEmailVerifiedParams{ID: user.ID, Email: email}); err != nil {
 					return db.User{}, err
 				}
+			}
+			details, err := q.GetUserDetails(ctx, user.ID)
+			if err != nil {
+				return db.User{}, err
+			}
+			if details.SlackLinked {
+				return db.User{}, errSlackLinked
 			}
 			return user, linkSlack(ctx, q, user.ID, id.Sub)
 		}
@@ -373,13 +405,13 @@ func (s *Slack) findOrCreate(ctx context.Context, q *db.Queries, id slackIdentit
 	}
 	p, err := NormalizeProfile(name, username, email)
 	if err != nil {
-		return db.User{}, userError("Your Slack profile has no usable email.")
+		return db.User{}, errSlackNoEmail
 	}
 	// Anyone in the workspace may sign up, so this only matters for an invite's
 	// groups.
 	g, err := grantSignup(ctx, q, signupRules{allowSignup: true}, invite, p.Email, id.EmailVerified)
 	if errors.Is(err, errInviteUsed) {
-		return db.User{}, userError("This invite link has expired or been used up.")
+		return db.User{}, errInviteGone
 	}
 	if err != nil {
 		return db.User{}, err
@@ -388,7 +420,7 @@ func (s *Slack) findOrCreate(ctx context.Context, q *db.Queries, id slackIdentit
 		Name: p.Name, Username: p.Username, Email: p.Email,
 	})
 	if DuplicateError(err) != nil {
-		return db.User{}, userError("An account with your Slack email already exists. Sign in with your password instead.")
+		return db.User{}, errEmailTaken
 	}
 	if err != nil {
 		return db.User{}, err
@@ -402,7 +434,7 @@ func (s *Slack) findOrCreate(ctx context.Context, q *db.Queries, id slackIdentit
 	if !id.EmailVerified {
 		return user, nil
 	}
-	return q.MarkEmailVerified(ctx, user.ID)
+	return q.MarkEmailVerified(ctx, db.MarkEmailVerifiedParams{ID: user.ID, Email: user.Email})
 }
 
 func linkSlack(ctx context.Context, q *db.Queries, userID uuid.UUID, slackID string) error {

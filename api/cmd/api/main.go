@@ -119,6 +119,9 @@ func run() error {
 	// changes saved in the admin panel apply without a restart.
 	cfg := settingsStore.Config()
 	cookies := auth.Cookies{Secure: strings.HasPrefix(cfg.PublicURL, "https://")}
+	if cookies.Secure && cfg.ClientIPHeader == "" {
+		slog.Warn("AUTH_CLIENT_IP_HEADER isn't set, so everyone behind the proxy shares one sign-in limit")
+	}
 	var live atomic.Pointer[runtime]
 	settingsStore.OnChange(func(c config.Config) { live.Store(newRuntime(c, cookies)) })
 	migrator, err := rivermigrate.New(riverpgxv5.New(pool), nil)
@@ -196,12 +199,12 @@ func run() error {
 	}
 	go provider.RelaySignOuts(ctx, jobs)
 
-	rpcOpts := connect.WithInterceptors(
+	rpcOpts := connect.WithHandlerOptions(rpc.LimitMessages(), connect.WithInterceptors(
 		rpc.ErrorInterceptor{},
 		auth.NewInterceptor(auth.LookupSessions(db.New(pool)), cookies).
 			RequireVerifiedEmail(func() bool { return live.Load().auth.RequireVerifiedEmail }).
 			TrustClientIPHeader(func() string { return live.Load().cfg.ClientIPHeader }),
-	)
+	))
 	signInMux, accountMux := http.NewServeMux(), http.NewServeMux()
 	// The interceptor decides which site may use which procedure.
 	handle := func(path string, h http.Handler) {
@@ -255,8 +258,10 @@ func run() error {
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           sites,
+		Handler:           rpc.LimitRequests(sites),
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		IdleTimeout:       2 * time.Minute,
 	}
 
 	go func() {

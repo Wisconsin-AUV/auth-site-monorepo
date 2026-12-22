@@ -114,7 +114,7 @@ func (s *server) newUser() db.User {
 		s.t.Fatal(err)
 	}
 	s.t.Cleanup(func() { _, _ = s.q.DeleteUser(context.Background(), u.ID) })
-	if u, err = s.q.MarkEmailVerified(s.t.Context(), u.ID); err != nil {
+	if u, err = s.q.MarkEmailVerified(s.t.Context(), db.MarkEmailVerifiedParams{ID: u.ID, Email: u.Email}); err != nil {
 		s.t.Fatal(err)
 	}
 	return u

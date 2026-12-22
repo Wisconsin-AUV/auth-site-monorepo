@@ -170,6 +170,15 @@ func (q *Queries) DeleteUserEmailCodes(ctx context.Context, userID uuid.UUID) er
 	return err
 }
 
+const deleteUserIdentities = `-- name: DeleteUserIdentities :exec
+DELETE FROM identities WHERE user_id = $1
+`
+
+func (q *Queries) DeleteUserIdentities(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteUserIdentities, userID)
+	return err
+}
+
 const deleteUserSessions = `-- name: DeleteUserSessions :exec
 DELETE FROM sessions WHERE user_id = $1
 `
@@ -321,6 +330,30 @@ func (q *Queries) ListUsers(ctx context.Context) ([]ListUsersRow, error) {
 	return items, nil
 }
 
+const lockUser = `-- name: LockUser :one
+SELECT id, name, username, email, email_verified_at, pending_email, disabled, created_at, last_login_at FROM users WHERE id = $1 FOR NO KEY UPDATE
+`
+
+// Taken before starting a session, and before changing an email, a password, or
+// who can sign in. Otherwise a sign-in that has already checked the old
+// password could start a session just after a new one ended them all.
+func (q *Queries) LockUser(ctx context.Context, id uuid.UUID) (User, error) {
+	row := q.db.QueryRow(ctx, lockUser, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Username,
+		&i.Email,
+		&i.EmailVerifiedAt,
+		&i.PendingEmail,
+		&i.Disabled,
+		&i.CreatedAt,
+		&i.LastLoginAt,
+	)
+	return i, err
+}
+
 const lookupIDSession = `-- name: LookupIDSession :one
 WITH seen AS (
     UPDATE sessions
@@ -425,11 +458,17 @@ func (q *Queries) LookupSession(ctx context.Context, arg LookupSessionParams) (L
 }
 
 const markEmailVerified = `-- name: MarkEmailVerified :one
-UPDATE users SET email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1 RETURNING id, name, username, email, email_verified_at, pending_email, disabled, created_at, last_login_at
+UPDATE users SET email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1 AND email = $2 RETURNING id, name, username, email, email_verified_at, pending_email, disabled, created_at, last_login_at
 `
 
-func (q *Queries) MarkEmailVerified(ctx context.Context, id uuid.UUID) (User, error) {
-	row := q.db.QueryRow(ctx, markEmailVerified, id)
+type MarkEmailVerifiedParams struct {
+	ID    uuid.UUID `json:"id"`
+	Email string    `json:"email"`
+}
+
+// Finds nobody if email isn't theirs anymore, since that is the one proven.
+func (q *Queries) MarkEmailVerified(ctx context.Context, arg MarkEmailVerifiedParams) (User, error) {
+	row := q.db.QueryRow(ctx, markEmailVerified, arg.ID, arg.Email)
 	var i User
 	err := row.Scan(
 		&i.ID,
@@ -477,6 +516,22 @@ func (q *Queries) RenewSession(ctx context.Context, arg RenewSessionParams) (int
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const sessionExists = `-- name: SessionExists :one
+SELECT EXISTS (SELECT 1 FROM sessions WHERE id = $1 AND user_id = $2)
+`
+
+type SessionExistsParams struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) SessionExists(ctx context.Context, arg SessionExistsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, sessionExists, arg.ID, arg.UserID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const setPendingEmail = `-- name: SetPendingEmail :one

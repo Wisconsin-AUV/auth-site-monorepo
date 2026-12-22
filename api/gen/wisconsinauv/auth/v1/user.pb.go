@@ -619,8 +619,10 @@ func (*SignOutUserResponse) Descriptor() ([]byte, []int) {
 }
 
 type MarkEmailVerifiedRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The email being vouched for. Refused if it isn't theirs anymore.
+	Email         string `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -658,6 +660,13 @@ func (*MarkEmailVerifiedRequest) Descriptor() ([]byte, []int) {
 func (x *MarkEmailVerifiedRequest) GetId() string {
 	if x != nil {
 		return x.Id
+	}
+	return ""
+}
+
+func (x *MarkEmailVerifiedRequest) GetEmail() string {
+	if x != nil {
+		return x.Email
 	}
 	return ""
 }
@@ -1012,9 +1021,10 @@ const file_wisconsinauv_auth_v1_user_proto_rawDesc = "" +
 	"\x12DeleteUserResponse\"$\n" +
 	"\x12SignOutUserRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x15\n" +
-	"\x13SignOutUserResponse\"*\n" +
+	"\x13SignOutUserResponse\"@\n" +
 	"\x18MarkEmailVerifiedRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"K\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05email\x18\x02 \x01(\tR\x05email\"K\n" +
 	"\x19MarkEmailVerifiedResponse\x12.\n" +
 	"\x04user\x18\x01 \x01(\v2\x1a.wisconsinauv.auth.v1.UserR\x04user\"'\n" +
 	"\x15DeactivateUserRequest\x12\x0e\n" +

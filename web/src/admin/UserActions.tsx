@@ -153,7 +153,7 @@ export function UserActions({ user, onDeleted }: { user: User; onDeleted?: () =>
             <DropdownLabel>Email a reset code</DropdownLabel>
           </DropdownItem>
           {verifying && !user.emailVerified && (
-            <DropdownItem onClick={() => verify.mutate({ id: user.id })}>
+            <DropdownItem onClick={() => verify.mutate({ id: user.id, email: user.email })}>
               <CheckBadgeIcon data-slot="icon" />
               <DropdownLabel>Mark email verified</DropdownLabel>
             </DropdownItem>

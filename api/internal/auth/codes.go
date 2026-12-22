@@ -29,6 +29,9 @@ const (
 	// Five guesses per code, and a new code at most once a minute, leaves a
 	// six-digit code out of reach of guessing.
 	maxCodeAttempts = 5
+	// wrongCodeTime hides how long it took to find out that a code is wrong,
+	// which is longer when there is an account.
+	wrongCodeTime = 100 * time.Millisecond
 
 	purposeVerify = "verify_email"
 	purposeReset  = "reset_password"
@@ -84,6 +87,7 @@ func verifyTarget(u db.User) string {
 type origin struct {
 	device, ip string
 	at         time.Time
+	admin      bool
 }
 
 func (s *Service) origin(ctx context.Context) origin {
@@ -100,10 +104,6 @@ func (s *Service) origin(ctx context.Context) origin {
 func (s *Service) sendCode(ctx context.Context, q *db.Queries, u db.User, to, purpose string, resend bool, from origin) error {
 	if s.opts().Mailer == nil {
 		return errNoEmail
-	}
-	account := u.ID.String()
-	if blocked, wait := s.sendLimit.blocked(account); blocked {
-		return tooMany("codes sent to this account", wait)
 	}
 	code, err := newCode()
 	if err != nil {
@@ -126,6 +126,11 @@ func (s *Service) sendCode(ctx context.Context, q *db.Queries, u db.User, to, pu
 	}
 	if err != nil {
 		return rpc.Internal(err, "issue code")
+	}
+
+	limits := s.sendLimits(u.ID, to, purpose, from)
+	if blocked, wait := attemptAll(limits...); blocked {
+		return tooMany("codes sent to this account", wait)
 	}
 
 	data := email.Code{
@@ -151,11 +156,27 @@ func (s *Service) sendCode(ctx context.Context, q *db.Queries, u db.User, to, pu
 		return rpc.Internal(err, "render email")
 	}
 	if err := s.opts().Mailer.Send(ctx, msg); err != nil {
+		for _, l := range limits {
+			l.forgive(l.key)
+		}
 		slog.Error("send email", "purpose", purpose, "err", err)
 		return connect.NewError(connect.CodeAborted, errors.New("could not send the email; try again"))
 	}
-	s.sendLimit.fail(account)
 	return nil
+}
+
+// sendLimits are apart for each purpose, so using up one leaves the other ways
+// in. Strangers can ask for codes to sign in and to reset a password, so those
+// count against whoever asked, and never hold back an admin.
+func (s *Service) sendLimits(account uuid.UUID, to, purpose string, from origin) []limit {
+	key := purpose + " " + account.String()
+	if from.admin {
+		return []limit{{s.sendLimit, key + " admin"}}
+	}
+	if purpose != purposeVerify {
+		key += " " + limitKey(from.ip)
+	}
+	return []limit{{s.sendLimit, key}, {s.inboxLimit, purpose + " " + to}}
 }
 
 // checkCode uses up the code if it matches, unless keep is set, and returns
@@ -188,7 +209,9 @@ func checkCode(ctx context.Context, q *db.Queries, userID uuid.UUID, purpose, co
 // SendPasswordReset emails u a password reset code on an admin's behalf. It
 // is sent with q, so a failed send rolls back with the caller's transaction.
 func (s *Service) SendPasswordReset(ctx context.Context, q *db.Queries, u db.User) error {
-	return s.sendCode(ctx, q, u, u.Email, purposeReset, true, s.origin(ctx))
+	from := s.origin(ctx)
+	from.admin = true
+	return s.sendCode(ctx, q, u, u.Email, purposeReset, true, from)
 }
 
 func (s *Service) SendVerificationCode(ctx context.Context, req *authv1.SendVerificationCodeRequest) (*authv1.SendVerificationCodeResponse, error) {
@@ -212,7 +235,6 @@ func (s *Service) SendVerificationCode(ctx context.Context, req *authv1.SendVeri
 }
 
 func (s *Service) VerifyEmail(ctx context.Context, req *authv1.VerifyEmailRequest) (*authv1.VerifyEmailResponse, error) {
-	sess, _ := SessionFrom(ctx)
 	code, ok := normalizeCode(req.GetCode())
 	if !ok {
 		return nil, errBadCode
@@ -223,18 +245,22 @@ func (s *Service) VerifyEmail(ctx context.Context, req *authv1.VerifyEmailReques
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := s.q.WithTx(tx)
-	sentTo, ok, err := checkCode(ctx, q, sess.User.ID, purposeVerify, code, false)
+	before, err := lockCaller(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	sentTo, ok, err := checkCode(ctx, q, before.ID, purposeVerify, code, false)
 	if err != nil {
 		return nil, rpc.Internal(err, "check code")
 	}
 	// A code sent to an earlier pending email can't verify a later one.
-	if !ok || sentTo != verifyTarget(sess.User) {
+	if !ok || sentTo != verifyTarget(before) {
 		if err := tx.Commit(ctx); err != nil {
 			return nil, rpc.Internal(err, "commit")
 		}
 		return nil, errBadCode
 	}
-	user, err := q.VerifyUserEmail(ctx, db.VerifyUserEmailParams{ID: sess.User.ID, Email: sentTo})
+	user, err := q.VerifyUserEmail(ctx, db.VerifyUserEmailParams{ID: before.ID, Email: sentTo})
 	if err != nil {
 		if dup := DuplicateError(err); dup != nil {
 			return nil, dup
@@ -248,8 +274,8 @@ func (s *Service) VerifyEmail(ctx context.Context, req *authv1.VerifyEmailReques
 	if err := tx.Commit(ctx); err != nil {
 		return nil, rpc.Internal(err, "commit")
 	}
-	if user.Email != sess.User.Email {
-		s.notifyEmail(ctx, sess.User, user)
+	if user.Email != before.Email {
+		s.notifyEmail(ctx, before, user)
 	}
 	return &authv1.VerifyEmailResponse{User: out}, nil
 }
@@ -262,12 +288,12 @@ func (s *Service) RequestPasswordReset(ctx context.Context, req *authv1.RequestP
 }
 
 func (s *Service) ResetPassword(ctx context.Context, req *authv1.ResetPasswordRequest) (*authv1.ResetPasswordResponse, error) {
-	if err := s.checkCodeFailLimit(ctx); err != nil {
-		return nil, err
-	}
 	// Checked first so a weak password doesn't use up a guess.
 	if err := ValidatePassword(req.GetNewPassword()); err != nil {
 		return nil, rpc.Invalid("%s", err)
+	}
+	if err := s.countGuess(ctx); err != nil {
+		return nil, err
 	}
 	// Hashed before looking up the account, which takes long enough that
 	// skipping it for unknown accounts would give them away.
@@ -275,7 +301,7 @@ func (s *Service) ResetPassword(ctx context.Context, req *authv1.ResetPasswordRe
 	if err != nil {
 		return nil, rpc.Internal(err, "hash password")
 	}
-	user, err := s.redeemCode(ctx, req.GetLogin(), req.GetCode(), purposeReset, func(q *db.Queries, id uuid.UUID) error {
+	user, out, err := s.redeemCode(ctx, req.GetLogin(), req.GetCode(), purposeReset, func(q *db.Queries, id uuid.UUID) error {
 		if err := q.SetPassword(ctx, db.SetPasswordParams{UserID: id, Hash: hash}); err != nil {
 			return fmt.Errorf("set password: %w", err)
 		}
@@ -288,13 +314,16 @@ func (s *Service) ResetPassword(ctx context.Context, req *authv1.ResetPasswordRe
 		return nil, err
 	}
 	setCookie(ctx, s.opts().Cookies.LastLogin(MethodPassword))
-	s.notifyPassword(ctx, user.GetEmail(), user.GetUsername())
-	return &authv1.ResetPasswordResponse{User: user}, nil
+	s.notifyPassword(ctx, user)
+	return &authv1.ResetPasswordResponse{User: out}, nil
 }
 
 // CheckResetCode lets the reset form confirm the code before asking for a new
 // password. The code stays valid for ResetPassword.
 func (s *Service) CheckResetCode(ctx context.Context, req *authv1.CheckResetCodeRequest) (*authv1.CheckResetCodeResponse, error) {
+	if err := s.countGuess(ctx); err != nil {
+		return nil, err
+	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return nil, rpc.Internal(err, "begin")
@@ -314,12 +343,15 @@ func (s *Service) RequestSignInCode(ctx context.Context, req *authv1.RequestSign
 }
 
 func (s *Service) SignInWithCode(ctx context.Context, req *authv1.SignInWithCodeRequest) (*authv1.SignInWithCodeResponse, error) {
-	user, err := s.redeemCode(ctx, req.GetLogin(), req.GetCode(), purposeSignIn, nil)
+	if err := s.countGuess(ctx); err != nil {
+		return nil, err
+	}
+	_, out, err := s.redeemCode(ctx, req.GetLogin(), req.GetCode(), purposeSignIn, nil)
 	if err != nil {
 		return nil, err
 	}
 	setCookie(ctx, s.opts().Cookies.LastLogin(MethodCode))
-	return &authv1.SignInWithCodeResponse{User: user}, nil
+	return &authv1.SignInWithCodeResponse{User: out}, nil
 }
 
 // requestCode emails a password reset or sign-in code to the account. It
@@ -329,13 +361,11 @@ func (s *Service) requestCode(ctx context.Context, login, purpose string) error 
 	if s.opts().Mailer == nil {
 		return errNoEmail
 	}
-	ip := s.clientIP(ctx)
-	if blocked, wait := s.requestLimit.blocked(ip); blocked {
+	if blocked, wait := s.requestLimit.attempt(limitKey(s.clientIP(ctx))); blocked {
 		return tooMany("code requests", wait)
 	}
-	s.requestLimit.fail(ip)
 
-	user, err := s.q.GetUserByLogin(ctx, strings.ToLower(strings.TrimSpace(login)))
+	user, err := s.q.GetUserByLogin(ctx, normalizeLogin(login))
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && user.Disabled {
 		return nil
 	}
@@ -369,53 +399,59 @@ func (s *Service) sendAlone(ctx context.Context, user db.User, purpose string, f
 
 // redeemCode checks a code sent by requestCode and signs the account in,
 // running then first in the same transaction.
-func (s *Service) redeemCode(ctx context.Context, login, rawCode, purpose string, then func(q *db.Queries, id uuid.UUID) error) (*authv1.User, error) {
+func (s *Service) redeemCode(ctx context.Context, login, rawCode, purpose string, then func(q *db.Queries, id uuid.UUID) error) (db.User, *authv1.User, error) {
+	fail := func(err error, doing string) (db.User, *authv1.User, error) {
+		return db.User{}, nil, rpc.Internal(err, doing)
+	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return nil, rpc.Internal(err, "begin")
+		return fail(err, "begin")
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	user, err := s.matchCode(ctx, tx, login, rawCode, purpose, false)
 	if err != nil {
-		return nil, err
+		return db.User{}, nil, err
 	}
 	q := s.q.WithTx(tx)
 	if !user.EmailVerifiedAt.Valid {
 		// Whoever signed up may not have been the email's owner, so they can't
 		// keep a way in now that the owner is here.
 		if err := dropSignIns(ctx, q, user.ID); err != nil {
-			return nil, rpc.Internal(err, "drop sign-ins")
+			return fail(err, "drop sign-ins")
 		}
 	}
 	if then != nil {
 		if err := then(q, user.ID); err != nil {
-			return nil, rpc.Internal(err, "use code")
+			return fail(err, "use code")
 		}
 	}
 	// The code proves the email is theirs.
-	if user, err = q.MarkEmailVerified(ctx, user.ID); err != nil {
-		return nil, rpc.Internal(err, "verify email")
+	if user, err = q.MarkEmailVerified(ctx, db.MarkEmailVerifiedParams{ID: user.ID, Email: user.Email}); err != nil {
+		return fail(err, "verify email")
 	}
 	cookie, err := s.opts().Cookies.StartSession(ctx, q, user.ID, MethodCode)
 	if err != nil {
-		return nil, rpc.Internal(err, "start session")
+		return fail(err, "start session")
 	}
 	out, err := ToProto(ctx, q, user)
 	if err != nil {
-		return nil, err
+		return db.User{}, nil, err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return nil, rpc.Internal(err, "commit")
+		return fail(err, "commit")
 	}
-	s.accountLimit.clear(strings.ToLower(strings.TrimSpace(login)))
+	s.guessLimit.clear(normalizeLogin(login) + " " + limitKey(s.clientIP(ctx)))
 	setCookie(ctx, cookie)
-	return out, nil
+	return user, out, nil
 }
 
-// dropSignIns removes an account's password and sessions.
+// dropSignIns removes every way into an account.
 func dropSignIns(ctx context.Context, q *db.Queries, id uuid.UUID) error {
 	if err := q.DeletePassword(ctx, id); err != nil {
 		return fmt.Errorf("delete password: %w", err)
+	}
+	if err := q.DeleteUserIdentities(ctx, id); err != nil {
+		return fmt.Errorf("delete identities: %w", err)
 	}
 	if err := q.DeleteUserSessions(ctx, id); err != nil {
 		return fmt.Errorf("delete sessions: %w", err)
@@ -423,35 +459,34 @@ func dropSignIns(ctx context.Context, q *db.Queries, id uuid.UUID) error {
 	return nil
 }
 
-// matchCode finds the account a code sent by requestCode belongs to. Every
-// failure looks the same, so it can't tell anyone whether the account exists.
-// A wrong code commits tx so the guess still counts. keep leaves a right code
-// to be used later.
+// matchCode finds and locks the account a code sent by requestCode belongs to.
+// Every failure looks the same and takes as long, so it can't tell anyone
+// whether the account exists. A wrong code commits tx so the guess still counts.
+// keep leaves a right code to be used later. The caller has counted the guess,
+// which this takes back if it was right.
 func (s *Service) matchCode(ctx context.Context, tx pgx.Tx, login, rawCode, purpose string, keep bool) (db.User, error) {
-	if err := s.checkCodeFailLimit(ctx); err != nil {
-		return db.User{}, err
-	}
-	ip := s.clientIP(ctx)
+	slowest := time.After(wrongCodeTime)
 	fail := func() (db.User, error) {
-		s.codeFailLimit.fail(ip)
+		select {
+		case <-slowest:
+		case <-ctx.Done():
+		}
 		return db.User{}, errBadCode
 	}
+	q := s.q.WithTx(tx)
 	code, ok := normalizeCode(rawCode)
 	if !ok {
 		return fail()
 	}
-	user, err := s.q.GetUserByLogin(ctx, strings.ToLower(strings.TrimSpace(login)))
-	known := err == nil && !user.Disabled
+	user, err := q.GetUserByLogin(ctx, normalizeLogin(login))
+	if err == nil {
+		user, err = q.LockUser(ctx, user.ID)
+	}
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return db.User{}, rpc.Internal(err, "load user")
 	}
-	// An unknown account still looks for a code, so it takes as long as a
-	// wrong guess on a real one.
-	id := uuid.Nil
-	if known {
-		id = user.ID
-	}
-	sentTo, ok, err := checkCode(ctx, s.q.WithTx(tx), id, purpose, code, keep)
+	known := err == nil && !user.Disabled
+	sentTo, ok, err := checkCode(ctx, q, user.ID, purpose, code, keep)
 	if err != nil {
 		return db.User{}, rpc.Internal(err, "check code")
 	}
@@ -461,11 +496,12 @@ func (s *Service) matchCode(ctx context.Context, tx pgx.Tx, login, rawCode, purp
 		}
 		return fail()
 	}
+	s.codeFailLimit.forgive(limitKey(s.clientIP(ctx)))
 	return user, nil
 }
 
-func (s *Service) checkCodeFailLimit(ctx context.Context) error {
-	if blocked, wait := s.codeFailLimit.blocked(s.clientIP(ctx)); blocked {
+func (s *Service) countGuess(ctx context.Context) error {
+	if blocked, wait := s.codeFailLimit.attempt(limitKey(s.clientIP(ctx))); blocked {
 		return tooMany("wrong codes", wait)
 	}
 	return nil

@@ -3,14 +3,13 @@ package auth
 import (
 	"context"
 	"errors"
-	"fmt"
-	"math"
 	"net"
 	"net/http"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -48,18 +47,25 @@ type Service struct {
 	pool *pgxpool.Pool
 	q    *db.Queries
 	opts func() Options
-	// A per-account limit stops guessing one password; the looser per-IP
-	// limit stops one client trying a few passwords across many accounts.
-	accountLimit *failureLimiter
+	// Wrong passwords are limited per IP on one account and on all of them.
+	// The limit on an account from everywhere is much looser, or anyone could
+	// keep its owner out.
+	guessLimit   *failureLimiter
 	ipLimit      *failureLimiter
-	// Emailed codes are limited per IP for requests and wrong guesses, and per
-	// account for emails sent, so spreading requests over many IPs still
-	// can't flood one inbox.
+	accountLimit *failureLimiter
+	// Emailed codes are limited per IP for requests and wrong guesses. Emails
+	// are limited per account and who asked, and more loosely per inbox, so
+	// that nobody can flood one or easily use up its owner's codes.
 	requestLimit  *failureLimiter
 	codeFailLimit *failureLimiter
 	sendLimit     *failureLimiter
-	// signupLimit counts sign-ups that hit an existing account, so sign-up
-	// can't be used to check many emails for accounts.
+	inboxLimit    *failureLimiter
+	noticeLimit   *failureLimiter
+	// takenLimit counts names and emails that turned out to be taken, so
+	// they can't be used to check many for accounts.
+	takenLimit *failureLimiter
+	// signupLimit is loose enough for a whole meeting to sign up on one
+	// network.
 	signupLimit *failureLimiter
 	// confirmLimit stops someone with a stolen session from guessing the
 	// account's password.
@@ -71,12 +77,16 @@ func NewService(pool *pgxpool.Pool, opts func() Options) *Service {
 		pool:          pool,
 		q:             db.New(pool),
 		opts:          opts,
-		accountLimit:  newFailureLimiter(5, 15*time.Minute),
+		guessLimit:    newFailureLimiter(5, 15*time.Minute),
 		ipLimit:       newFailureLimiter(30, 15*time.Minute),
+		accountLimit:  newFailureLimiter(100, 15*time.Minute),
 		requestLimit:  newFailureLimiter(20, 15*time.Minute),
 		codeFailLimit: newFailureLimiter(10, 15*time.Minute),
 		sendLimit:     newFailureLimiter(5, time.Hour),
-		signupLimit:   newFailureLimiter(10, 15*time.Minute),
+		inboxLimit:    newFailureLimiter(20, time.Hour),
+		noticeLimit:   newFailureLimiter(5, time.Hour),
+		takenLimit:    newFailureLimiter(10, 15*time.Minute),
+		signupLimit:   newFailureLimiter(100, time.Hour),
 		confirmLimit:  newFailureLimiter(5, 15*time.Minute),
 	}
 }
@@ -129,21 +139,13 @@ func (s *Service) GetWaitingApp(ctx context.Context, req *authv1.GetWaitingAppRe
 }
 
 func (s *Service) Login(ctx context.Context, req *authv1.LoginRequest) (*authv1.LoginResponse, error) {
-	login := strings.ToLower(strings.TrimSpace(req.GetLogin()))
-	ip := s.clientIP(ctx)
-	for _, l := range []struct {
-		limiter *failureLimiter
-		key     string
-	}{{s.accountLimit, login}, {s.ipLimit, ip}} {
-		if blocked, wait := l.limiter.blocked(l.key); blocked {
-			return nil, connect.NewError(connect.CodeResourceExhausted,
-				fmt.Errorf("too many failed sign-ins; try again in %d minutes", int(math.Ceil(wait.Minutes()))))
-		}
-	}
-	fail := func() error {
-		s.accountLimit.fail(login)
-		s.ipLimit.fail(ip)
-		return errBadLogin
+	login := normalizeLogin(req.GetLogin())
+	ip := limitKey(s.clientIP(ctx))
+	// A username and an email are counted apart even if they are one account's,
+	// since a shared limit would tell that they are.
+	guess := login + " " + ip
+	if blocked, wait := attemptAll(limit{s.guessLimit, guess}, limit{s.ipLimit, ip}, limit{s.accountLimit, login}); blocked {
+		return nil, tooMany("failed sign-ins", wait)
 	}
 
 	user, err := s.q.GetUserByLogin(ctx, login)
@@ -164,23 +166,82 @@ func (s *Service) Login(ctx context.Context, req *authv1.LoginRequest) (*authv1.
 		return nil, rpc.Internal(err, "check password")
 	}
 	if !ok || !hasPassword {
-		return nil, fail()
+		return nil, errBadLogin
 	}
-	s.accountLimit.clear(login)
+	s.guessLimit.clear(guess)
+	s.ipLimit.forgive(ip)
+	s.accountLimit.forgive(login)
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, rpc.Internal(err, "begin")
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := s.q.WithTx(tx)
+	if user, err = q.LockUser(ctx, user.ID); errors.Is(err, pgx.ErrNoRows) {
+		return nil, errBadLogin
+	} else if err != nil {
+		return nil, rpc.Internal(err, "lock user")
+	}
 	if user.Disabled {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("this account is disabled"))
 	}
-	out, err := ToProto(ctx, s.q, user)
+	if now, err := passwordHash(ctx, q, user.ID); err != nil {
+		return nil, err
+	} else if now != hash {
+		return nil, errBadLogin
+	}
+	out, err := ToProto(ctx, q, user)
 	if err != nil {
 		return nil, err
 	}
-	cookie, err := s.opts().Cookies.StartSession(ctx, s.q, user.ID, MethodPassword)
+	cookie, err := s.opts().Cookies.StartSession(ctx, q, user.ID, MethodPassword)
 	if err != nil {
 		return nil, rpc.Internal(err, "start session")
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, rpc.Internal(err, "commit")
 	}
 	setCookie(ctx, cookie)
 	setCookie(ctx, s.opts().Cookies.LastLogin(MethodPassword))
 	return &authv1.LoginResponse{User: out}, nil
+}
+
+// normalizeLogin is a username or email as accounts store it, or empty if it's
+// too long to be either.
+func normalizeLogin(login string) string {
+	login = strings.ToLower(strings.TrimSpace(login))
+	if len(login) > maxEmailLen {
+		return ""
+	}
+	return login
+}
+
+// passwordHash is empty if they have no password.
+func passwordHash(ctx context.Context, q *db.Queries, id uuid.UUID) (string, error) {
+	hash, err := q.GetPasswordHash(ctx, id)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", rpc.Internal(err, "load password")
+	}
+	return hash, nil
+}
+
+// lockCaller locks the caller's account, and refuses if their session ended
+// after this call was let in.
+func lockCaller(ctx context.Context, q *db.Queries) (db.User, error) {
+	sess, _ := SessionFrom(ctx)
+	user, err := q.LockUser(ctx, sess.User.ID)
+	if err != nil {
+		return db.User{}, rpc.DBError(err, "user")
+	}
+	ok, err := q.SessionExists(ctx, db.SessionExistsParams{ID: sess.ID, UserID: user.ID})
+	if err != nil {
+		return db.User{}, rpc.Internal(err, "check session")
+	}
+	if !ok {
+		return db.User{}, connect.NewError(connect.CodeUnauthenticated, errors.New("sign in to continue"))
+	}
+	return user, nil
 }
 
 func (s *Service) clientIP(ctx context.Context) string {
@@ -207,8 +268,8 @@ func clientIP(peer string, h http.Header, header string) string {
 }
 
 func (s *Service) Register(ctx context.Context, req *authv1.RegisterRequest) (*authv1.RegisterResponse, error) {
-	ip := s.clientIP(ctx)
-	if blocked, wait := s.signupLimit.blocked(ip); blocked {
+	ip := limitKey(s.clientIP(ctx))
+	if blocked, wait := s.takenLimit.blocked(ip); blocked {
 		return nil, tooMany("sign-ups with taken details", wait)
 	}
 	p, err := NormalizeProfile(req.GetName(), req.GetUsername(), req.GetEmail())
@@ -217,6 +278,16 @@ func (s *Service) Register(ctx context.Context, req *authv1.RegisterRequest) (*a
 	}
 	if err := ValidatePassword(req.GetPassword()); err != nil {
 		return nil, rpc.Invalid("%s", err)
+	}
+	if blocked, wait := s.signupLimit.attempt(ip); blocked {
+		return nil, tooMany("sign-ups from your network", wait)
+	}
+	rules := signupRules{allowSignup: s.opts().AllowSignup, emailDomain: s.opts().SignupEmailDomain}
+	invite := strings.TrimSpace(req.GetInviteToken())
+	// Hashing is slow, so it's only done for someone who may sign up, and
+	// without a transaction open.
+	if err := s.maySignUp(ctx, rules, invite, p.Email); err != nil {
+		return nil, err
 	}
 	hash, err := HashPassword(req.GetPassword())
 	if err != nil {
@@ -229,8 +300,7 @@ func (s *Service) Register(ctx context.Context, req *authv1.RegisterRequest) (*a
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := s.q.WithTx(tx)
-	rules := signupRules{allowSignup: s.opts().AllowSignup, emailDomain: s.opts().SignupEmailDomain}
-	g, err := grantSignup(ctx, q, rules, strings.TrimSpace(req.GetInviteToken()), p.Email, true)
+	g, err := grantSignup(ctx, q, rules, invite, p.Email, true)
 	if err != nil {
 		return nil, signupError(err)
 	}
@@ -239,7 +309,7 @@ func (s *Service) Register(ctx context.Context, req *authv1.RegisterRequest) (*a
 	})
 	if err != nil {
 		if dup := DuplicateError(err); dup != nil {
-			s.signupLimit.fail(ip)
+			s.takenLimit.fail(ip)
 			return nil, dup
 		}
 		return nil, rpc.Internal(err, "create user")
@@ -272,6 +342,18 @@ func (s *Service) Register(ctx context.Context, req *authv1.RegisterRequest) (*a
 	return &authv1.RegisterResponse{User: out}, nil
 }
 
+func (s *Service) maySignUp(ctx context.Context, rules signupRules, invite, email string) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return rpc.Internal(err, "begin")
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := grantSignup(ctx, s.q.WithTx(tx), rules, invite, email, true); err != nil {
+		return signupError(err)
+	}
+	return nil
+}
+
 func signupError(err error) error {
 	var domain errDomain
 	switch {
@@ -296,11 +378,23 @@ func (s *Service) Logout(ctx context.Context, _ *authv1.LogoutRequest) (*authv1.
 }
 
 func (s *Service) UpdateProfile(ctx context.Context, req *authv1.UpdateProfileRequest) (*authv1.UpdateProfileResponse, error) {
-	sess, _ := SessionFrom(ctx)
-	current := sess.User
 	p, err := NormalizeProfile(req.GetName(), req.GetUsername(), req.GetEmail())
 	if err != nil {
 		return nil, rpc.Invalid("%s", err)
+	}
+	caller := CallerID(ctx).String()
+	if blocked, wait := s.takenLimit.blocked(caller); blocked {
+		return nil, tooMany("taken usernames and emails", wait)
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, rpc.Internal(err, "begin")
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := s.q.WithTx(tx)
+	current, err := lockCaller(ctx, q)
+	if err != nil {
+		return nil, err
 	}
 	newEmail := p.Email
 	if newEmail != current.Email && !InEmailDomain(newEmail, s.opts().SignupEmailDomain) {
@@ -316,18 +410,12 @@ func (s *Service) UpdateProfile(ctx context.Context, req *authv1.UpdateProfileRe
 	if keepEmail {
 		p.Email = current.Email
 	}
-
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return nil, rpc.Internal(err, "begin")
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	q := s.q.WithTx(tx)
 	user, err := q.UpdateUserProfile(ctx, db.UpdateUserProfileParams{
 		ID: current.ID, Name: p.Name, Username: p.Username, Email: p.Email,
 	})
 	if err != nil {
 		if dup := DuplicateError(err); dup != nil {
+			s.takenLimit.fail(caller)
 			return nil, dup
 		}
 		return nil, rpc.DBError(err, "user")
@@ -342,6 +430,7 @@ func (s *Service) UpdateProfile(ctx context.Context, req *authv1.UpdateProfileRe
 			return nil, rpc.Internal(err, "check email")
 		}
 		if taken {
+			s.takenLimit.fail(caller)
 			return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("an account with that email already exists"))
 		}
 		if user, err = q.SetPendingEmail(ctx, db.SetPendingEmailParams{ID: current.ID, PendingEmail: text(newEmail)}); err != nil {
@@ -381,15 +470,15 @@ func (s *Service) UpdateProfile(ctx context.Context, req *authv1.UpdateProfileRe
 
 func (s *Service) ChangePassword(ctx context.Context, req *authv1.ChangePasswordRequest) (*authv1.ChangePasswordResponse, error) {
 	sess, _ := SessionFrom(ctx)
-	current, err := s.q.GetPasswordHash(ctx, sess.User.ID)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
+	current, err := passwordHash(ctx, s.q, sess.User.ID)
+	if err != nil {
+		return nil, err
+	}
+	if current == "" {
 		if err := RequireRecent(ctx); err != nil {
 			return nil, err
 		}
-	case err != nil:
-		return nil, rpc.Internal(err, "load password")
-	default:
+	} else {
 		ok, err := s.checkOwnPassword(sess.User.ID, current, req.GetCurrentPassword())
 		if err != nil {
 			return nil, err
@@ -412,7 +501,16 @@ func (s *Service) ChangePassword(ctx context.Context, req *authv1.ChangePassword
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := s.q.WithTx(tx)
-	if err := q.SetPassword(ctx, db.SetPasswordParams{UserID: sess.User.ID, Hash: hash}); err != nil {
+	user, err := lockCaller(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	if now, err := passwordHash(ctx, q, user.ID); err != nil {
+		return nil, err
+	} else if now != current {
+		return nil, connect.NewError(connect.CodeAborted, errors.New("your password was just changed; try again"))
+	}
+	if err := q.SetPassword(ctx, db.SetPasswordParams{UserID: user.ID, Hash: hash}); err != nil {
 		return nil, rpc.Internal(err, "set password")
 	}
 	if err := q.DeleteOtherSessions(ctx, db.DeleteOtherSessionsParams{UserID: sess.User.ID, ID: sess.ID}); err != nil {
@@ -424,6 +522,6 @@ func (s *Service) ChangePassword(ctx context.Context, req *authv1.ChangePassword
 	if err := tx.Commit(ctx); err != nil {
 		return nil, rpc.Internal(err, "commit")
 	}
-	s.notifyPassword(ctx, sess.User.Email, sess.User.Username)
+	s.notifyPassword(ctx, user)
 	return &authv1.ChangePasswordResponse{}, nil
 }

@@ -86,6 +86,8 @@ message SignOutUserResponse {}
 
 message MarkEmailVerifiedRequest {
   string id = 1;
+  // The email being vouched for. Refused if it isn't theirs anymore.
+  string email = 2;
 }
 
 message MarkEmailVerifiedResponse {

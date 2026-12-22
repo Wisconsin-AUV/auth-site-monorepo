@@ -16,3 +16,7 @@ All notable changes to this project are documented here. The format follows
 - Apps, groups, and roles: who can use which app, and as what
 - Apps send the roles they have to `PUT /api/app/roles`
 - Accounts and the admin panel have their own address, `AUTH_ID_URL`
+- Apps are told within seconds when someone signs out, is deactivated, or loses access
+- Signing keys rotate every 90 days, and admins can replace them right away
+- Your password is asked for again before sensitive changes, like making someone an admin
+- Emails when your password or email changes
