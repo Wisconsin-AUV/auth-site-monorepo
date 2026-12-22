@@ -244,6 +244,99 @@ func TestAdminRoleOnlyWorksOnTheAccountSite(t *testing.T) {
 	}
 }
 
+func (f fixture) ageSessions(t *testing.T) {
+	t.Helper()
+	if _, err := f.pool.Exec(t.Context(), `UPDATE sessions SET signed_in_at = now() - interval '1 hour' WHERE user_id = $1`, f.user.ID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// changeEmail makes a change that needs a recent sign-in.
+func (b *browser) changeEmail(u db.User, email string) error {
+	_, err := b.auth(accountURL).UpdateProfile(b.t.Context(), &authv1.UpdateProfileRequest{Name: u.Name, Username: u.Username, Email: email})
+	return err
+}
+
+func TestConfirmingOnlyCountsInThatBrowser(t *testing.T) {
+	f := newFixture(t)
+	laptop, phone := f.browser(t), f.browser(t)
+	f.signIn(laptop, "/")
+	f.signIn(phone, "/")
+	if err := laptop.changeEmail(f.user, "1-"+f.user.Email); err != nil {
+		t.Errorf("just signed in: %v", err)
+	}
+	f.ageSessions(t)
+	for _, b := range []*browser{laptop, phone} {
+		if err := b.changeEmail(f.user, "2-"+f.user.Email); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+			t.Errorf("err = %v", err)
+		}
+	}
+
+	confirm := func(site, password string) error {
+		_, err := laptop.auth(site).ConfirmPassword(t.Context(), &authv1.ConfirmPasswordRequest{Password: password})
+		return err
+	}
+	if err := confirm(signInURL, password); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("on the sign-in site: err = %v", err)
+	}
+	if err := confirm(accountURL, "Wrong-Horse-9"); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("wrong password: err = %v", err)
+	}
+	if err := laptop.changeEmail(f.user, "2-"+f.user.Email); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("after a wrong password: err = %v", err)
+	}
+	if err := confirm(accountURL, password); err != nil {
+		t.Fatal(err)
+	}
+	if err := laptop.changeEmail(f.user, "2-"+f.user.Email); err != nil {
+		t.Errorf("after confirming: %v", err)
+	}
+	if err := phone.changeEmail(f.user, "3-"+f.user.Email); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("in the other browser: err = %v", err)
+	}
+
+	if _, err := f.pool.Exec(t.Context(), `
+		UPDATE id_sessions SET confirmed_at = now() - interval '11 minutes'
+		FROM sessions s WHERE s.id = session_id AND s.user_id = $1`, f.user.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := laptop.changeEmail(f.user, "3-"+f.user.Email); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("11 minutes later: err = %v", err)
+	}
+}
+
+func TestSigningInAgainConfirms(t *testing.T) {
+	f := newFixture(t)
+	b := f.browser(t)
+	f.signIn(b, "/")
+	f.ageSessions(t)
+
+	// Without again, someone signed in goes straight through and proves nothing.
+	if at := b.open(accountURL + "/sign-in?next=/account"); at != accountURL+"/account" {
+		t.Fatalf("sent to %s", at)
+	}
+	if err := b.changeEmail(f.user, "new-"+f.user.Email); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("err = %v", err)
+	}
+
+	login, err := url.Parse(b.open(accountURL + "/sign-in?again=1&next=/account"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if login.Path != "/login" || login.Query().Get("again") != "1" {
+		t.Fatalf("sent to %s, want the sign-in page", login)
+	}
+	if _, err := b.auth(signInURL).Login(t.Context(), &authv1.LoginRequest{Login: f.user.Email, Password: password}); err != nil {
+		t.Fatal(err)
+	}
+	if at := b.open(signInURL + login.Query().Get("next")); at != accountURL+"/account" {
+		t.Fatalf("ended up at %s", at)
+	}
+	if err := b.changeEmail(f.user, "new-"+f.user.Email); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestLosingAccessToTheAccountSite(t *testing.T) {
 	f := newFixture(t)
 	b := f.browser(t)

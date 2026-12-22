@@ -114,12 +114,18 @@ func (h *Handler) cookie(state, value string, maxAge int) *http.Cookie {
 	}
 }
 
+// signIn starts signing in. With again=1, someone who is signed in already has
+// to do it again, which is how people without a password prove who they are.
 func (h *Handler) signIn(w http.ResponseWriter, r *http.Request) {
 	state, nonce, verifier := rand.Text(), rand.Text(), oauth2.GenerateVerifier()
 	next := base64.RawURLEncoding.EncodeToString([]byte(localPath(r.URL.Query().Get("next"))))
 	http.SetCookie(w, h.cookie(state, nonce+"."+verifier+"."+next, cookieTTL))
 	w.Header().Set("Cache-Control", "no-store")
-	http.Redirect(w, r, h.oauth.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), http.StatusSeeOther)
+	params := []oauth2.AuthCodeOption{oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)}
+	if r.URL.Query().Get("again") == "1" {
+		params = append(params, oauth2.SetAuthURLParam("prompt", "login"))
+	}
+	http.Redirect(w, r, h.oauth.AuthCodeURL(state, params...), http.StatusSeeOther)
 }
 
 func (h *Handler) callback(w http.ResponseWriter, r *http.Request) {

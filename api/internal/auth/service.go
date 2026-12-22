@@ -61,6 +61,9 @@ type Service struct {
 	// signupLimit counts sign-ups that hit an existing account, so sign-up
 	// can't be used to check many emails for accounts.
 	signupLimit *failureLimiter
+	// confirmLimit stops someone with a stolen session from guessing the
+	// account's password.
+	confirmLimit *failureLimiter
 }
 
 func NewService(pool *pgxpool.Pool, opts func() Options) *Service {
@@ -74,6 +77,7 @@ func NewService(pool *pgxpool.Pool, opts func() Options) *Service {
 		codeFailLimit: newFailureLimiter(10, 15*time.Minute),
 		sendLimit:     newFailureLimiter(5, time.Hour),
 		signupLimit:   newFailureLimiter(10, 15*time.Minute),
+		confirmLimit:  newFailureLimiter(5, 15*time.Minute),
 	}
 }
 
@@ -302,6 +306,11 @@ func (s *Service) UpdateProfile(ctx context.Context, req *authv1.UpdateProfileRe
 	if newEmail != current.Email && !InEmailDomain(newEmail, s.opts().SignupEmailDomain) {
 		return nil, rpc.Invalid("use your @%s email", s.opts().SignupEmailDomain)
 	}
+	if newEmail != current.Email {
+		if err := RequireRecent(ctx); err != nil {
+			return nil, err
+		}
+	}
 	// A verified email stays until the new one is verified too.
 	keepEmail := s.opts().RequireVerifiedEmail && current.EmailVerifiedAt.Valid
 	if keepEmail {
@@ -362,19 +371,28 @@ func (s *Service) UpdateProfile(ctx context.Context, req *authv1.UpdateProfileRe
 	if err := tx.Commit(ctx); err != nil {
 		return nil, rpc.Internal(err, "commit")
 	}
+	// With verification on, the address was either never verified, so it may
+	// not be theirs, or hasn't changed yet.
+	if user.Email != current.Email && !s.opts().RequireVerifiedEmail {
+		s.notifyEmail(ctx, current, user)
+	}
 	return &authv1.UpdateProfileResponse{User: out}, nil
 }
 
 func (s *Service) ChangePassword(ctx context.Context, req *authv1.ChangePasswordRequest) (*authv1.ChangePasswordResponse, error) {
 	sess, _ := SessionFrom(ctx)
 	current, err := s.q.GetPasswordHash(ctx, sess.User.ID)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		if err := RequireRecent(ctx); err != nil {
+			return nil, err
+		}
+	case err != nil:
 		return nil, rpc.Internal(err, "load password")
-	}
-	if err == nil {
-		ok, err := CheckPassword(current, req.GetCurrentPassword())
+	default:
+		ok, err := s.checkOwnPassword(sess.User.ID, current, req.GetCurrentPassword())
 		if err != nil {
-			return nil, rpc.Internal(err, "check password")
+			return nil, err
 		}
 		if !ok {
 			return nil, rpc.Invalid("current password is incorrect")
@@ -406,5 +424,6 @@ func (s *Service) ChangePassword(ctx context.Context, req *authv1.ChangePassword
 	if err := tx.Commit(ctx); err != nil {
 		return nil, rpc.Internal(err, "commit")
 	}
+	s.notifyPassword(ctx, sess.User.Email, sess.User.Username)
 	return &authv1.ChangePasswordResponse{}, nil
 }

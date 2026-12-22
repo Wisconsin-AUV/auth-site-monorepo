@@ -87,10 +87,14 @@ export function Code({ code }: { code: string }) {
   )
 }
 
+export function Subheading({ children }: { children: ReactNode }) {
+  return <Text className="mt-12 mb-0 text-sm/6 font-semibold text-zinc-950">{children}</Text>
+}
+
 export function NotYou({ origin, children }: { origin: Origin; children: ReactNode }) {
   return (
     <>
-      <Text className="mt-12 mb-0 text-sm/6 font-semibold text-zinc-950">Didn't request this?</Text>
+      <Subheading>Didn't request this?</Subheading>
       <Text className="mt-1 mb-0 text-sm/6 text-zinc-600">
         This code was requested from <Strong>{origin.ip}</Strong> ({origin.device}) at{' '}
         <Strong>{origin.time}</Strong>. {children}

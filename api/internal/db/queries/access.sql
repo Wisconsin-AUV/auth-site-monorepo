@@ -52,6 +52,20 @@ ORDER BY a.internal, lower(a.name), lower(g.name), g.id;
 -- name: IsAdmin :one
 SELECT is_admin($1);
 
+-- name: ListAdminGrants :many
+-- The IDs of everyone who is an admin, and of the open invites that would make
+-- whoever uses them one.
+SELECT id::text FROM users WHERE is_admin(id)
+UNION ALL
+SELECT i.id::text FROM invites i
+WHERE i.revoked_at IS NULL AND i.expires_at > now() AND i.uses < i.max_uses
+    AND EXISTS (
+        SELECT 1 FROM invite_groups ig
+        JOIN app_group_access ga ON ga.group_id = ig.group_id
+        JOIN apps a ON a.id = ga.app_id
+        WHERE ig.invite_id = i.id AND a.internal AND ga.role = 'admin'
+    );
+
 -- name: GetOwnAccess :one
 -- One person's own setting, whether or not it applies.
 SELECT o.allowed,

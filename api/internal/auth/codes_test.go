@@ -99,7 +99,7 @@ func sessionCtx(t *testing.T, s *Service, id uuid.UUID) context.Context {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return withSession(t.Context(), Session{User: u})
+	return withSession(t.Context(), Session{User: u, SignedInAt: time.Now()})
 }
 
 func wantCode(t *testing.T, err error, code connect.Code) {

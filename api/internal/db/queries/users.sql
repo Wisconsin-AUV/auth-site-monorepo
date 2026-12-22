@@ -81,13 +81,16 @@ WITH seen AS (
         AND sessions.expires_at > now()
         AND sessions.last_seen_at < now() - interval '5 minutes'
 )
-SELECT sqlc.embed(u), s.id, s.signed_in_at, s.method, ('admin' = ANY (x.roles))::boolean AS admin
+SELECT sqlc.embed(u), s.id, s.signed_in_at, i.confirmed_at, s.method, ('admin' = ANY (x.roles))::boolean AS admin
 FROM id_sessions i
 JOIN sessions s ON s.id = i.session_id
 JOIN users u ON u.id = s.user_id
 JOIN app_access x ON x.user_id = u.id
 JOIN apps a ON a.id = x.app_id AND a.internal
 WHERE i.token_hash = @token_hash AND s.expires_at > now() AND x.allowed;
+
+-- name: ConfirmIDSession :execrows
+UPDATE id_sessions SET confirmed_at = now() WHERE token_hash = $1;
 
 -- name: DeleteIDSession :exec
 DELETE FROM id_sessions WHERE token_hash = $1;

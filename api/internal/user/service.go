@@ -10,6 +10,7 @@ import (
 
 	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1/authv1connect"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/access"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/audit"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
@@ -19,10 +20,12 @@ import (
 var errSelf = connect.NewError(connect.CodeFailedPrecondition,
 	errors.New("you can't sign out, deactivate, or delete yourself here; ask another admin"))
 
-// PasswordResetter emails a user a password reset code with the caller's
-// transaction.
+// PasswordResetter emails users about their passwords.
 type PasswordResetter interface {
+	// SendPasswordReset sends a reset code with the caller's transaction.
 	SendPasswordReset(ctx context.Context, q *db.Queries, u db.User) error
+	// NotifyPasswordSet says an admin set their password, once that is saved.
+	NotifyPasswordSet(ctx context.Context, u db.User)
 }
 
 type Service struct {
@@ -88,7 +91,9 @@ func (s *Service) SetUserPassword(ctx context.Context, req *authv1.SetUserPasswo
 		return nil, rpc.Internal(err, "hash password")
 	}
 
+	var owner db.User
 	err = s.inTx(ctx, id, func(q *db.Queries, u db.User) error {
+		owner = u
 		if err := q.SetPassword(ctx, db.SetPasswordParams{UserID: id, Hash: hash}); err != nil {
 			return rpc.Internal(err, "set password")
 		}
@@ -100,6 +105,7 @@ func (s *Service) SetUserPassword(ctx context.Context, req *authv1.SetUserPasswo
 	if err != nil {
 		return nil, err
 	}
+	s.resets.NotifyPasswordSet(ctx, owner)
 	return &authv1.SetUserPasswordResponse{}, nil
 }
 
@@ -218,7 +224,12 @@ func (s *Service) ReactivateUser(ctx context.Context, req *authv1.ReactivateUser
 	err = s.inTx(ctx, id, func(q *db.Queries, u db.User) error {
 		var err error
 		if u.Disabled {
-			if u, err = reactivate(ctx, q, u); err != nil {
+			// They may have been an admin before.
+			err = access.Guard(ctx, q, func() (err error) {
+				u, err = reactivate(ctx, q, u)
+				return err
+			})
+			if err != nil {
 				return err
 			}
 		}

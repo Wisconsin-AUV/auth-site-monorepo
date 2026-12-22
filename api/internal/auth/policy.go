@@ -6,7 +6,9 @@ import "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1
 type access int
 
 const (
-	admin access = iota
+	// recentAdmin needs an admin who proved who they are in the last few minutes.
+	recentAdmin access = iota
+	admin
 	// signedIn needs any account.
 	signedIn
 	// unverified also allows an account whose email isn't verified yet.
@@ -48,6 +50,7 @@ var policies = map[Site]map[string]access{
 		authv1connect.AuthServiceSendVerificationCodeProcedure: unverified,
 		authv1connect.AuthServiceVerifyEmailProcedure:          unverified,
 		authv1connect.AuthServiceChangePasswordProcedure:       signedIn,
+		authv1connect.AuthServiceConfirmPasswordProcedure:      signedIn,
 		authv1connect.AppServiceListMyAppsProcedure:            signedIn,
 		authv1connect.SessionServiceListMySessionsProcedure:    signedIn,
 		authv1connect.SessionServiceRevokeMySessionProcedure:   signedIn,
@@ -56,7 +59,7 @@ var policies = map[Site]map[string]access{
 		authv1connect.SessionServiceRevokeSessionProcedure: admin,
 
 		authv1connect.UserServiceListUsersProcedure:         admin,
-		authv1connect.UserServiceSetUserPasswordProcedure:   admin,
+		authv1connect.UserServiceSetUserPasswordProcedure:   recentAdmin,
 		authv1connect.UserServiceDeleteUserProcedure:        admin,
 		authv1connect.UserServiceSignOutUserProcedure:       admin,
 		authv1connect.UserServiceMarkEmailVerifiedProcedure: admin,
@@ -66,12 +69,12 @@ var policies = map[Site]map[string]access{
 
 		authv1connect.AppServiceListAppsProcedure:        admin,
 		authv1connect.AppServiceGetAppProcedure:          admin,
-		authv1connect.AppServiceCreateAppProcedure:       admin,
+		authv1connect.AppServiceCreateAppProcedure:       recentAdmin,
 		authv1connect.AppServiceUpdateAppProcedure:       admin,
 		authv1connect.AppServiceDeleteAppProcedure:       admin,
 		authv1connect.AppServiceSetAppOpenProcedure:      admin,
 		authv1connect.AppServiceSetAppRolesProcedure:     admin,
-		authv1connect.AppServiceCreateAppSecretProcedure: admin,
+		authv1connect.AppServiceCreateAppSecretProcedure: recentAdmin,
 		authv1connect.AppServiceDeleteAppSecretProcedure: admin,
 
 		authv1connect.GroupServiceListGroupsProcedure:        admin,
@@ -98,7 +101,7 @@ var policies = map[Site]map[string]access{
 		authv1connect.AuditServiceListAuditFiltersProcedure: admin,
 
 		authv1connect.AdminServiceListSettingsProcedure:   admin,
-		authv1connect.AdminServiceUpdateSettingsProcedure: admin,
+		authv1connect.AdminServiceUpdateSettingsProcedure: recentAdmin,
 		authv1connect.AdminServiceSendTestEmailProcedure:  admin,
 
 		authv1connect.SettingsCheckServiceCheckSlackCredentialsProcedure: admin,
@@ -108,12 +111,12 @@ var policies = map[Site]map[string]access{
 		authv1connect.SettingsCheckServiceSendEmailPreviewProcedure:      admin,
 
 		authv1connect.SigningKeyServiceListSigningKeysProcedure:    admin,
-		authv1connect.SigningKeyServiceReplaceSigningKeysProcedure: admin,
+		authv1connect.SigningKeyServiceReplaceSigningKeysProcedure: recentAdmin,
 
 		authv1connect.DatabaseServiceGetDatabaseProcedure:       admin,
 		authv1connect.DatabaseServiceListBackupsProcedure:       admin,
 		authv1connect.DatabaseServiceCreateBackupProcedure:      admin,
-		authv1connect.DatabaseServiceGetBackupDownloadProcedure: admin,
+		authv1connect.DatabaseServiceGetBackupDownloadProcedure: recentAdmin,
 		authv1connect.DatabaseServiceDeleteBackupProcedure:      admin,
 	},
 }

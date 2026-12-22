@@ -290,8 +290,7 @@ func recordMember(ctx context.Context, q *db.Queries, action string, g db.Group,
 	return nil
 }
 
-// inTx runs fn in a transaction with the group it acts on, and undoes it if the
-// caller would stop being an admin.
+// inTx runs fn in a transaction with the group it acts on.
 func (s *Service) inTx(ctx context.Context, rawID string, fn func(q *db.Queries, g db.Group) error) error {
 	id, err := rpc.ParseID(rawID, "group")
 	if err != nil {
@@ -302,12 +301,6 @@ func (s *Service) inTx(ctx context.Context, rawID string, fn func(q *db.Queries,
 		if err != nil {
 			return rpc.DBError(err, "group")
 		}
-		if err := fn(q, g); err != nil {
-			return err
-		}
-		if err := q.EndLostAppSessions(ctx); err != nil {
-			return rpc.Internal(err, "sign people out")
-		}
-		return access.KeepAdmin(ctx, q)
+		return access.Guard(ctx, q, func() error { return fn(q, g) })
 	})
 }

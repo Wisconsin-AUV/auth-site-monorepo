@@ -101,5 +101,8 @@ func (i *Interceptor) authorize(ctx context.Context, procedure, peer string, h h
 	if need != signedIn && !s.Admin {
 		return ctx, connect.NewError(connect.CodePermissionDenied, errors.New("only admins can do this"))
 	}
+	if need == recentAdmin {
+		return ctx, RequireRecent(ctx)
+	}
 	return ctx, nil
 }

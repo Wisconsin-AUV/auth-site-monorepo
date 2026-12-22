@@ -579,7 +579,8 @@ func (x *UpdateProfileResponse) GetUser() *User {
 
 type ChangePasswordRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Required when the account already has a password.
+	// Required when the account already has a password. Setting the first one
+	// needs a recent sign-in instead.
 	CurrentPassword string `protobuf:"bytes,1,opt,name=current_password,json=currentPassword,proto3" json:"current_password,omitempty"`
 	NewPassword     string `protobuf:"bytes,2,opt,name=new_password,json=newPassword,proto3" json:"new_password,omitempty"`
 	unknownFields   protoimpl.UnknownFields
@@ -666,6 +667,124 @@ func (*ChangePasswordResponse) Descriptor() ([]byte, []int) {
 	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{11}
 }
 
+type ConfirmPasswordRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Password      string                 `protobuf:"bytes,1,opt,name=password,proto3" json:"password,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmPasswordRequest) Reset() {
+	*x = ConfirmPasswordRequest{}
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmPasswordRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmPasswordRequest) ProtoMessage() {}
+
+func (x *ConfirmPasswordRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmPasswordRequest.ProtoReflect.Descriptor instead.
+func (*ConfirmPasswordRequest) Descriptor() ([]byte, []int) {
+	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ConfirmPasswordRequest) GetPassword() string {
+	if x != nil {
+		return x.Password
+	}
+	return ""
+}
+
+type ConfirmPasswordResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmPasswordResponse) Reset() {
+	*x = ConfirmPasswordResponse{}
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmPasswordResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmPasswordResponse) ProtoMessage() {}
+
+func (x *ConfirmPasswordResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmPasswordResponse.ProtoReflect.Descriptor instead.
+func (*ConfirmPasswordResponse) Descriptor() ([]byte, []int) {
+	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{13}
+}
+
+// ConfirmationRequired is the detail of an error from a change that works once
+// the caller confirms their password or signs in again.
+type ConfirmationRequired struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmationRequired) Reset() {
+	*x = ConfirmationRequired{}
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmationRequired) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmationRequired) ProtoMessage() {}
+
+func (x *ConfirmationRequired) ProtoReflect() protoreflect.Message {
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmationRequired.ProtoReflect.Descriptor instead.
+func (*ConfirmationRequired) Descriptor() ([]byte, []int) {
+	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{14}
+}
+
 type SendVerificationCodeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Replace a code that is still valid. Otherwise one is only sent when
@@ -677,7 +796,7 @@ type SendVerificationCodeRequest struct {
 
 func (x *SendVerificationCodeRequest) Reset() {
 	*x = SendVerificationCodeRequest{}
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[12]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -689,7 +808,7 @@ func (x *SendVerificationCodeRequest) String() string {
 func (*SendVerificationCodeRequest) ProtoMessage() {}
 
 func (x *SendVerificationCodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[12]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -702,7 +821,7 @@ func (x *SendVerificationCodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendVerificationCodeRequest.ProtoReflect.Descriptor instead.
 func (*SendVerificationCodeRequest) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{12}
+	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SendVerificationCodeRequest) GetResend() bool {
@@ -720,7 +839,7 @@ type SendVerificationCodeResponse struct {
 
 func (x *SendVerificationCodeResponse) Reset() {
 	*x = SendVerificationCodeResponse{}
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[13]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -732,7 +851,7 @@ func (x *SendVerificationCodeResponse) String() string {
 func (*SendVerificationCodeResponse) ProtoMessage() {}
 
 func (x *SendVerificationCodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[13]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -745,7 +864,7 @@ func (x *SendVerificationCodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendVerificationCodeResponse.ProtoReflect.Descriptor instead.
 func (*SendVerificationCodeResponse) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{13}
+	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{16}
 }
 
 type VerifyEmailRequest struct {
@@ -757,7 +876,7 @@ type VerifyEmailRequest struct {
 
 func (x *VerifyEmailRequest) Reset() {
 	*x = VerifyEmailRequest{}
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[14]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -769,7 +888,7 @@ func (x *VerifyEmailRequest) String() string {
 func (*VerifyEmailRequest) ProtoMessage() {}
 
 func (x *VerifyEmailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[14]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -782,7 +901,7 @@ func (x *VerifyEmailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyEmailRequest.ProtoReflect.Descriptor instead.
 func (*VerifyEmailRequest) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{14}
+	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *VerifyEmailRequest) GetCode() string {
@@ -801,7 +920,7 @@ type VerifyEmailResponse struct {
 
 func (x *VerifyEmailResponse) Reset() {
 	*x = VerifyEmailResponse{}
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[15]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -813,7 +932,7 @@ func (x *VerifyEmailResponse) String() string {
 func (*VerifyEmailResponse) ProtoMessage() {}
 
 func (x *VerifyEmailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[15]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -826,7 +945,7 @@ func (x *VerifyEmailResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyEmailResponse.ProtoReflect.Descriptor instead.
 func (*VerifyEmailResponse) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{15}
+	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *VerifyEmailResponse) GetUser() *User {
@@ -846,7 +965,7 @@ type RequestPasswordResetRequest struct {
 
 func (x *RequestPasswordResetRequest) Reset() {
 	*x = RequestPasswordResetRequest{}
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[16]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -858,7 +977,7 @@ func (x *RequestPasswordResetRequest) String() string {
 func (*RequestPasswordResetRequest) ProtoMessage() {}
 
 func (x *RequestPasswordResetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[16]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -871,7 +990,7 @@ func (x *RequestPasswordResetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestPasswordResetRequest.ProtoReflect.Descriptor instead.
 func (*RequestPasswordResetRequest) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{16}
+	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RequestPasswordResetRequest) GetLogin() string {
@@ -889,7 +1008,7 @@ type RequestPasswordResetResponse struct {
 
 func (x *RequestPasswordResetResponse) Reset() {
 	*x = RequestPasswordResetResponse{}
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[17]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -901,7 +1020,7 @@ func (x *RequestPasswordResetResponse) String() string {
 func (*RequestPasswordResetResponse) ProtoMessage() {}
 
 func (x *RequestPasswordResetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[17]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -914,7 +1033,7 @@ func (x *RequestPasswordResetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestPasswordResetResponse.ProtoReflect.Descriptor instead.
 func (*RequestPasswordResetResponse) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{17}
+	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{20}
 }
 
 type CheckResetCodeRequest struct {
@@ -927,7 +1046,7 @@ type CheckResetCodeRequest struct {
 
 func (x *CheckResetCodeRequest) Reset() {
 	*x = CheckResetCodeRequest{}
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[18]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -939,7 +1058,7 @@ func (x *CheckResetCodeRequest) String() string {
 func (*CheckResetCodeRequest) ProtoMessage() {}
 
 func (x *CheckResetCodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[18]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -952,7 +1071,7 @@ func (x *CheckResetCodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckResetCodeRequest.ProtoReflect.Descriptor instead.
 func (*CheckResetCodeRequest) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{18}
+	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CheckResetCodeRequest) GetLogin() string {
@@ -977,7 +1096,7 @@ type CheckResetCodeResponse struct {
 
 func (x *CheckResetCodeResponse) Reset() {
 	*x = CheckResetCodeResponse{}
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[19]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -989,7 +1108,7 @@ func (x *CheckResetCodeResponse) String() string {
 func (*CheckResetCodeResponse) ProtoMessage() {}
 
 func (x *CheckResetCodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[19]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1002,7 +1121,7 @@ func (x *CheckResetCodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckResetCodeResponse.ProtoReflect.Descriptor instead.
 func (*CheckResetCodeResponse) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{19}
+	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{22}
 }
 
 type ResetPasswordRequest struct {
@@ -1016,7 +1135,7 @@ type ResetPasswordRequest struct {
 
 func (x *ResetPasswordRequest) Reset() {
 	*x = ResetPasswordRequest{}
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[20]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1028,7 +1147,7 @@ func (x *ResetPasswordRequest) String() string {
 func (*ResetPasswordRequest) ProtoMessage() {}
 
 func (x *ResetPasswordRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[20]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1041,7 +1160,7 @@ func (x *ResetPasswordRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetPasswordRequest.ProtoReflect.Descriptor instead.
 func (*ResetPasswordRequest) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{20}
+	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ResetPasswordRequest) GetLogin() string {
@@ -1074,7 +1193,7 @@ type ResetPasswordResponse struct {
 
 func (x *ResetPasswordResponse) Reset() {
 	*x = ResetPasswordResponse{}
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[21]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1086,7 +1205,7 @@ func (x *ResetPasswordResponse) String() string {
 func (*ResetPasswordResponse) ProtoMessage() {}
 
 func (x *ResetPasswordResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[21]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1099,7 +1218,7 @@ func (x *ResetPasswordResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetPasswordResponse.ProtoReflect.Descriptor instead.
 func (*ResetPasswordResponse) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{21}
+	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ResetPasswordResponse) GetUser() *User {
@@ -1119,7 +1238,7 @@ type RequestSignInCodeRequest struct {
 
 func (x *RequestSignInCodeRequest) Reset() {
 	*x = RequestSignInCodeRequest{}
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[22]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1131,7 +1250,7 @@ func (x *RequestSignInCodeRequest) String() string {
 func (*RequestSignInCodeRequest) ProtoMessage() {}
 
 func (x *RequestSignInCodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[22]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1144,7 +1263,7 @@ func (x *RequestSignInCodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestSignInCodeRequest.ProtoReflect.Descriptor instead.
 func (*RequestSignInCodeRequest) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{22}
+	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *RequestSignInCodeRequest) GetLogin() string {
@@ -1162,7 +1281,7 @@ type RequestSignInCodeResponse struct {
 
 func (x *RequestSignInCodeResponse) Reset() {
 	*x = RequestSignInCodeResponse{}
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[23]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1174,7 +1293,7 @@ func (x *RequestSignInCodeResponse) String() string {
 func (*RequestSignInCodeResponse) ProtoMessage() {}
 
 func (x *RequestSignInCodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[23]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1187,7 +1306,7 @@ func (x *RequestSignInCodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestSignInCodeResponse.ProtoReflect.Descriptor instead.
 func (*RequestSignInCodeResponse) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{23}
+	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{26}
 }
 
 type SignInWithCodeRequest struct {
@@ -1200,7 +1319,7 @@ type SignInWithCodeRequest struct {
 
 func (x *SignInWithCodeRequest) Reset() {
 	*x = SignInWithCodeRequest{}
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[24]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1212,7 +1331,7 @@ func (x *SignInWithCodeRequest) String() string {
 func (*SignInWithCodeRequest) ProtoMessage() {}
 
 func (x *SignInWithCodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[24]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1225,7 +1344,7 @@ func (x *SignInWithCodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignInWithCodeRequest.ProtoReflect.Descriptor instead.
 func (*SignInWithCodeRequest) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{24}
+	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SignInWithCodeRequest) GetLogin() string {
@@ -1251,7 +1370,7 @@ type SignInWithCodeResponse struct {
 
 func (x *SignInWithCodeResponse) Reset() {
 	*x = SignInWithCodeResponse{}
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[25]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1263,7 +1382,7 @@ func (x *SignInWithCodeResponse) String() string {
 func (*SignInWithCodeResponse) ProtoMessage() {}
 
 func (x *SignInWithCodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[25]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1276,7 +1395,7 @@ func (x *SignInWithCodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignInWithCodeResponse.ProtoReflect.Descriptor instead.
 func (*SignInWithCodeResponse) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{25}
+	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *SignInWithCodeResponse) GetUser() *User {
@@ -1296,7 +1415,7 @@ type GetWaitingAppRequest struct {
 
 func (x *GetWaitingAppRequest) Reset() {
 	*x = GetWaitingAppRequest{}
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[26]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1308,7 +1427,7 @@ func (x *GetWaitingAppRequest) String() string {
 func (*GetWaitingAppRequest) ProtoMessage() {}
 
 func (x *GetWaitingAppRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[26]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1321,7 +1440,7 @@ func (x *GetWaitingAppRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWaitingAppRequest.ProtoReflect.Descriptor instead.
 func (*GetWaitingAppRequest) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{26}
+	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *GetWaitingAppRequest) GetRequestId() string {
@@ -1340,7 +1459,7 @@ type GetWaitingAppResponse struct {
 
 func (x *GetWaitingAppResponse) Reset() {
 	*x = GetWaitingAppResponse{}
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[27]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1352,7 +1471,7 @@ func (x *GetWaitingAppResponse) String() string {
 func (*GetWaitingAppResponse) ProtoMessage() {}
 
 func (x *GetWaitingAppResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[27]
+	mi := &file_wisconsinauv_auth_v1_auth_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1365,7 +1484,7 @@ func (x *GetWaitingAppResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWaitingAppResponse.ProtoReflect.Descriptor instead.
 func (*GetWaitingAppResponse) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{27}
+	return file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *GetWaitingAppResponse) GetApp() *AppSummary {
@@ -1418,7 +1537,11 @@ const file_wisconsinauv_auth_v1_auth_proto_rawDesc = "" +
 	"\x15ChangePasswordRequest\x12)\n" +
 	"\x10current_password\x18\x01 \x01(\tR\x0fcurrentPassword\x12!\n" +
 	"\fnew_password\x18\x02 \x01(\tR\vnewPassword\"\x18\n" +
-	"\x16ChangePasswordResponse\"5\n" +
+	"\x16ChangePasswordResponse\"4\n" +
+	"\x16ConfirmPasswordRequest\x12\x1a\n" +
+	"\bpassword\x18\x01 \x01(\tR\bpassword\"\x19\n" +
+	"\x17ConfirmPasswordResponse\"\x16\n" +
+	"\x14ConfirmationRequired\"5\n" +
 	"\x1bSendVerificationCodeRequest\x12\x16\n" +
 	"\x06resend\x18\x01 \x01(\bR\x06resend\"\x1e\n" +
 	"\x1cSendVerificationCodeResponse\"(\n" +
@@ -1451,7 +1574,7 @@ const file_wisconsinauv_auth_v1_auth_proto_rawDesc = "" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\"K\n" +
 	"\x15GetWaitingAppResponse\x122\n" +
-	"\x03app\x18\x01 \x01(\v2 .wisconsinauv.auth.v1.AppSummaryR\x03app2\xe9\v\n" +
+	"\x03app\x18\x01 \x01(\v2 .wisconsinauv.auth.v1.AppSummaryR\x03app2\xdb\f\n" +
 	"\vAuthService\x12a\n" +
 	"\n" +
 	"GetSession\x12'.wisconsinauv.auth.v1.GetSessionRequest\x1a(.wisconsinauv.auth.v1.GetSessionResponse\"\x00\x12R\n" +
@@ -1459,7 +1582,8 @@ const file_wisconsinauv_auth_v1_auth_proto_rawDesc = "" +
 	"\bRegister\x12%.wisconsinauv.auth.v1.RegisterRequest\x1a&.wisconsinauv.auth.v1.RegisterResponse\"\x00\x12U\n" +
 	"\x06Logout\x12#.wisconsinauv.auth.v1.LogoutRequest\x1a$.wisconsinauv.auth.v1.LogoutResponse\"\x00\x12j\n" +
 	"\rUpdateProfile\x12*.wisconsinauv.auth.v1.UpdateProfileRequest\x1a+.wisconsinauv.auth.v1.UpdateProfileResponse\"\x00\x12m\n" +
-	"\x0eChangePassword\x12+.wisconsinauv.auth.v1.ChangePasswordRequest\x1a,.wisconsinauv.auth.v1.ChangePasswordResponse\"\x00\x12\x7f\n" +
+	"\x0eChangePassword\x12+.wisconsinauv.auth.v1.ChangePasswordRequest\x1a,.wisconsinauv.auth.v1.ChangePasswordResponse\"\x00\x12p\n" +
+	"\x0fConfirmPassword\x12,.wisconsinauv.auth.v1.ConfirmPasswordRequest\x1a-.wisconsinauv.auth.v1.ConfirmPasswordResponse\"\x00\x12\x7f\n" +
 	"\x14SendVerificationCode\x121.wisconsinauv.auth.v1.SendVerificationCodeRequest\x1a2.wisconsinauv.auth.v1.SendVerificationCodeResponse\"\x00\x12d\n" +
 	"\vVerifyEmail\x12(.wisconsinauv.auth.v1.VerifyEmailRequest\x1a).wisconsinauv.auth.v1.VerifyEmailResponse\"\x00\x12\x7f\n" +
 	"\x14RequestPasswordReset\x121.wisconsinauv.auth.v1.RequestPasswordResetRequest\x1a2.wisconsinauv.auth.v1.RequestPasswordResetResponse\"\x00\x12m\n" +
@@ -1482,7 +1606,7 @@ func file_wisconsinauv_auth_v1_auth_proto_rawDescGZIP() []byte {
 	return file_wisconsinauv_auth_v1_auth_proto_rawDescData
 }
 
-var file_wisconsinauv_auth_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_wisconsinauv_auth_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_wisconsinauv_auth_v1_auth_proto_goTypes = []any{
 	(*GetSessionRequest)(nil),            // 0: wisconsinauv.auth.v1.GetSessionRequest
 	(*GetSessionResponse)(nil),           // 1: wisconsinauv.auth.v1.GetSessionResponse
@@ -1496,66 +1620,71 @@ var file_wisconsinauv_auth_v1_auth_proto_goTypes = []any{
 	(*UpdateProfileResponse)(nil),        // 9: wisconsinauv.auth.v1.UpdateProfileResponse
 	(*ChangePasswordRequest)(nil),        // 10: wisconsinauv.auth.v1.ChangePasswordRequest
 	(*ChangePasswordResponse)(nil),       // 11: wisconsinauv.auth.v1.ChangePasswordResponse
-	(*SendVerificationCodeRequest)(nil),  // 12: wisconsinauv.auth.v1.SendVerificationCodeRequest
-	(*SendVerificationCodeResponse)(nil), // 13: wisconsinauv.auth.v1.SendVerificationCodeResponse
-	(*VerifyEmailRequest)(nil),           // 14: wisconsinauv.auth.v1.VerifyEmailRequest
-	(*VerifyEmailResponse)(nil),          // 15: wisconsinauv.auth.v1.VerifyEmailResponse
-	(*RequestPasswordResetRequest)(nil),  // 16: wisconsinauv.auth.v1.RequestPasswordResetRequest
-	(*RequestPasswordResetResponse)(nil), // 17: wisconsinauv.auth.v1.RequestPasswordResetResponse
-	(*CheckResetCodeRequest)(nil),        // 18: wisconsinauv.auth.v1.CheckResetCodeRequest
-	(*CheckResetCodeResponse)(nil),       // 19: wisconsinauv.auth.v1.CheckResetCodeResponse
-	(*ResetPasswordRequest)(nil),         // 20: wisconsinauv.auth.v1.ResetPasswordRequest
-	(*ResetPasswordResponse)(nil),        // 21: wisconsinauv.auth.v1.ResetPasswordResponse
-	(*RequestSignInCodeRequest)(nil),     // 22: wisconsinauv.auth.v1.RequestSignInCodeRequest
-	(*RequestSignInCodeResponse)(nil),    // 23: wisconsinauv.auth.v1.RequestSignInCodeResponse
-	(*SignInWithCodeRequest)(nil),        // 24: wisconsinauv.auth.v1.SignInWithCodeRequest
-	(*SignInWithCodeResponse)(nil),       // 25: wisconsinauv.auth.v1.SignInWithCodeResponse
-	(*GetWaitingAppRequest)(nil),         // 26: wisconsinauv.auth.v1.GetWaitingAppRequest
-	(*GetWaitingAppResponse)(nil),        // 27: wisconsinauv.auth.v1.GetWaitingAppResponse
-	(*User)(nil),                         // 28: wisconsinauv.auth.v1.User
-	(*timestamppb.Timestamp)(nil),        // 29: google.protobuf.Timestamp
-	(*AppSummary)(nil),                   // 30: wisconsinauv.auth.v1.AppSummary
+	(*ConfirmPasswordRequest)(nil),       // 12: wisconsinauv.auth.v1.ConfirmPasswordRequest
+	(*ConfirmPasswordResponse)(nil),      // 13: wisconsinauv.auth.v1.ConfirmPasswordResponse
+	(*ConfirmationRequired)(nil),         // 14: wisconsinauv.auth.v1.ConfirmationRequired
+	(*SendVerificationCodeRequest)(nil),  // 15: wisconsinauv.auth.v1.SendVerificationCodeRequest
+	(*SendVerificationCodeResponse)(nil), // 16: wisconsinauv.auth.v1.SendVerificationCodeResponse
+	(*VerifyEmailRequest)(nil),           // 17: wisconsinauv.auth.v1.VerifyEmailRequest
+	(*VerifyEmailResponse)(nil),          // 18: wisconsinauv.auth.v1.VerifyEmailResponse
+	(*RequestPasswordResetRequest)(nil),  // 19: wisconsinauv.auth.v1.RequestPasswordResetRequest
+	(*RequestPasswordResetResponse)(nil), // 20: wisconsinauv.auth.v1.RequestPasswordResetResponse
+	(*CheckResetCodeRequest)(nil),        // 21: wisconsinauv.auth.v1.CheckResetCodeRequest
+	(*CheckResetCodeResponse)(nil),       // 22: wisconsinauv.auth.v1.CheckResetCodeResponse
+	(*ResetPasswordRequest)(nil),         // 23: wisconsinauv.auth.v1.ResetPasswordRequest
+	(*ResetPasswordResponse)(nil),        // 24: wisconsinauv.auth.v1.ResetPasswordResponse
+	(*RequestSignInCodeRequest)(nil),     // 25: wisconsinauv.auth.v1.RequestSignInCodeRequest
+	(*RequestSignInCodeResponse)(nil),    // 26: wisconsinauv.auth.v1.RequestSignInCodeResponse
+	(*SignInWithCodeRequest)(nil),        // 27: wisconsinauv.auth.v1.SignInWithCodeRequest
+	(*SignInWithCodeResponse)(nil),       // 28: wisconsinauv.auth.v1.SignInWithCodeResponse
+	(*GetWaitingAppRequest)(nil),         // 29: wisconsinauv.auth.v1.GetWaitingAppRequest
+	(*GetWaitingAppResponse)(nil),        // 30: wisconsinauv.auth.v1.GetWaitingAppResponse
+	(*User)(nil),                         // 31: wisconsinauv.auth.v1.User
+	(*timestamppb.Timestamp)(nil),        // 32: google.protobuf.Timestamp
+	(*AppSummary)(nil),                   // 33: wisconsinauv.auth.v1.AppSummary
 }
 var file_wisconsinauv_auth_v1_auth_proto_depIdxs = []int32{
-	28, // 0: wisconsinauv.auth.v1.GetSessionResponse.user:type_name -> wisconsinauv.auth.v1.User
-	29, // 1: wisconsinauv.auth.v1.GetSessionResponse.signed_in_at:type_name -> google.protobuf.Timestamp
-	28, // 2: wisconsinauv.auth.v1.LoginResponse.user:type_name -> wisconsinauv.auth.v1.User
-	28, // 3: wisconsinauv.auth.v1.RegisterResponse.user:type_name -> wisconsinauv.auth.v1.User
-	28, // 4: wisconsinauv.auth.v1.UpdateProfileResponse.user:type_name -> wisconsinauv.auth.v1.User
-	28, // 5: wisconsinauv.auth.v1.VerifyEmailResponse.user:type_name -> wisconsinauv.auth.v1.User
-	28, // 6: wisconsinauv.auth.v1.ResetPasswordResponse.user:type_name -> wisconsinauv.auth.v1.User
-	28, // 7: wisconsinauv.auth.v1.SignInWithCodeResponse.user:type_name -> wisconsinauv.auth.v1.User
-	30, // 8: wisconsinauv.auth.v1.GetWaitingAppResponse.app:type_name -> wisconsinauv.auth.v1.AppSummary
+	31, // 0: wisconsinauv.auth.v1.GetSessionResponse.user:type_name -> wisconsinauv.auth.v1.User
+	32, // 1: wisconsinauv.auth.v1.GetSessionResponse.signed_in_at:type_name -> google.protobuf.Timestamp
+	31, // 2: wisconsinauv.auth.v1.LoginResponse.user:type_name -> wisconsinauv.auth.v1.User
+	31, // 3: wisconsinauv.auth.v1.RegisterResponse.user:type_name -> wisconsinauv.auth.v1.User
+	31, // 4: wisconsinauv.auth.v1.UpdateProfileResponse.user:type_name -> wisconsinauv.auth.v1.User
+	31, // 5: wisconsinauv.auth.v1.VerifyEmailResponse.user:type_name -> wisconsinauv.auth.v1.User
+	31, // 6: wisconsinauv.auth.v1.ResetPasswordResponse.user:type_name -> wisconsinauv.auth.v1.User
+	31, // 7: wisconsinauv.auth.v1.SignInWithCodeResponse.user:type_name -> wisconsinauv.auth.v1.User
+	33, // 8: wisconsinauv.auth.v1.GetWaitingAppResponse.app:type_name -> wisconsinauv.auth.v1.AppSummary
 	0,  // 9: wisconsinauv.auth.v1.AuthService.GetSession:input_type -> wisconsinauv.auth.v1.GetSessionRequest
 	2,  // 10: wisconsinauv.auth.v1.AuthService.Login:input_type -> wisconsinauv.auth.v1.LoginRequest
 	4,  // 11: wisconsinauv.auth.v1.AuthService.Register:input_type -> wisconsinauv.auth.v1.RegisterRequest
 	6,  // 12: wisconsinauv.auth.v1.AuthService.Logout:input_type -> wisconsinauv.auth.v1.LogoutRequest
 	8,  // 13: wisconsinauv.auth.v1.AuthService.UpdateProfile:input_type -> wisconsinauv.auth.v1.UpdateProfileRequest
 	10, // 14: wisconsinauv.auth.v1.AuthService.ChangePassword:input_type -> wisconsinauv.auth.v1.ChangePasswordRequest
-	12, // 15: wisconsinauv.auth.v1.AuthService.SendVerificationCode:input_type -> wisconsinauv.auth.v1.SendVerificationCodeRequest
-	14, // 16: wisconsinauv.auth.v1.AuthService.VerifyEmail:input_type -> wisconsinauv.auth.v1.VerifyEmailRequest
-	16, // 17: wisconsinauv.auth.v1.AuthService.RequestPasswordReset:input_type -> wisconsinauv.auth.v1.RequestPasswordResetRequest
-	18, // 18: wisconsinauv.auth.v1.AuthService.CheckResetCode:input_type -> wisconsinauv.auth.v1.CheckResetCodeRequest
-	20, // 19: wisconsinauv.auth.v1.AuthService.ResetPassword:input_type -> wisconsinauv.auth.v1.ResetPasswordRequest
-	22, // 20: wisconsinauv.auth.v1.AuthService.RequestSignInCode:input_type -> wisconsinauv.auth.v1.RequestSignInCodeRequest
-	24, // 21: wisconsinauv.auth.v1.AuthService.SignInWithCode:input_type -> wisconsinauv.auth.v1.SignInWithCodeRequest
-	26, // 22: wisconsinauv.auth.v1.AuthService.GetWaitingApp:input_type -> wisconsinauv.auth.v1.GetWaitingAppRequest
-	1,  // 23: wisconsinauv.auth.v1.AuthService.GetSession:output_type -> wisconsinauv.auth.v1.GetSessionResponse
-	3,  // 24: wisconsinauv.auth.v1.AuthService.Login:output_type -> wisconsinauv.auth.v1.LoginResponse
-	5,  // 25: wisconsinauv.auth.v1.AuthService.Register:output_type -> wisconsinauv.auth.v1.RegisterResponse
-	7,  // 26: wisconsinauv.auth.v1.AuthService.Logout:output_type -> wisconsinauv.auth.v1.LogoutResponse
-	9,  // 27: wisconsinauv.auth.v1.AuthService.UpdateProfile:output_type -> wisconsinauv.auth.v1.UpdateProfileResponse
-	11, // 28: wisconsinauv.auth.v1.AuthService.ChangePassword:output_type -> wisconsinauv.auth.v1.ChangePasswordResponse
-	13, // 29: wisconsinauv.auth.v1.AuthService.SendVerificationCode:output_type -> wisconsinauv.auth.v1.SendVerificationCodeResponse
-	15, // 30: wisconsinauv.auth.v1.AuthService.VerifyEmail:output_type -> wisconsinauv.auth.v1.VerifyEmailResponse
-	17, // 31: wisconsinauv.auth.v1.AuthService.RequestPasswordReset:output_type -> wisconsinauv.auth.v1.RequestPasswordResetResponse
-	19, // 32: wisconsinauv.auth.v1.AuthService.CheckResetCode:output_type -> wisconsinauv.auth.v1.CheckResetCodeResponse
-	21, // 33: wisconsinauv.auth.v1.AuthService.ResetPassword:output_type -> wisconsinauv.auth.v1.ResetPasswordResponse
-	23, // 34: wisconsinauv.auth.v1.AuthService.RequestSignInCode:output_type -> wisconsinauv.auth.v1.RequestSignInCodeResponse
-	25, // 35: wisconsinauv.auth.v1.AuthService.SignInWithCode:output_type -> wisconsinauv.auth.v1.SignInWithCodeResponse
-	27, // 36: wisconsinauv.auth.v1.AuthService.GetWaitingApp:output_type -> wisconsinauv.auth.v1.GetWaitingAppResponse
-	23, // [23:37] is the sub-list for method output_type
-	9,  // [9:23] is the sub-list for method input_type
+	12, // 15: wisconsinauv.auth.v1.AuthService.ConfirmPassword:input_type -> wisconsinauv.auth.v1.ConfirmPasswordRequest
+	15, // 16: wisconsinauv.auth.v1.AuthService.SendVerificationCode:input_type -> wisconsinauv.auth.v1.SendVerificationCodeRequest
+	17, // 17: wisconsinauv.auth.v1.AuthService.VerifyEmail:input_type -> wisconsinauv.auth.v1.VerifyEmailRequest
+	19, // 18: wisconsinauv.auth.v1.AuthService.RequestPasswordReset:input_type -> wisconsinauv.auth.v1.RequestPasswordResetRequest
+	21, // 19: wisconsinauv.auth.v1.AuthService.CheckResetCode:input_type -> wisconsinauv.auth.v1.CheckResetCodeRequest
+	23, // 20: wisconsinauv.auth.v1.AuthService.ResetPassword:input_type -> wisconsinauv.auth.v1.ResetPasswordRequest
+	25, // 21: wisconsinauv.auth.v1.AuthService.RequestSignInCode:input_type -> wisconsinauv.auth.v1.RequestSignInCodeRequest
+	27, // 22: wisconsinauv.auth.v1.AuthService.SignInWithCode:input_type -> wisconsinauv.auth.v1.SignInWithCodeRequest
+	29, // 23: wisconsinauv.auth.v1.AuthService.GetWaitingApp:input_type -> wisconsinauv.auth.v1.GetWaitingAppRequest
+	1,  // 24: wisconsinauv.auth.v1.AuthService.GetSession:output_type -> wisconsinauv.auth.v1.GetSessionResponse
+	3,  // 25: wisconsinauv.auth.v1.AuthService.Login:output_type -> wisconsinauv.auth.v1.LoginResponse
+	5,  // 26: wisconsinauv.auth.v1.AuthService.Register:output_type -> wisconsinauv.auth.v1.RegisterResponse
+	7,  // 27: wisconsinauv.auth.v1.AuthService.Logout:output_type -> wisconsinauv.auth.v1.LogoutResponse
+	9,  // 28: wisconsinauv.auth.v1.AuthService.UpdateProfile:output_type -> wisconsinauv.auth.v1.UpdateProfileResponse
+	11, // 29: wisconsinauv.auth.v1.AuthService.ChangePassword:output_type -> wisconsinauv.auth.v1.ChangePasswordResponse
+	13, // 30: wisconsinauv.auth.v1.AuthService.ConfirmPassword:output_type -> wisconsinauv.auth.v1.ConfirmPasswordResponse
+	16, // 31: wisconsinauv.auth.v1.AuthService.SendVerificationCode:output_type -> wisconsinauv.auth.v1.SendVerificationCodeResponse
+	18, // 32: wisconsinauv.auth.v1.AuthService.VerifyEmail:output_type -> wisconsinauv.auth.v1.VerifyEmailResponse
+	20, // 33: wisconsinauv.auth.v1.AuthService.RequestPasswordReset:output_type -> wisconsinauv.auth.v1.RequestPasswordResetResponse
+	22, // 34: wisconsinauv.auth.v1.AuthService.CheckResetCode:output_type -> wisconsinauv.auth.v1.CheckResetCodeResponse
+	24, // 35: wisconsinauv.auth.v1.AuthService.ResetPassword:output_type -> wisconsinauv.auth.v1.ResetPasswordResponse
+	26, // 36: wisconsinauv.auth.v1.AuthService.RequestSignInCode:output_type -> wisconsinauv.auth.v1.RequestSignInCodeResponse
+	28, // 37: wisconsinauv.auth.v1.AuthService.SignInWithCode:output_type -> wisconsinauv.auth.v1.SignInWithCodeResponse
+	30, // 38: wisconsinauv.auth.v1.AuthService.GetWaitingApp:output_type -> wisconsinauv.auth.v1.GetWaitingAppResponse
+	24, // [24:39] is the sub-list for method output_type
+	9,  // [9:24] is the sub-list for method input_type
 	9,  // [9:9] is the sub-list for extension type_name
 	9,  // [9:9] is the sub-list for extension extendee
 	0,  // [0:9] is the sub-list for field type_name
@@ -1574,7 +1703,7 @@ func file_wisconsinauv_auth_v1_auth_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_wisconsinauv_auth_v1_auth_proto_rawDesc), len(file_wisconsinauv_auth_v1_auth_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   28,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

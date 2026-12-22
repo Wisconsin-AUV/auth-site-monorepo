@@ -1,6 +1,8 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { render } from 'react-email'
+import EmailChanged, { emailChangedText } from '../src/email-changed'
 import Invite, { inviteText } from '../src/invite'
+import PasswordChanged, { passwordChangedText } from '../src/password-changed'
 import ResetPassword, { resetPasswordText } from '../src/reset-password'
 import SignInCode, { signInCodeText } from '../src/sign-in-code'
 import TestEmail, { testEmailText } from '../src/test-email'
@@ -17,6 +19,15 @@ const shared = {
 }
 const verify = { ...shared, email: '{{.Email}}' }
 const account = { ...shared, username: '{{.Username}}' }
+const notice = {
+  username: '{{.Username}}',
+  by: '{{.By}}',
+  time: '{{.Time}}',
+  team: '{{.Team}}',
+  year: '{{.Year}}',
+}
+const passwordNotice = { ...notice, resetUrl: '{{.ResetURL}}' }
+const emailNotice = { ...notice, newEmail: '{{.NewEmail}}' }
 const test = { username: '{{.Username}}', team: '{{.Team}}', year: '{{.Year}}' }
 const invite = {
   inviter: '{{.Inviter}}',
@@ -29,6 +40,11 @@ const templates = {
   'verify-email': [<VerifyEmail {...verify} />, verifyEmailText(verify)],
   'reset-password': [<ResetPassword {...account} />, resetPasswordText(account)],
   'sign-in-code': [<SignInCode {...account} />, signInCodeText(account)],
+  'password-changed': [
+    <PasswordChanged {...passwordNotice} />,
+    passwordChangedText(passwordNotice),
+  ],
+  'email-changed': [<EmailChanged {...emailNotice} />, emailChangedText(emailNotice)],
   'test-email': [<TestEmail {...test} />, testEmailText(test)],
   invite: [<Invite {...invite} />, inviteText(invite)],
 } as const

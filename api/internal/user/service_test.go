@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -88,5 +89,32 @@ func TestListUsersShowsSignInMethods(t *testing.T) {
 	}
 	if seen != 2 {
 		t.Errorf("listed %d of 2 users", seen)
+	}
+}
+
+type resets struct{ notified []uuid.UUID }
+
+func (*resets) SendPasswordReset(context.Context, *db.Queries, db.User) error { return nil }
+func (r *resets) NotifyPasswordSet(_ context.Context, u db.User) {
+	r.notified = append(r.notified, u.ID)
+}
+
+func TestSettingAPasswordTellsItsOwner(t *testing.T) {
+	pool := testPool(t)
+	u := testUser(t, pool)
+	r := &resets{}
+	s := NewService(pool, r)
+	for _, tt := range []struct {
+		id, password string
+		want         []uuid.UUID
+	}{
+		{u.ID.String(), "weak", nil},
+		{uuid.NewString(), "Correct-Horse-9", nil},
+		{u.ID.String(), "Correct-Horse-9", []uuid.UUID{u.ID}},
+	} {
+		_, err := s.SetUserPassword(t.Context(), &authv1.SetUserPasswordRequest{Id: tt.id, Password: tt.password})
+		if (err == nil) != (tt.want != nil) || !slices.Equal(r.notified, tt.want) {
+			t.Errorf("SetUserPassword(%s, %s): told %v, want %v: %v", tt.id, tt.password, r.notified, tt.want, err)
+		}
 	}
 }

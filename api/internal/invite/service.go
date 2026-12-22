@@ -21,6 +21,7 @@ import (
 
 	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1/authv1connect"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/access"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/audit"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
@@ -211,13 +212,20 @@ func (s *Service) CreateInvite(ctx context.Context, req *authv1.CreateInviteRequ
 	}
 	groups := make([]*authv1.Group, 0, len(groupIDs))
 	groupNames := make([]string, 0, len(groupIDs))
-	for id := range groupIDs {
-		name, err := q.AddInviteGroup(ctx, db.AddInviteGroupParams{InviteID: inv.ID, GroupID: id})
-		if err != nil {
-			return nil, rpc.DBError(err, "group")
+	// The groups can make whoever uses the invite an admin.
+	err = access.Guard(ctx, q, func() error {
+		for id := range groupIDs {
+			name, err := q.AddInviteGroup(ctx, db.AddInviteGroupParams{InviteID: inv.ID, GroupID: id})
+			if err != nil {
+				return rpc.DBError(err, "group")
+			}
+			groups = append(groups, &authv1.Group{Id: id.String(), Name: name})
+			groupNames = append(groupNames, name)
 		}
-		groups = append(groups, &authv1.Group{Id: id.String(), Name: name})
-		groupNames = append(groupNames, name)
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	slices.SortFunc(groups, func(a, b *authv1.Group) int { return strings.Compare(a.GetName(), b.GetName()) })
 	slices.Sort(groupNames)

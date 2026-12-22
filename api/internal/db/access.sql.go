@@ -129,6 +129,41 @@ func (q *Queries) IsAdmin(ctx context.Context, id uuid.UUID) (bool, error) {
 	return is_admin, err
 }
 
+const listAdminGrants = `-- name: ListAdminGrants :many
+SELECT id::text FROM users WHERE is_admin(id)
+UNION ALL
+SELECT i.id::text FROM invites i
+WHERE i.revoked_at IS NULL AND i.expires_at > now() AND i.uses < i.max_uses
+    AND EXISTS (
+        SELECT 1 FROM invite_groups ig
+        JOIN app_group_access ga ON ga.group_id = ig.group_id
+        JOIN apps a ON a.id = ga.app_id
+        WHERE ig.invite_id = i.id AND a.internal AND ga.role = 'admin'
+    )
+`
+
+// The IDs of everyone who is an admin, and of the open invites that would make
+// whoever uses them one.
+func (q *Queries) ListAdminGrants(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, listAdminGrants)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAppAccess = `-- name: ListAppAccess :many
 SELECT x.app_id, x.user_id, x.source, x.allowed, x.roles, u.name, u.username, u.email, u.created_at FROM app_access x
 JOIN users u ON u.id = x.user_id

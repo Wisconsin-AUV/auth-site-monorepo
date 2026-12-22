@@ -24,25 +24,46 @@ import (
 var errOwnAdmin = connect.NewError(connect.CodeFailedPrecondition,
 	errors.New("you can't remove your own admin role; ask another admin"))
 
-// KeepAdmin refuses a change that took away the caller's own admin role, so
-// there is always at least one admin. It goes last in the change's
-// transaction, since a role can be lost through a group as well.
-func KeepAdmin(ctx context.Context, q *db.Queries) error {
-	sess, ok := auth.SessionFrom(ctx)
-	if !ok {
+// Guard runs fn, a change that could affect who can use what, in q's
+// transaction, and signs people out of the apps it takes from them. Its error
+// must roll that back. It refuses to take away the
+// caller's own admin role, so there is always at least one admin, and to make
+// anyone new an admin unless the caller proved who they are recently.
+func Guard(ctx context.Context, q *db.Queries, fn func() error) error {
+	change := func() error {
+		if err := fn(); err != nil {
+			return err
+		}
+		if err := q.EndLostAppSessions(ctx); err != nil {
+			return rpc.Internal(err, "sign people out")
+		}
 		return nil
 	}
+	sess, ok := auth.SessionFrom(ctx)
+	if !ok {
+		return change()
+	}
 	// Holding this until commit stops two admins from removing each other at
-	// once.
+	// once, and two changes from making an admin that neither would alone.
 	if _, err := q.LockInternalApp(ctx); err != nil {
 		return rpc.Internal(err, "lock app")
 	}
-	still, err := q.IsAdmin(ctx, sess.User.ID)
+	before, err := q.ListAdminGrants(ctx)
 	if err != nil {
-		return rpc.Internal(err, "check admin role")
+		return rpc.Internal(err, "list admins")
 	}
-	if !still {
+	if err := change(); err != nil {
+		return err
+	}
+	after, err := q.ListAdminGrants(ctx)
+	if err != nil {
+		return rpc.Internal(err, "list admins")
+	}
+	if !slices.Contains(after, sess.User.ID.String()) {
 		return errOwnAdmin
+	}
+	if slices.ContainsFunc(after, func(id string) bool { return !slices.Contains(before, id) }) {
+		return auth.RequireRecent(ctx)
 	}
 	return nil
 }

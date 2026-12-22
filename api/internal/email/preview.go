@@ -39,6 +39,8 @@ var previews = []struct {
 			Year:    s.Now.Year(),
 		})
 	}},
+	{"password-changed", "Password changed", func(s Sample) (Message, error) { return PasswordChanged(s.To, sampleNotice(s)) }},
+	{"email-changed", "Email changed", func(s Sample) (Message, error) { return EmailChanged(s.To, sampleNotice(s)) }},
 	{"test-email", "Test email", func(s Sample) (Message, error) {
 		return TestEmail(s.To, Test{Username: s.Username, Team: s.Team, Year: s.Now.Year()})
 	}},
@@ -50,11 +52,23 @@ func sampleCode(s Sample) Code {
 		Minutes:  10,
 		IP:       "128.104.24.71",
 		Device:   "Firefox on macOS",
-		Time:     s.Now.UTC().Format("2 January 2006, 15:04 UTC"),
+		Time:     s.Now.UTC().Format(TimeFormat),
 		Team:     s.Team,
 		Year:     s.Now.Year(),
 		Email:    s.To,
 		Username: s.Username,
+	}
+}
+
+func sampleNotice(s Sample) Notice {
+	return Notice{
+		Username: s.Username,
+		By:       "from 128.104.24.71 (Firefox on macOS)",
+		Time:     s.Now.UTC().Format(TimeFormat),
+		NewEmail: "giddey@wisc.edu",
+		ResetURL: s.PublicURL + "/reset-password",
+		Team:     s.Team,
+		Year:     s.Now.Year(),
 	}
 }
 

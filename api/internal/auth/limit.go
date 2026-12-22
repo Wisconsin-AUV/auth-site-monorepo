@@ -30,6 +30,22 @@ func newFailureLimiter(maxFailures int, window time.Duration) *failureLimiter {
 func (l *failureLimiter) blocked(key string) (bool, time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	return l.check(key)
+}
+
+// attempt counts a failure before the outcome is known, unless key is blocked,
+// so that many attempts at once can't get past the limit. Call clear if it
+// succeeds.
+func (l *failureLimiter) attempt(key string) (blocked bool, wait time.Duration) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if blocked, wait = l.check(key); !blocked {
+		l.add(key)
+	}
+	return blocked, wait
+}
+
+func (l *failureLimiter) check(key string) (bool, time.Duration) {
 	e, ok := l.entries[key]
 	if !ok {
 		return false, 0
@@ -45,6 +61,10 @@ func (l *failureLimiter) blocked(key string) (bool, time.Duration) {
 func (l *failureLimiter) fail(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.add(key)
+}
+
+func (l *failureLimiter) add(key string) {
 	now := l.now()
 	e, ok := l.entries[key]
 	if !ok || !now.Before(e.reset) {

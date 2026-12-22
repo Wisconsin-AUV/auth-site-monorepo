@@ -23,6 +23,7 @@ type Querier interface {
 	AddUserRole(ctx context.Context, arg AddUserRoleParams) error
 	AdminExists(ctx context.Context) (bool, error)
 	ApprovedSignupOpen(ctx context.Context) (bool, error)
+	ConfirmIDSession(ctx context.Context, tokenHash []byte) (int64, error)
 	CountEmailCodeAttempt(ctx context.Context, arg CountEmailCodeAttemptParams) error
 	CreateAccessToken(ctx context.Context, arg CreateAccessTokenParams) (CreateAccessTokenRow, error)
 	CreateApp(ctx context.Context, arg CreateAppParams) (App, error)
@@ -107,6 +108,9 @@ type Querier interface {
 	IssueEmailCode(ctx context.Context, arg IssueEmailCodeParams) (pgtype.Timestamptz, error)
 	JoinInviteGroups(ctx context.Context, arg JoinInviteGroupsParams) error
 	LastScheduledBackupAt(ctx context.Context) (pgtype.Timestamptz, error)
+	// The IDs of everyone who is an admin, and of the open invites that would make
+	// whoever uses them one.
+	ListAdminGrants(ctx context.Context) ([]string, error)
 	ListAppAccess(ctx context.Context, appID uuid.UUID) ([]ListAppAccessRow, error)
 	// Leaves out a removed role once nobody has it.
 	ListAppRoles(ctx context.Context, appID pgtype.UUID) ([]AppRole, error)

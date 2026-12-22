@@ -23,6 +23,18 @@ func (q *Queries) AdminExists(ctx context.Context) (bool, error) {
 	return exists, err
 }
 
+const confirmIDSession = `-- name: ConfirmIDSession :execrows
+UPDATE id_sessions SET confirmed_at = now() WHERE token_hash = $1
+`
+
+func (q *Queries) ConfirmIDSession(ctx context.Context, tokenHash []byte) (int64, error) {
+	result, err := q.db.Exec(ctx, confirmIDSession, tokenHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createIDSession = `-- name: CreateIDSession :execrows
 INSERT INTO id_sessions (token_hash, session_id)
 SELECT $1, s.id FROM sessions s
@@ -318,7 +330,7 @@ WITH seen AS (
         AND sessions.expires_at > now()
         AND sessions.last_seen_at < now() - interval '5 minutes'
 )
-SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.pending_email, u.disabled, u.created_at, u.last_login_at, s.id, s.signed_in_at, s.method, ('admin' = ANY (x.roles))::boolean AS admin
+SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.pending_email, u.disabled, u.created_at, u.last_login_at, s.id, s.signed_in_at, i.confirmed_at, s.method, ('admin' = ANY (x.roles))::boolean AS admin
 FROM id_sessions i
 JOIN sessions s ON s.id = i.session_id
 JOIN users u ON u.id = s.user_id
@@ -333,11 +345,12 @@ type LookupIDSessionParams struct {
 }
 
 type LookupIDSessionRow struct {
-	User       User               `json:"user"`
-	ID         uuid.UUID          `json:"id"`
-	SignedInAt pgtype.Timestamptz `json:"signed_in_at"`
-	Method     string             `json:"method"`
-	Admin      bool               `json:"admin"`
+	User        User               `json:"user"`
+	ID          uuid.UUID          `json:"id"`
+	SignedInAt  pgtype.Timestamptz `json:"signed_in_at"`
+	ConfirmedAt pgtype.Timestamptz `json:"confirmed_at"`
+	Method      string             `json:"method"`
+	Admin       bool               `json:"admin"`
 }
 
 // Returns the session behind a sign-in to the account pages, unless the person
@@ -357,6 +370,7 @@ func (q *Queries) LookupIDSession(ctx context.Context, arg LookupIDSessionParams
 		&i.User.LastLoginAt,
 		&i.ID,
 		&i.SignedInAt,
+		&i.ConfirmedAt,
 		&i.Method,
 		&i.Admin,
 	)

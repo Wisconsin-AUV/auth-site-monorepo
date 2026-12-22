@@ -47,6 +47,9 @@ const (
 	// AuthServiceChangePasswordProcedure is the fully-qualified name of the AuthService's
 	// ChangePassword RPC.
 	AuthServiceChangePasswordProcedure = "/wisconsinauv.auth.v1.AuthService/ChangePassword"
+	// AuthServiceConfirmPasswordProcedure is the fully-qualified name of the AuthService's
+	// ConfirmPassword RPC.
+	AuthServiceConfirmPasswordProcedure = "/wisconsinauv.auth.v1.AuthService/ConfirmPassword"
 	// AuthServiceSendVerificationCodeProcedure is the fully-qualified name of the AuthService's
 	// SendVerificationCode RPC.
 	AuthServiceSendVerificationCodeProcedure = "/wisconsinauv.auth.v1.AuthService/SendVerificationCode"
@@ -85,6 +88,9 @@ type AuthServiceClient interface {
 	UpdateProfile(context.Context, *v1.UpdateProfileRequest) (*v1.UpdateProfileResponse, error)
 	// ChangePassword signs out every other session.
 	ChangePassword(context.Context, *v1.ChangePasswordRequest) (*v1.ChangePasswordResponse, error)
+	// ConfirmPassword proves who the caller is, which sensitive changes need to
+	// have happened in the last few minutes. Signing in counts too.
+	ConfirmPassword(context.Context, *v1.ConfirmPasswordRequest) (*v1.ConfirmPasswordResponse, error)
 	// SendVerificationCode emails a code to the caller's pending email, or to
 	// their email while it is unverified.
 	SendVerificationCode(context.Context, *v1.SendVerificationCodeRequest) (*v1.SendVerificationCodeResponse, error)
@@ -150,6 +156,12 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(authServiceMethods.ByName("ChangePassword")),
 			connect.WithClientOptions(opts...),
 		),
+		confirmPassword: connect.NewClient[v1.ConfirmPasswordRequest, v1.ConfirmPasswordResponse](
+			httpClient,
+			baseURL+AuthServiceConfirmPasswordProcedure,
+			connect.WithSchema(authServiceMethods.ByName("ConfirmPassword")),
+			connect.WithClientOptions(opts...),
+		),
 		sendVerificationCode: connect.NewClient[v1.SendVerificationCodeRequest, v1.SendVerificationCodeResponse](
 			httpClient,
 			baseURL+AuthServiceSendVerificationCodeProcedure,
@@ -209,6 +221,7 @@ type authServiceClient struct {
 	logout               *connect.Client[v1.LogoutRequest, v1.LogoutResponse]
 	updateProfile        *connect.Client[v1.UpdateProfileRequest, v1.UpdateProfileResponse]
 	changePassword       *connect.Client[v1.ChangePasswordRequest, v1.ChangePasswordResponse]
+	confirmPassword      *connect.Client[v1.ConfirmPasswordRequest, v1.ConfirmPasswordResponse]
 	sendVerificationCode *connect.Client[v1.SendVerificationCodeRequest, v1.SendVerificationCodeResponse]
 	verifyEmail          *connect.Client[v1.VerifyEmailRequest, v1.VerifyEmailResponse]
 	requestPasswordReset *connect.Client[v1.RequestPasswordResetRequest, v1.RequestPasswordResetResponse]
@@ -267,6 +280,15 @@ func (c *authServiceClient) UpdateProfile(ctx context.Context, req *v1.UpdatePro
 // ChangePassword calls wisconsinauv.auth.v1.AuthService.ChangePassword.
 func (c *authServiceClient) ChangePassword(ctx context.Context, req *v1.ChangePasswordRequest) (*v1.ChangePasswordResponse, error) {
 	response, err := c.changePassword.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// ConfirmPassword calls wisconsinauv.auth.v1.AuthService.ConfirmPassword.
+func (c *authServiceClient) ConfirmPassword(ctx context.Context, req *v1.ConfirmPasswordRequest) (*v1.ConfirmPasswordResponse, error) {
+	response, err := c.confirmPassword.CallUnary(ctx, connect.NewRequest(req))
 	if response != nil {
 		return response.Msg, err
 	}
@@ -358,6 +380,9 @@ type AuthServiceHandler interface {
 	UpdateProfile(context.Context, *v1.UpdateProfileRequest) (*v1.UpdateProfileResponse, error)
 	// ChangePassword signs out every other session.
 	ChangePassword(context.Context, *v1.ChangePasswordRequest) (*v1.ChangePasswordResponse, error)
+	// ConfirmPassword proves who the caller is, which sensitive changes need to
+	// have happened in the last few minutes. Signing in counts too.
+	ConfirmPassword(context.Context, *v1.ConfirmPasswordRequest) (*v1.ConfirmPasswordResponse, error)
 	// SendVerificationCode emails a code to the caller's pending email, or to
 	// their email while it is unverified.
 	SendVerificationCode(context.Context, *v1.SendVerificationCodeRequest) (*v1.SendVerificationCodeResponse, error)
@@ -417,6 +442,12 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		AuthServiceChangePasswordProcedure,
 		svc.ChangePassword,
 		connect.WithSchema(authServiceMethods.ByName("ChangePassword")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceConfirmPasswordHandler := connect.NewUnaryHandlerSimple(
+		AuthServiceConfirmPasswordProcedure,
+		svc.ConfirmPassword,
+		connect.WithSchema(authServiceMethods.ByName("ConfirmPassword")),
 		connect.WithHandlerOptions(opts...),
 	)
 	authServiceSendVerificationCodeHandler := connect.NewUnaryHandlerSimple(
@@ -481,6 +512,8 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 			authServiceUpdateProfileHandler.ServeHTTP(w, r)
 		case AuthServiceChangePasswordProcedure:
 			authServiceChangePasswordHandler.ServeHTTP(w, r)
+		case AuthServiceConfirmPasswordProcedure:
+			authServiceConfirmPasswordHandler.ServeHTTP(w, r)
 		case AuthServiceSendVerificationCodeProcedure:
 			authServiceSendVerificationCodeHandler.ServeHTTP(w, r)
 		case AuthServiceVerifyEmailProcedure:
@@ -528,6 +561,10 @@ func (UnimplementedAuthServiceHandler) UpdateProfile(context.Context, *v1.Update
 
 func (UnimplementedAuthServiceHandler) ChangePassword(context.Context, *v1.ChangePasswordRequest) (*v1.ChangePasswordResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("wisconsinauv.auth.v1.AuthService.ChangePassword is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) ConfirmPassword(context.Context, *v1.ConfirmPasswordRequest) (*v1.ConfirmPasswordResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("wisconsinauv.auth.v1.AuthService.ConfirmPassword is not implemented"))
 }
 
 func (UnimplementedAuthServiceHandler) SendVerificationCode(context.Context, *v1.SendVerificationCodeRequest) (*v1.SendVerificationCodeResponse, error) {

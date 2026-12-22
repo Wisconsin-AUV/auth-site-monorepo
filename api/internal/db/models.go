@@ -166,9 +166,10 @@ type GroupMember struct {
 }
 
 type IDSession struct {
-	TokenHash []byte             `json:"token_hash"`
-	SessionID uuid.UUID          `json:"session_id"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	TokenHash   []byte             `json:"token_hash"`
+	SessionID   uuid.UUID          `json:"session_id"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	ConfirmedAt pgtype.Timestamptz `json:"confirmed_at"`
 }
 
 type Identity struct {

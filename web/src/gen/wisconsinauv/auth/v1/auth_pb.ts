@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file wisconsinauv/auth/v1/auth.proto.
  */
 export const file_wisconsinauv_auth_v1_auth: GenFile = /*@__PURE__*/
-  fileDesc("Ch93aXNjb25zaW5hdXYvYXV0aC92MS9hdXRoLnByb3RvEhR3aXNjb25zaW5hdXYuYXV0aC52MSITChFHZXRTZXNzaW9uUmVxdWVzdCK0AgoSR2V0U2Vzc2lvblJlc3BvbnNlEigKBHVzZXIYASABKAsyGi53aXNjb25zaW5hdXYuYXV0aC52MS5Vc2VyEhUKDXNsYWNrX2VuYWJsZWQYAiABKAgSFgoOc2lnbnVwX2VuYWJsZWQYAyABKAgSEQoJdGVhbV9uYW1lGAQgASgJEiMKG2VtYWlsX3ZlcmlmaWNhdGlvbl9yZXF1aXJlZBgFIAEoCBIbChNlbWFpbF9jb2Rlc19lbmFibGVkGAYgASgIEhwKFGFwcHJvdmVkX3NpZ251cF9vcGVuGAcgASgIEjAKDHNpZ25lZF9pbl9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIYXV0aF91cmwYCSABKAkSDgoGaWRfdXJsGAogASgJIi8KDExvZ2luUmVxdWVzdBINCgVsb2dpbhgBIAEoCRIQCghwYXNzd29yZBgCIAEoCSI5Cg1Mb2dpblJlc3BvbnNlEigKBHVzZXIYASABKAsyGi53aXNjb25zaW5hdXYuYXV0aC52MS5Vc2VyImgKD1JlZ2lzdGVyUmVxdWVzdBIMCgRuYW1lGAEgASgJEhAKCHVzZXJuYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJEhAKCHBhc3N3b3JkGAQgASgJEhQKDGludml0ZV90b2tlbhgFIAEoCSI8ChBSZWdpc3RlclJlc3BvbnNlEigKBHVzZXIYASABKAsyGi53aXNjb25zaW5hdXYuYXV0aC52MS5Vc2VyIg8KDUxvZ291dFJlcXVlc3QiEAoOTG9nb3V0UmVzcG9uc2UiRQoUVXBkYXRlUHJvZmlsZVJlcXVlc3QSDAoEbmFtZRgBIAEoCRIQCgh1c2VybmFtZRgCIAEoCRINCgVlbWFpbBgDIAEoCSJBChVVcGRhdGVQcm9maWxlUmVzcG9uc2USKAoEdXNlchgBIAEoCzIaLndpc2NvbnNpbmF1di5hdXRoLnYxLlVzZXIiRwoVQ2hhbmdlUGFzc3dvcmRSZXF1ZXN0EhgKEGN1cnJlbnRfcGFzc3dvcmQYASABKAkSFAoMbmV3X3Bhc3N3b3JkGAIgASgJIhgKFkNoYW5nZVBhc3N3b3JkUmVzcG9uc2UiLQobU2VuZFZlcmlmaWNhdGlvbkNvZGVSZXF1ZXN0Eg4KBnJlc2VuZBgBIAEoCCIeChxTZW5kVmVyaWZpY2F0aW9uQ29kZVJlc3BvbnNlIiIKElZlcmlmeUVtYWlsUmVxdWVzdBIMCgRjb2RlGAEgASgJIj8KE1ZlcmlmeUVtYWlsUmVzcG9uc2USKAoEdXNlchgBIAEoCzIaLndpc2NvbnNpbmF1di5hdXRoLnYxLlVzZXIiLAobUmVxdWVzdFBhc3N3b3JkUmVzZXRSZXF1ZXN0Eg0KBWxvZ2luGAEgASgJIh4KHFJlcXVlc3RQYXNzd29yZFJlc2V0UmVzcG9uc2UiNAoVQ2hlY2tSZXNldENvZGVSZXF1ZXN0Eg0KBWxvZ2luGAEgASgJEgwKBGNvZGUYAiABKAkiGAoWQ2hlY2tSZXNldENvZGVSZXNwb25zZSJJChRSZXNldFBhc3N3b3JkUmVxdWVzdBINCgVsb2dpbhgBIAEoCRIMCgRjb2RlGAIgASgJEhQKDG5ld19wYXNzd29yZBgDIAEoCSJBChVSZXNldFBhc3N3b3JkUmVzcG9uc2USKAoEdXNlchgBIAEoCzIaLndpc2NvbnNpbmF1di5hdXRoLnYxLlVzZXIiKQoYUmVxdWVzdFNpZ25JbkNvZGVSZXF1ZXN0Eg0KBWxvZ2luGAEgASgJIhsKGVJlcXVlc3RTaWduSW5Db2RlUmVzcG9uc2UiNAoVU2lnbkluV2l0aENvZGVSZXF1ZXN0Eg0KBWxvZ2luGAEgASgJEgwKBGNvZGUYAiABKAkiQgoWU2lnbkluV2l0aENvZGVSZXNwb25zZRIoCgR1c2VyGAEgASgLMhoud2lzY29uc2luYXV2LmF1dGgudjEuVXNlciIqChRHZXRXYWl0aW5nQXBwUmVxdWVzdBISCgpyZXF1ZXN0X2lkGAEgASgJIkYKFUdldFdhaXRpbmdBcHBSZXNwb25zZRItCgNhcHAYASABKAsyIC53aXNjb25zaW5hdXYuYXV0aC52MS5BcHBTdW1tYXJ5MukLCgtBdXRoU2VydmljZRJhCgpHZXRTZXNzaW9uEicud2lzY29uc2luYXV2LmF1dGgudjEuR2V0U2Vzc2lvblJlcXVlc3QaKC53aXNjb25zaW5hdXYuYXV0aC52MS5HZXRTZXNzaW9uUmVzcG9uc2UiABJSCgVMb2dpbhIiLndpc2NvbnNpbmF1di5hdXRoLnYxLkxvZ2luUmVxdWVzdBojLndpc2NvbnNpbmF1di5hdXRoLnYxLkxvZ2luUmVzcG9uc2UiABJbCghSZWdpc3RlchIlLndpc2NvbnNpbmF1di5hdXRoLnYxLlJlZ2lzdGVyUmVxdWVzdBomLndpc2NvbnNpbmF1di5hdXRoLnYxLlJlZ2lzdGVyUmVzcG9uc2UiABJVCgZMb2dvdXQSIy53aXNjb25zaW5hdXYuYXV0aC52MS5Mb2dvdXRSZXF1ZXN0GiQud2lzY29uc2luYXV2LmF1dGgudjEuTG9nb3V0UmVzcG9uc2UiABJqCg1VcGRhdGVQcm9maWxlEioud2lzY29uc2luYXV2LmF1dGgudjEuVXBkYXRlUHJvZmlsZVJlcXVlc3QaKy53aXNjb25zaW5hdXYuYXV0aC52MS5VcGRhdGVQcm9maWxlUmVzcG9uc2UiABJtCg5DaGFuZ2VQYXNzd29yZBIrLndpc2NvbnNpbmF1di5hdXRoLnYxLkNoYW5nZVBhc3N3b3JkUmVxdWVzdBosLndpc2NvbnNpbmF1di5hdXRoLnYxLkNoYW5nZVBhc3N3b3JkUmVzcG9uc2UiABJ/ChRTZW5kVmVyaWZpY2F0aW9uQ29kZRIxLndpc2NvbnNpbmF1di5hdXRoLnYxLlNlbmRWZXJpZmljYXRpb25Db2RlUmVxdWVzdBoyLndpc2NvbnNpbmF1di5hdXRoLnYxLlNlbmRWZXJpZmljYXRpb25Db2RlUmVzcG9uc2UiABJkCgtWZXJpZnlFbWFpbBIoLndpc2NvbnNpbmF1di5hdXRoLnYxLlZlcmlmeUVtYWlsUmVxdWVzdBopLndpc2NvbnNpbmF1di5hdXRoLnYxLlZlcmlmeUVtYWlsUmVzcG9uc2UiABJ/ChRSZXF1ZXN0UGFzc3dvcmRSZXNldBIxLndpc2NvbnNpbmF1di5hdXRoLnYxLlJlcXVlc3RQYXNzd29yZFJlc2V0UmVxdWVzdBoyLndpc2NvbnNpbmF1di5hdXRoLnYxLlJlcXVlc3RQYXNzd29yZFJlc2V0UmVzcG9uc2UiABJtCg5DaGVja1Jlc2V0Q29kZRIrLndpc2NvbnNpbmF1di5hdXRoLnYxLkNoZWNrUmVzZXRDb2RlUmVxdWVzdBosLndpc2NvbnNpbmF1di5hdXRoLnYxLkNoZWNrUmVzZXRDb2RlUmVzcG9uc2UiABJqCg1SZXNldFBhc3N3b3JkEioud2lzY29uc2luYXV2LmF1dGgudjEuUmVzZXRQYXNzd29yZFJlcXVlc3QaKy53aXNjb25zaW5hdXYuYXV0aC52MS5SZXNldFBhc3N3b3JkUmVzcG9uc2UiABJ2ChFSZXF1ZXN0U2lnbkluQ29kZRIuLndpc2NvbnNpbmF1di5hdXRoLnYxLlJlcXVlc3RTaWduSW5Db2RlUmVxdWVzdBovLndpc2NvbnNpbmF1di5hdXRoLnYxLlJlcXVlc3RTaWduSW5Db2RlUmVzcG9uc2UiABJtCg5TaWduSW5XaXRoQ29kZRIrLndpc2NvbnNpbmF1di5hdXRoLnYxLlNpZ25JbldpdGhDb2RlUmVxdWVzdBosLndpc2NvbnNpbmF1di5hdXRoLnYxLlNpZ25JbldpdGhDb2RlUmVzcG9uc2UiABJqCg1HZXRXYWl0aW5nQXBwEioud2lzY29uc2luYXV2LmF1dGgudjEuR2V0V2FpdGluZ0FwcFJlcXVlc3QaKy53aXNjb25zaW5hdXYuYXV0aC52MS5HZXRXYWl0aW5nQXBwUmVzcG9uc2UiAELoAQoYY29tLndpc2NvbnNpbmF1di5hdXRoLnYxQglBdXRoUHJvdG9QAVpPZ2l0aHViLmNvbS9XaXNjb25zaW4tQVVWL2F1dGgtc2l0ZS1tb25vcmVwby9hcGkvZ2VuL3dpc2NvbnNpbmF1di9hdXRoL3YxO2F1dGh2MaICA1dBWKoCFFdpc2NvbnNpbmF1di5BdXRoLlYxygIUV2lzY29uc2luYXV2XEF1dGhcVjHiAiBXaXNjb25zaW5hdXZcQXV0aFxWMVxHUEJNZXRhZGF0YeoCFldpc2NvbnNpbmF1djo6QXV0aDo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_wisconsinauv_auth_v1_access, file_wisconsinauv_auth_v1_user]);
+  fileDesc("Ch93aXNjb25zaW5hdXYvYXV0aC92MS9hdXRoLnByb3RvEhR3aXNjb25zaW5hdXYuYXV0aC52MSITChFHZXRTZXNzaW9uUmVxdWVzdCK0AgoSR2V0U2Vzc2lvblJlc3BvbnNlEigKBHVzZXIYASABKAsyGi53aXNjb25zaW5hdXYuYXV0aC52MS5Vc2VyEhUKDXNsYWNrX2VuYWJsZWQYAiABKAgSFgoOc2lnbnVwX2VuYWJsZWQYAyABKAgSEQoJdGVhbV9uYW1lGAQgASgJEiMKG2VtYWlsX3ZlcmlmaWNhdGlvbl9yZXF1aXJlZBgFIAEoCBIbChNlbWFpbF9jb2Rlc19lbmFibGVkGAYgASgIEhwKFGFwcHJvdmVkX3NpZ251cF9vcGVuGAcgASgIEjAKDHNpZ25lZF9pbl9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIYXV0aF91cmwYCSABKAkSDgoGaWRfdXJsGAogASgJIi8KDExvZ2luUmVxdWVzdBINCgVsb2dpbhgBIAEoCRIQCghwYXNzd29yZBgCIAEoCSI5Cg1Mb2dpblJlc3BvbnNlEigKBHVzZXIYASABKAsyGi53aXNjb25zaW5hdXYuYXV0aC52MS5Vc2VyImgKD1JlZ2lzdGVyUmVxdWVzdBIMCgRuYW1lGAEgASgJEhAKCHVzZXJuYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJEhAKCHBhc3N3b3JkGAQgASgJEhQKDGludml0ZV90b2tlbhgFIAEoCSI8ChBSZWdpc3RlclJlc3BvbnNlEigKBHVzZXIYASABKAsyGi53aXNjb25zaW5hdXYuYXV0aC52MS5Vc2VyIg8KDUxvZ291dFJlcXVlc3QiEAoOTG9nb3V0UmVzcG9uc2UiRQoUVXBkYXRlUHJvZmlsZVJlcXVlc3QSDAoEbmFtZRgBIAEoCRIQCgh1c2VybmFtZRgCIAEoCRINCgVlbWFpbBgDIAEoCSJBChVVcGRhdGVQcm9maWxlUmVzcG9uc2USKAoEdXNlchgBIAEoCzIaLndpc2NvbnNpbmF1di5hdXRoLnYxLlVzZXIiRwoVQ2hhbmdlUGFzc3dvcmRSZXF1ZXN0EhgKEGN1cnJlbnRfcGFzc3dvcmQYASABKAkSFAoMbmV3X3Bhc3N3b3JkGAIgASgJIhgKFkNoYW5nZVBhc3N3b3JkUmVzcG9uc2UiKgoWQ29uZmlybVBhc3N3b3JkUmVxdWVzdBIQCghwYXNzd29yZBgBIAEoCSIZChdDb25maXJtUGFzc3dvcmRSZXNwb25zZSIWChRDb25maXJtYXRpb25SZXF1aXJlZCItChtTZW5kVmVyaWZpY2F0aW9uQ29kZVJlcXVlc3QSDgoGcmVzZW5kGAEgASgIIh4KHFNlbmRWZXJpZmljYXRpb25Db2RlUmVzcG9uc2UiIgoSVmVyaWZ5RW1haWxSZXF1ZXN0EgwKBGNvZGUYASABKAkiPwoTVmVyaWZ5RW1haWxSZXNwb25zZRIoCgR1c2VyGAEgASgLMhoud2lzY29uc2luYXV2LmF1dGgudjEuVXNlciIsChtSZXF1ZXN0UGFzc3dvcmRSZXNldFJlcXVlc3QSDQoFbG9naW4YASABKAkiHgocUmVxdWVzdFBhc3N3b3JkUmVzZXRSZXNwb25zZSI0ChVDaGVja1Jlc2V0Q29kZVJlcXVlc3QSDQoFbG9naW4YASABKAkSDAoEY29kZRgCIAEoCSIYChZDaGVja1Jlc2V0Q29kZVJlc3BvbnNlIkkKFFJlc2V0UGFzc3dvcmRSZXF1ZXN0Eg0KBWxvZ2luGAEgASgJEgwKBGNvZGUYAiABKAkSFAoMbmV3X3Bhc3N3b3JkGAMgASgJIkEKFVJlc2V0UGFzc3dvcmRSZXNwb25zZRIoCgR1c2VyGAEgASgLMhoud2lzY29uc2luYXV2LmF1dGgudjEuVXNlciIpChhSZXF1ZXN0U2lnbkluQ29kZVJlcXVlc3QSDQoFbG9naW4YASABKAkiGwoZUmVxdWVzdFNpZ25JbkNvZGVSZXNwb25zZSI0ChVTaWduSW5XaXRoQ29kZVJlcXVlc3QSDQoFbG9naW4YASABKAkSDAoEY29kZRgCIAEoCSJCChZTaWduSW5XaXRoQ29kZVJlc3BvbnNlEigKBHVzZXIYASABKAsyGi53aXNjb25zaW5hdXYuYXV0aC52MS5Vc2VyIioKFEdldFdhaXRpbmdBcHBSZXF1ZXN0EhIKCnJlcXVlc3RfaWQYASABKAkiRgoVR2V0V2FpdGluZ0FwcFJlc3BvbnNlEi0KA2FwcBgBIAEoCzIgLndpc2NvbnNpbmF1di5hdXRoLnYxLkFwcFN1bW1hcnky2wwKC0F1dGhTZXJ2aWNlEmEKCkdldFNlc3Npb24SJy53aXNjb25zaW5hdXYuYXV0aC52MS5HZXRTZXNzaW9uUmVxdWVzdBooLndpc2NvbnNpbmF1di5hdXRoLnYxLkdldFNlc3Npb25SZXNwb25zZSIAElIKBUxvZ2luEiIud2lzY29uc2luYXV2LmF1dGgudjEuTG9naW5SZXF1ZXN0GiMud2lzY29uc2luYXV2LmF1dGgudjEuTG9naW5SZXNwb25zZSIAElsKCFJlZ2lzdGVyEiUud2lzY29uc2luYXV2LmF1dGgudjEuUmVnaXN0ZXJSZXF1ZXN0GiYud2lzY29uc2luYXV2LmF1dGgudjEuUmVnaXN0ZXJSZXNwb25zZSIAElUKBkxvZ291dBIjLndpc2NvbnNpbmF1di5hdXRoLnYxLkxvZ291dFJlcXVlc3QaJC53aXNjb25zaW5hdXYuYXV0aC52MS5Mb2dvdXRSZXNwb25zZSIAEmoKDVVwZGF0ZVByb2ZpbGUSKi53aXNjb25zaW5hdXYuYXV0aC52MS5VcGRhdGVQcm9maWxlUmVxdWVzdBorLndpc2NvbnNpbmF1di5hdXRoLnYxLlVwZGF0ZVByb2ZpbGVSZXNwb25zZSIAEm0KDkNoYW5nZVBhc3N3b3JkEisud2lzY29uc2luYXV2LmF1dGgudjEuQ2hhbmdlUGFzc3dvcmRSZXF1ZXN0Giwud2lzY29uc2luYXV2LmF1dGgudjEuQ2hhbmdlUGFzc3dvcmRSZXNwb25zZSIAEnAKD0NvbmZpcm1QYXNzd29yZBIsLndpc2NvbnNpbmF1di5hdXRoLnYxLkNvbmZpcm1QYXNzd29yZFJlcXVlc3QaLS53aXNjb25zaW5hdXYuYXV0aC52MS5Db25maXJtUGFzc3dvcmRSZXNwb25zZSIAEn8KFFNlbmRWZXJpZmljYXRpb25Db2RlEjEud2lzY29uc2luYXV2LmF1dGgudjEuU2VuZFZlcmlmaWNhdGlvbkNvZGVSZXF1ZXN0GjIud2lzY29uc2luYXV2LmF1dGgudjEuU2VuZFZlcmlmaWNhdGlvbkNvZGVSZXNwb25zZSIAEmQKC1ZlcmlmeUVtYWlsEigud2lzY29uc2luYXV2LmF1dGgudjEuVmVyaWZ5RW1haWxSZXF1ZXN0Gikud2lzY29uc2luYXV2LmF1dGgudjEuVmVyaWZ5RW1haWxSZXNwb25zZSIAEn8KFFJlcXVlc3RQYXNzd29yZFJlc2V0EjEud2lzY29uc2luYXV2LmF1dGgudjEuUmVxdWVzdFBhc3N3b3JkUmVzZXRSZXF1ZXN0GjIud2lzY29uc2luYXV2LmF1dGgudjEuUmVxdWVzdFBhc3N3b3JkUmVzZXRSZXNwb25zZSIAEm0KDkNoZWNrUmVzZXRDb2RlEisud2lzY29uc2luYXV2LmF1dGgudjEuQ2hlY2tSZXNldENvZGVSZXF1ZXN0Giwud2lzY29uc2luYXV2LmF1dGgudjEuQ2hlY2tSZXNldENvZGVSZXNwb25zZSIAEmoKDVJlc2V0UGFzc3dvcmQSKi53aXNjb25zaW5hdXYuYXV0aC52MS5SZXNldFBhc3N3b3JkUmVxdWVzdBorLndpc2NvbnNpbmF1di5hdXRoLnYxLlJlc2V0UGFzc3dvcmRSZXNwb25zZSIAEnYKEVJlcXVlc3RTaWduSW5Db2RlEi4ud2lzY29uc2luYXV2LmF1dGgudjEuUmVxdWVzdFNpZ25JbkNvZGVSZXF1ZXN0Gi8ud2lzY29uc2luYXV2LmF1dGgudjEuUmVxdWVzdFNpZ25JbkNvZGVSZXNwb25zZSIAEm0KDlNpZ25JbldpdGhDb2RlEisud2lzY29uc2luYXV2LmF1dGgudjEuU2lnbkluV2l0aENvZGVSZXF1ZXN0Giwud2lzY29uc2luYXV2LmF1dGgudjEuU2lnbkluV2l0aENvZGVSZXNwb25zZSIAEmoKDUdldFdhaXRpbmdBcHASKi53aXNjb25zaW5hdXYuYXV0aC52MS5HZXRXYWl0aW5nQXBwUmVxdWVzdBorLndpc2NvbnNpbmF1di5hdXRoLnYxLkdldFdhaXRpbmdBcHBSZXNwb25zZSIAQugBChhjb20ud2lzY29uc2luYXV2LmF1dGgudjFCCUF1dGhQcm90b1ABWk9naXRodWIuY29tL1dpc2NvbnNpbi1BVVYvYXV0aC1zaXRlLW1vbm9yZXBvL2FwaS9nZW4vd2lzY29uc2luYXV2L2F1dGgvdjE7YXV0aHYxogIDV0FYqgIUV2lzY29uc2luYXV2LkF1dGguVjHKAhRXaXNjb25zaW5hdXZcQXV0aFxWMeICIFdpc2NvbnNpbmF1dlxBdXRoXFYxXEdQQk1ldGFkYXRh6gIWV2lzY29uc2luYXV2OjpBdXRoOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_wisconsinauv_auth_v1_access, file_wisconsinauv_auth_v1_user]);
 
 /**
  * @generated from message wisconsinauv.auth.v1.GetSessionRequest
@@ -279,7 +279,8 @@ export const UpdateProfileResponseSchema: GenMessage<UpdateProfileResponse> = /*
  */
 export type ChangePasswordRequest = Message<"wisconsinauv.auth.v1.ChangePasswordRequest"> & {
   /**
-   * Required when the account already has a password.
+   * Required when the account already has a password. Setting the first one
+   * needs a recent sign-in instead.
    *
    * @generated from field: string current_password = 1;
    */
@@ -312,6 +313,52 @@ export const ChangePasswordResponseSchema: GenMessage<ChangePasswordResponse> = 
   messageDesc(file_wisconsinauv_auth_v1_auth, 11);
 
 /**
+ * @generated from message wisconsinauv.auth.v1.ConfirmPasswordRequest
+ */
+export type ConfirmPasswordRequest = Message<"wisconsinauv.auth.v1.ConfirmPasswordRequest"> & {
+  /**
+   * @generated from field: string password = 1;
+   */
+  password: string;
+};
+
+/**
+ * Describes the message wisconsinauv.auth.v1.ConfirmPasswordRequest.
+ * Use `create(ConfirmPasswordRequestSchema)` to create a new message.
+ */
+export const ConfirmPasswordRequestSchema: GenMessage<ConfirmPasswordRequest> = /*@__PURE__*/
+  messageDesc(file_wisconsinauv_auth_v1_auth, 12);
+
+/**
+ * @generated from message wisconsinauv.auth.v1.ConfirmPasswordResponse
+ */
+export type ConfirmPasswordResponse = Message<"wisconsinauv.auth.v1.ConfirmPasswordResponse"> & {
+};
+
+/**
+ * Describes the message wisconsinauv.auth.v1.ConfirmPasswordResponse.
+ * Use `create(ConfirmPasswordResponseSchema)` to create a new message.
+ */
+export const ConfirmPasswordResponseSchema: GenMessage<ConfirmPasswordResponse> = /*@__PURE__*/
+  messageDesc(file_wisconsinauv_auth_v1_auth, 13);
+
+/**
+ * ConfirmationRequired is the detail of an error from a change that works once
+ * the caller confirms their password or signs in again.
+ *
+ * @generated from message wisconsinauv.auth.v1.ConfirmationRequired
+ */
+export type ConfirmationRequired = Message<"wisconsinauv.auth.v1.ConfirmationRequired"> & {
+};
+
+/**
+ * Describes the message wisconsinauv.auth.v1.ConfirmationRequired.
+ * Use `create(ConfirmationRequiredSchema)` to create a new message.
+ */
+export const ConfirmationRequiredSchema: GenMessage<ConfirmationRequired> = /*@__PURE__*/
+  messageDesc(file_wisconsinauv_auth_v1_auth, 14);
+
+/**
  * @generated from message wisconsinauv.auth.v1.SendVerificationCodeRequest
  */
 export type SendVerificationCodeRequest = Message<"wisconsinauv.auth.v1.SendVerificationCodeRequest"> & {
@@ -329,7 +376,7 @@ export type SendVerificationCodeRequest = Message<"wisconsinauv.auth.v1.SendVeri
  * Use `create(SendVerificationCodeRequestSchema)` to create a new message.
  */
 export const SendVerificationCodeRequestSchema: GenMessage<SendVerificationCodeRequest> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_auth, 12);
+  messageDesc(file_wisconsinauv_auth_v1_auth, 15);
 
 /**
  * @generated from message wisconsinauv.auth.v1.SendVerificationCodeResponse
@@ -342,7 +389,7 @@ export type SendVerificationCodeResponse = Message<"wisconsinauv.auth.v1.SendVer
  * Use `create(SendVerificationCodeResponseSchema)` to create a new message.
  */
 export const SendVerificationCodeResponseSchema: GenMessage<SendVerificationCodeResponse> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_auth, 13);
+  messageDesc(file_wisconsinauv_auth_v1_auth, 16);
 
 /**
  * @generated from message wisconsinauv.auth.v1.VerifyEmailRequest
@@ -359,7 +406,7 @@ export type VerifyEmailRequest = Message<"wisconsinauv.auth.v1.VerifyEmailReques
  * Use `create(VerifyEmailRequestSchema)` to create a new message.
  */
 export const VerifyEmailRequestSchema: GenMessage<VerifyEmailRequest> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_auth, 14);
+  messageDesc(file_wisconsinauv_auth_v1_auth, 17);
 
 /**
  * @generated from message wisconsinauv.auth.v1.VerifyEmailResponse
@@ -376,7 +423,7 @@ export type VerifyEmailResponse = Message<"wisconsinauv.auth.v1.VerifyEmailRespo
  * Use `create(VerifyEmailResponseSchema)` to create a new message.
  */
 export const VerifyEmailResponseSchema: GenMessage<VerifyEmailResponse> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_auth, 15);
+  messageDesc(file_wisconsinauv_auth_v1_auth, 18);
 
 /**
  * @generated from message wisconsinauv.auth.v1.RequestPasswordResetRequest
@@ -395,7 +442,7 @@ export type RequestPasswordResetRequest = Message<"wisconsinauv.auth.v1.RequestP
  * Use `create(RequestPasswordResetRequestSchema)` to create a new message.
  */
 export const RequestPasswordResetRequestSchema: GenMessage<RequestPasswordResetRequest> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_auth, 16);
+  messageDesc(file_wisconsinauv_auth_v1_auth, 19);
 
 /**
  * @generated from message wisconsinauv.auth.v1.RequestPasswordResetResponse
@@ -408,7 +455,7 @@ export type RequestPasswordResetResponse = Message<"wisconsinauv.auth.v1.Request
  * Use `create(RequestPasswordResetResponseSchema)` to create a new message.
  */
 export const RequestPasswordResetResponseSchema: GenMessage<RequestPasswordResetResponse> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_auth, 17);
+  messageDesc(file_wisconsinauv_auth_v1_auth, 20);
 
 /**
  * @generated from message wisconsinauv.auth.v1.CheckResetCodeRequest
@@ -430,7 +477,7 @@ export type CheckResetCodeRequest = Message<"wisconsinauv.auth.v1.CheckResetCode
  * Use `create(CheckResetCodeRequestSchema)` to create a new message.
  */
 export const CheckResetCodeRequestSchema: GenMessage<CheckResetCodeRequest> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_auth, 18);
+  messageDesc(file_wisconsinauv_auth_v1_auth, 21);
 
 /**
  * @generated from message wisconsinauv.auth.v1.CheckResetCodeResponse
@@ -443,7 +490,7 @@ export type CheckResetCodeResponse = Message<"wisconsinauv.auth.v1.CheckResetCod
  * Use `create(CheckResetCodeResponseSchema)` to create a new message.
  */
 export const CheckResetCodeResponseSchema: GenMessage<CheckResetCodeResponse> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_auth, 19);
+  messageDesc(file_wisconsinauv_auth_v1_auth, 22);
 
 /**
  * @generated from message wisconsinauv.auth.v1.ResetPasswordRequest
@@ -470,7 +517,7 @@ export type ResetPasswordRequest = Message<"wisconsinauv.auth.v1.ResetPasswordRe
  * Use `create(ResetPasswordRequestSchema)` to create a new message.
  */
 export const ResetPasswordRequestSchema: GenMessage<ResetPasswordRequest> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_auth, 20);
+  messageDesc(file_wisconsinauv_auth_v1_auth, 23);
 
 /**
  * @generated from message wisconsinauv.auth.v1.ResetPasswordResponse
@@ -487,7 +534,7 @@ export type ResetPasswordResponse = Message<"wisconsinauv.auth.v1.ResetPasswordR
  * Use `create(ResetPasswordResponseSchema)` to create a new message.
  */
 export const ResetPasswordResponseSchema: GenMessage<ResetPasswordResponse> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_auth, 21);
+  messageDesc(file_wisconsinauv_auth_v1_auth, 24);
 
 /**
  * @generated from message wisconsinauv.auth.v1.RequestSignInCodeRequest
@@ -506,7 +553,7 @@ export type RequestSignInCodeRequest = Message<"wisconsinauv.auth.v1.RequestSign
  * Use `create(RequestSignInCodeRequestSchema)` to create a new message.
  */
 export const RequestSignInCodeRequestSchema: GenMessage<RequestSignInCodeRequest> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_auth, 22);
+  messageDesc(file_wisconsinauv_auth_v1_auth, 25);
 
 /**
  * @generated from message wisconsinauv.auth.v1.RequestSignInCodeResponse
@@ -519,7 +566,7 @@ export type RequestSignInCodeResponse = Message<"wisconsinauv.auth.v1.RequestSig
  * Use `create(RequestSignInCodeResponseSchema)` to create a new message.
  */
 export const RequestSignInCodeResponseSchema: GenMessage<RequestSignInCodeResponse> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_auth, 23);
+  messageDesc(file_wisconsinauv_auth_v1_auth, 26);
 
 /**
  * @generated from message wisconsinauv.auth.v1.SignInWithCodeRequest
@@ -541,7 +588,7 @@ export type SignInWithCodeRequest = Message<"wisconsinauv.auth.v1.SignInWithCode
  * Use `create(SignInWithCodeRequestSchema)` to create a new message.
  */
 export const SignInWithCodeRequestSchema: GenMessage<SignInWithCodeRequest> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_auth, 24);
+  messageDesc(file_wisconsinauv_auth_v1_auth, 27);
 
 /**
  * @generated from message wisconsinauv.auth.v1.SignInWithCodeResponse
@@ -558,7 +605,7 @@ export type SignInWithCodeResponse = Message<"wisconsinauv.auth.v1.SignInWithCod
  * Use `create(SignInWithCodeResponseSchema)` to create a new message.
  */
 export const SignInWithCodeResponseSchema: GenMessage<SignInWithCodeResponse> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_auth, 25);
+  messageDesc(file_wisconsinauv_auth_v1_auth, 28);
 
 /**
  * @generated from message wisconsinauv.auth.v1.GetWaitingAppRequest
@@ -577,7 +624,7 @@ export type GetWaitingAppRequest = Message<"wisconsinauv.auth.v1.GetWaitingAppRe
  * Use `create(GetWaitingAppRequestSchema)` to create a new message.
  */
 export const GetWaitingAppRequestSchema: GenMessage<GetWaitingAppRequest> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_auth, 26);
+  messageDesc(file_wisconsinauv_auth_v1_auth, 29);
 
 /**
  * @generated from message wisconsinauv.auth.v1.GetWaitingAppResponse
@@ -594,7 +641,7 @@ export type GetWaitingAppResponse = Message<"wisconsinauv.auth.v1.GetWaitingAppR
  * Use `create(GetWaitingAppResponseSchema)` to create a new message.
  */
 export const GetWaitingAppResponseSchema: GenMessage<GetWaitingAppResponse> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_auth, 27);
+  messageDesc(file_wisconsinauv_auth_v1_auth, 30);
 
 /**
  * AuthService signs users in with a session cookie. Slack sign-in is a
@@ -660,6 +707,17 @@ export const AuthService: GenService<{
     methodKind: "unary";
     input: typeof ChangePasswordRequestSchema;
     output: typeof ChangePasswordResponseSchema;
+  },
+  /**
+   * ConfirmPassword proves who the caller is, which sensitive changes need to
+   * have happened in the last few minutes. Signing in counts too.
+   *
+   * @generated from rpc wisconsinauv.auth.v1.AuthService.ConfirmPassword
+   */
+  confirmPassword: {
+    methodKind: "unary";
+    input: typeof ConfirmPasswordRequestSchema;
+    output: typeof ConfirmPasswordResponseSchema;
   },
   /**
    * SendVerificationCode emails a code to the caller's pending email, or to

@@ -219,8 +219,7 @@ func (s *Service) SetGroupAccess(ctx context.Context, req *authv1.SetGroupAccess
 	return &authv1.SetGroupAccessResponse{}, nil
 }
 
-// change runs fn in a transaction with the app locked, and undoes it if the
-// caller would stop being an admin.
+// change runs fn in a transaction with the app locked.
 func (s *Service) change(ctx context.Context, appID string, fn func(q *db.Queries, app db.App) error) error {
 	id, err := rpc.ParseID(appID, "app")
 	if err != nil {
@@ -231,12 +230,6 @@ func (s *Service) change(ctx context.Context, appID string, fn func(q *db.Querie
 		if err != nil {
 			return rpc.DBError(err, "app")
 		}
-		if err := fn(q, app); err != nil {
-			return err
-		}
-		if err := q.EndLostAppSessions(ctx); err != nil {
-			return rpc.Internal(err, "sign people out")
-		}
-		return KeepAdmin(ctx, q)
+		return Guard(ctx, q, func() error { return fn(q, app) })
 	})
 }

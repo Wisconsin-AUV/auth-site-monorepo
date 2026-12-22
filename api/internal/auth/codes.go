@@ -133,7 +133,7 @@ func (s *Service) sendCode(ctx context.Context, q *db.Queries, u db.User, to, pu
 		Minutes:  int(codeTTL.Minutes()),
 		Device:   from.device,
 		IP:       from.ip,
-		Time:     from.at.Format("2 January 2006, 15:04 UTC"),
+		Time:     from.at.Format(email.TimeFormat),
 		Team:     s.opts().TeamName,
 		Year:     from.at.Year(),
 		Email:    to,
@@ -248,6 +248,9 @@ func (s *Service) VerifyEmail(ctx context.Context, req *authv1.VerifyEmailReques
 	if err := tx.Commit(ctx); err != nil {
 		return nil, rpc.Internal(err, "commit")
 	}
+	if user.Email != sess.User.Email {
+		s.notifyEmail(ctx, sess.User, user)
+	}
 	return &authv1.VerifyEmailResponse{User: out}, nil
 }
 
@@ -285,6 +288,7 @@ func (s *Service) ResetPassword(ctx context.Context, req *authv1.ResetPasswordRe
 		return nil, err
 	}
 	setCookie(ctx, s.opts().Cookies.LastLogin(MethodPassword))
+	s.notifyPassword(ctx, user.GetEmail(), user.GetUsername())
 	return &authv1.ResetPasswordResponse{User: user}, nil
 }
 

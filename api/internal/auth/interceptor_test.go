@@ -130,7 +130,7 @@ func TestOnlyThesePoliciesAreBelowAdmin(t *testing.T) {
 			if strings.HasPrefix(procedure, "/"+authv1connect.AuthServiceName+"/") {
 				continue
 			}
-			if below := need != admin; below != want[procedure] {
+			if below := need > admin; below != want[procedure] {
 				t.Errorf("%s: open to non-admins = %v, want %v", procedure, below, want[procedure])
 			}
 		}
@@ -141,7 +141,7 @@ func TestOnlyThesePoliciesAreBelowAdmin(t *testing.T) {
 // anything as an admin with it, and nobody can start one on the account site.
 func TestSitesOnlyServeTheirOwnProcedures(t *testing.T) {
 	for procedure, need := range policies[SignInSite] {
-		if need == admin || need == signedIn {
+		if need <= signedIn {
 			t.Errorf("%s is on the sign-in site", procedure)
 		}
 	}

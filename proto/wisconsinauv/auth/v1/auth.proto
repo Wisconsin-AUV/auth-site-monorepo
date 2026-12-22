@@ -21,6 +21,9 @@ service AuthService {
   rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse) {}
   // ChangePassword signs out every other session.
   rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse) {}
+  // ConfirmPassword proves who the caller is, which sensitive changes need to
+  // have happened in the last few minutes. Signing in counts too.
+  rpc ConfirmPassword(ConfirmPasswordRequest) returns (ConfirmPasswordResponse) {}
   // SendVerificationCode emails a code to the caller's pending email, or to
   // their email while it is unverified.
   rpc SendVerificationCode(SendVerificationCodeRequest) returns (SendVerificationCodeResponse) {}
@@ -101,12 +104,23 @@ message UpdateProfileResponse {
 }
 
 message ChangePasswordRequest {
-  // Required when the account already has a password.
+  // Required when the account already has a password. Setting the first one
+  // needs a recent sign-in instead.
   string current_password = 1;
   string new_password = 2;
 }
 
 message ChangePasswordResponse {}
+
+message ConfirmPasswordRequest {
+  string password = 1;
+}
+
+message ConfirmPasswordResponse {}
+
+// ConfirmationRequired is the detail of an error from a change that works once
+// the caller confirms their password or signs in again.
+message ConfirmationRequired {}
 
 message SendVerificationCodeRequest {
   // Replace a code that is still valid. Otherwise one is only sent when

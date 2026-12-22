@@ -40,7 +40,12 @@ type Session struct {
 	// SignedInAt is when they last proved who they are, not when the session
 	// was last used.
 	SignedInAt time.Time
-	Method     string
+	// ConfirmedAt is when they last typed their password on the account site,
+	// or zero.
+	ConfirmedAt time.Time
+	Method      string
+	// idHash is what the account site stores this browser under.
+	idHash []byte
 }
 
 type sessionKey struct{}
@@ -49,10 +54,10 @@ func withSession(ctx context.Context, s Session) context.Context {
 	return context.WithValue(ctx, sessionKey{}, s)
 }
 
-// WithUser runs a call as the user without a session, for tests that call
+// WithUser runs a call as the user, just signed in, for tests that call
 // services directly.
 func WithUser(ctx context.Context, u db.User) context.Context {
-	return withSession(ctx, Session{User: u})
+	return withSession(ctx, Session{User: u, SignedInAt: time.Now()})
 }
 
 // WithSession runs a call in a session, and WithClientIP from an address, for
@@ -113,7 +118,13 @@ func LookupSessions(q *db.Queries) SessionLookup {
 				return Session{}, err
 			}
 			return Session{
-				ID: row.ID, User: row.User, Admin: row.Admin, SignedInAt: row.SignedInAt.Time, Method: row.Method,
+				ID:          row.ID,
+				User:        row.User,
+				Admin:       row.Admin,
+				SignedInAt:  row.SignedInAt.Time,
+				ConfirmedAt: row.ConfirmedAt.Time,
+				Method:      row.Method,
+				idHash:      tokenHash,
 			}, nil
 		}
 		row, err := q.LookupSession(ctx, db.LookupSessionParams{TokenHash: tokenHash, Ip: ClientIP(ctx)})

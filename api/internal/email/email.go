@@ -57,6 +57,30 @@ func SignInCode(to string, c Code) (Message, error) {
 	return render(to, c.Code+" is your Wisconsin AUV sign-in code", "sign-in-code", c)
 }
 
+// TimeFormat is how emails write a time, which must be in UTC.
+const TimeFormat = "2 January 2006, 15:04 UTC"
+
+// Notice fills in the templates that tell someone their account changed.
+type Notice struct {
+	Username string
+	// By reads like "from 128.104.24.71 (Firefox on macOS)" or "by an admin".
+	By   string
+	Time string
+	// NewEmail is only for EmailChanged, and ResetURL only for PasswordChanged.
+	NewEmail string
+	ResetURL string
+	Team     string
+	Year     int
+}
+
+func PasswordChanged(to string, n Notice) (Message, error) {
+	return render(to, "Your Wisconsin AUV password was changed", "password-changed", n)
+}
+
+func EmailChanged(to string, n Notice) (Message, error) {
+	return render(to, "Your Wisconsin AUV email was changed", "email-changed", n)
+}
+
 // Test fills in the template for an email an admin sends to check email works.
 type Test struct {
 	Username string

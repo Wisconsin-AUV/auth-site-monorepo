@@ -1,0 +1,10 @@
+Your email was changed
+
+The email for your Wisconsin AUV account, @{{.Username}}, was changed to {{.NewEmail}} {{.By}} at {{.Time}}.
+
+If you expected this, there's nothing to do.
+
+Didn't expect this?
+Tell an admin right away, and change your password if you're still signed in. Password reset codes go to the new address now.
+
+© {{.Year}} {{.Team}}

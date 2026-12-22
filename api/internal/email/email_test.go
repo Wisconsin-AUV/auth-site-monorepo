@@ -44,6 +44,32 @@ func TestTemplatesFillEveryField(t *testing.T) {
 	}
 }
 
+func TestNoticesFillEveryField(t *testing.T) {
+	n := Notice{
+		Username: "wemby", By: "from 128.104.24.71 (Firefox on macOS)", Time: "14 October 2026, 05:04 UTC",
+		NewEmail: "giddey@wisc.edu", ResetURL: "https://auth.example.com/reset-password", Team: "Wisconsin AUV", Year: 2026,
+	}
+	for _, tt := range []struct {
+		build func(string, Notice) (Message, error)
+		own   string
+	}{
+		{PasswordChanged, n.ResetURL},
+		{EmailChanged, n.NewEmail},
+	} {
+		m, err := tt.build("wemby@wisc.edu", n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, body := range []string{m.HTML, m.Text} {
+			for _, want := range []string{n.Username, n.By, n.Time, tt.own} {
+				if !strings.Contains(body, want) {
+					t.Errorf("%q: missing %q", m.Subject, want)
+				}
+			}
+		}
+	}
+}
+
 // html/template replaces a URL it doesn't trust in an href, which would leave
 // the invite button going nowhere.
 func TestInviteLinksToTheInvite(t *testing.T) {
