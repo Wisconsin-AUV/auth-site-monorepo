@@ -5,8 +5,10 @@ import { useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { CheckList } from '@/components/CheckList'
 import { CopyButton } from '@/components/CopyButton'
+import { EmailsField } from '@/components/EmailsField'
 import { SegmentedTabs } from '@/components/SegmentedTabs'
 import { When } from '@/components/When'
+import { useEmailList } from '@/components/useEmailList'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge, type BadgeColor } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -35,7 +37,6 @@ import {
   TableRow,
 } from '@/components/ui/Table'
 import { Text } from '@/components/ui/Text'
-import { Textarea } from '@/components/ui/Textarea'
 import { GroupService } from '@/gen/wisconsinauv/auth/v1/group_pb'
 import {
   InviteService,
@@ -47,6 +48,7 @@ import {
 import type { Profile } from '@/gen/wisconsinauv/auth/v1/user_pb'
 import { useSession } from '@/lib/auth'
 import { flash } from '@/lib/flash'
+import { plural } from '@/lib/format'
 import { invalidateService } from '@/lib/queryClient'
 
 const tableClass = 'mt-6 [--gutter:--spacing(6)] lg:[--gutter:--spacing(10)]'
@@ -93,42 +95,109 @@ function Empty({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
+// One email is sent per invite, so a longer list would take minutes.
+const maxInvites = 100
+
+function CreatedInvites({
+  created,
+  onClose,
+}: {
+  created: CreateInviteResponse[]
+  onClose: () => void
+}) {
+  const [first] = created
+  return (
+    <>
+      <DialogTitle>
+        {created.length > 1
+          ? `${created.length} invites sent`
+          : first?.invite?.email
+            ? 'Invite sent'
+            : 'Invite link'}
+      </DialogTitle>
+      <DialogBody>
+        {created.length > 1 ? (
+          <>
+            <Text>Each link is shown once, in case someone doesn’t get their email.</Text>
+            <ul className="mt-4 divide-y divide-zinc-950/5 dark:divide-white/5">
+              {created.map(({ invite, url }) => (
+                <li key={url} className="flex items-center justify-between gap-4 py-2">
+                  <span className="min-w-0 truncate text-sm/6 text-zinc-950 dark:text-white">
+                    {invite?.email}
+                  </span>
+                  <CopyButton text={url} label={`link for ${invite?.email}`} />
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          first && (
+            <Field>
+              <Label>Link</Label>
+              <Description>Shown once.</Description>
+              <div className="mt-3 flex gap-2">
+                <Input readOnly value={first.url} onFocus={(e) => e.target.select()} />
+                <CopyButton text={first.url} label="link" />
+              </div>
+            </Field>
+          )
+        )}
+      </DialogBody>
+      <DialogActions>
+        <Button onClick={onClose}>Done</Button>
+      </DialogActions>
+    </>
+  )
+}
+
 function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const canEmail = useSession().data?.emailCodesEnabled ?? false
   const groups = useQuery(GroupService.method.listGroups, {}, { enabled: open })
-  const blank = { groupIds: [] as string[], maxUses: 1, hours: 24 * 7, note: '', email: '' }
+  const blank = { groupIds: [] as string[], maxUses: 1, hours: 24 * 7, note: '' }
   const [form, setForm] = useState(blank)
-  const [created, setCreated] = useState<CreateInviteResponse | null>(null)
-  const create = useMutation(InviteService.method.createInvite, {
-    onSuccess: async (res) => {
-      setCreated(res)
-      await invalidateService(InviteService)
-    },
-  })
+  const emails = useEmailList(maxInvites)
+  const [created, setCreated] = useState<CreateInviteResponse[]>([])
+  const [sending, setSending] = useState<{ total: number } | null>(null)
+  const create = useMutation(InviteService.method.createInvite)
+
+  const submit = async () => {
+    const to = emails.submit()
+    if (!to) return
+    setSending({ total: created.length + Math.max(to.length, 1) })
+    try {
+      // One at a time, so a failure leaves the unsent emails in the box to retry
+      // and nobody is invited twice.
+      for (const email of to.length > 0 ? to : ['']) {
+        const res = await create.mutateAsync({
+          groupIds: form.groupIds,
+          maxUses: form.maxUses,
+          expiresInHours: form.hours,
+          note: form.note,
+          email,
+        })
+        setCreated((c) => [...c, res])
+        emails.remove([email])
+      }
+    } catch {
+      // create.error is shown in the form.
+    }
+    setSending(null)
+    await invalidateService(InviteService)
+  }
   const close = () => {
+    // Closing would hide which emails were sent.
+    if (sending) return
     onClose()
     create.reset()
-    setCreated(null)
+    setCreated([])
     setForm(blank)
+    emails.clear()
   }
 
-  if (created) {
+  if (created.length > 0 && !sending && emails.all.length === 0) {
     return (
       <Dialog open={open} onClose={close} size="lg">
-        <DialogTitle>{created.invite?.email ? `Invite sent` : 'Invite link'}</DialogTitle>
-        <DialogBody>
-          <Field>
-            <Label>Link</Label>
-            <Description>Shown once.</Description>
-            <div className="mt-3 flex gap-2">
-              <Input readOnly value={created.url} onFocus={(e) => e.target.select()} />
-              <CopyButton text={created.url} label="link" />
-            </div>
-          </Field>
-        </DialogBody>
-        <DialogActions>
-          <Button onClick={close}>Done</Button>
-        </DialogActions>
+        <CreatedInvites created={created} onClose={close} />
       </Dialog>
     )
   }
@@ -138,13 +207,7 @@ function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          create.mutate({
-            groupIds: form.groupIds,
-            maxUses: form.maxUses,
-            expiresInHours: form.hours,
-            note: form.note,
-            email: form.email,
-          })
+          void submit()
         }}
       >
         <DialogTitle>New invite</DialogTitle>
@@ -152,7 +215,7 @@ function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void
           <FieldGroup>
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
               <Field>
-                <Label>Uses</Label>
+                <Label>{emails.all.length > 1 ? 'Uses per link' : 'Uses'}</Label>
                 <Input
                   type="number"
                   min={1}
@@ -185,16 +248,14 @@ function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void
                 onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
               />
             </Field>
-            <Field disabled={!canEmail}>
-              <Label>Email the link to</Label>
-              {!canEmail && <Description>Email is off.</Description>}
-              <Input
-                type="email"
-                value={form.email}
-                placeholder="Optional"
-                onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-              />
-            </Field>
+            <EmailsField
+              label="Email the link to"
+              description={
+                canEmail ? 'Optional. Each person gets their own link.' : 'Email is off.'
+              }
+              emails={emails}
+              disabled={!canEmail || sending !== null}
+            />
             {groups.error ? (
               <QueryError title="Could not load groups" error={groups.error} />
             ) : (
@@ -210,15 +271,28 @@ function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void
                 />
               )
             )}
-            <FormError error={create.error} />
+            <FormError
+              title={
+                created.length > 0
+                  ? `${plural(created.length, 'invite was', 'invites were')} sent, but not the rest`
+                  : undefined
+              }
+              error={create.error}
+            />
           </FieldGroup>
         </DialogBody>
         <DialogActions>
-          <Button plain onClick={close}>
+          <Button plain onClick={close} disabled={sending !== null}>
             Cancel
           </Button>
-          <Button type="submit" disabled={create.isPending}>
-            {form.email ? 'Create and send' : 'Create link'}
+          <Button type="submit" disabled={sending !== null}>
+            {sending && sending.total > 1
+              ? `Sending ${created.length + 1} of ${sending.total}…`
+              : emails.all.length > 1
+                ? `Send ${emails.all.length} invites`
+                : emails.all.length === 1
+                  ? 'Create and send'
+                  : 'Create link'}
           </Button>
         </DialogActions>
       </form>
@@ -351,12 +425,11 @@ function InvitesTable({ invites }: { invites: Invite[] }) {
   )
 }
 
-function parseEmails(text: string) {
-  return text.split(/[\s,;]+/).filter(Boolean)
-}
+// The server's limit.
+const maxApprovals = 200
 
 function ApproveForm({ onClose }: { onClose: () => void }) {
-  const [text, setText] = useState('')
+  const emails = useEmailList(maxApprovals)
   const add = useMutation(InviteService.method.addApprovedEmails, {
     onSuccess: async (res) => {
       await invalidateService(InviteService)
@@ -368,28 +441,24 @@ function ApproveForm({ onClose }: { onClose: () => void }) {
       onClose()
     },
   })
-  const emails = parseEmails(text)
 
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        add.mutate({ emails })
+        const list = emails.submit()
+        if (list) add.mutate({ emails: list })
       }}
     >
       <DialogTitle>Approve emails</DialogTitle>
       <DialogBody>
         <FieldGroup>
-          <Field>
-            <Label>Emails</Label>
-            <Description>Separate them with commas, spaces, or new lines.</Description>
-            <Textarea
-              rows={5}
-              placeholder="wemby@wisc.edu, …"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
-          </Field>
+          <EmailsField
+            label="Emails"
+            description="Type them, or paste a list from a spreadsheet or your mail app."
+            emails={emails}
+            tall
+          />
           <FormError error={add.error} />
         </FieldGroup>
       </DialogBody>
@@ -397,8 +466,8 @@ function ApproveForm({ onClose }: { onClose: () => void }) {
         <Button plain onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" disabled={emails.length === 0 || add.isPending}>
-          {emails.length > 1 ? `Approve ${emails.length} emails` : 'Approve'}
+        <Button type="submit" disabled={emails.all.length === 0 || add.isPending}>
+          {emails.all.length > 1 ? `Approve ${emails.all.length} emails` : 'Approve'}
         </Button>
       </DialogActions>
     </form>

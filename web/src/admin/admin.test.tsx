@@ -46,6 +46,7 @@ function setup({
     setUserAccess: vi.fn(),
     setGroupAccess: vi.fn(),
     createInvite: vi.fn(),
+    sendInvite: vi.fn(),
     addApprovedEmails: vi.fn(),
     setAppRoles: vi.fn(),
     replaceSigningKeys: vi.fn(),
@@ -57,6 +58,7 @@ function setup({
         user: { ...cooper, admin: true, emailVerified: true },
         authUrl: 'https://auth.test',
         idUrl: window.location.origin,
+        emailCodesEnabled: true,
       }),
     })
     service(UserService, { listUsers: () => ({ users: [{ ...cooper, admin: true }, giddey] }) })
@@ -81,7 +83,11 @@ function setup({
       },
       createInvite: (req) => {
         calls.createInvite(req.groupIds)
-        return { url: 'https://auth.test/register?invite=1' }
+        if (req.email) calls.sendInvite(req.email)
+        return {
+          invite: { email: req.email },
+          url: `https://auth.test/register?invite=${req.email || 1}`,
+        }
       },
     })
     service(AppService, {
@@ -290,21 +296,48 @@ describe('admin', () => {
     await waitFor(() => expect(createInvite).toHaveBeenCalledWith(['leads']))
   })
 
-  it('approves emails separated by commas or new lines', async () => {
-    await router.navigate('/admin/invites')
+  it('approves a pasted list once its typos are fixed', async () => {
+    await router.navigate('/admin/invites?tab=emails')
     const { addApprovedEmails } = setup()
-    fireEvent.click(await screen.findByRole('button', { name: 'Approved emails' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Approve emails' }))
-    fireEvent.change(await screen.findByRole('textbox', { name: 'Emails' }), {
-      target: { value: 'flagg@wisc.edu, giddey@wisc.edu\nwemby@wisc.edu' },
+    const box = await screen.findByRole('textbox', { name: 'Emails' })
+    fireEvent.paste(box, {
+      clipboardData: {
+        getData: () => 'Cooper Flagg <flagg@wisc.edu>\ngiddey@wisc\nflagg@wisc.edu',
+      },
     })
-    click('button', 'Approve 3 emails')
+    click('button', 'Approve 2 emails')
+    expect(addApprovedEmails).not.toHaveBeenCalled()
+    click('button', 'Edit giddey@wisc')
+    expect(box).toHaveValue('giddey@wisc')
+    fireEvent.change(box, { target: { value: 'giddey@wisc.edu' } })
+    click('button', 'Approve 2 emails')
     await waitFor(() =>
-      expect(addApprovedEmails).toHaveBeenCalledWith([
-        'flagg@wisc.edu',
-        'giddey@wisc.edu',
-        'wemby@wisc.edu',
-      ]),
+      expect(addApprovedEmails).toHaveBeenCalledWith(['flagg@wisc.edu', 'giddey@wisc.edu']),
     )
+  })
+
+  it('emails each person their own invite and keeps the unsent ones to retry', async () => {
+    await router.navigate('/admin/invites')
+    const { sendInvite } = setup()
+    sendInvite
+      .mockImplementationOnce(() => {})
+      .mockImplementationOnce(() => {
+        throw new ConnectError('could not send the email', Code.Aborted)
+      })
+    fireEvent.click(await screen.findByRole('button', { name: 'New invite' }))
+    const box = await screen.findByRole('textbox', { name: 'Email the link to' })
+    await waitFor(() => expect(box).toBeEnabled())
+    fireEvent.change(box, { target: { value: 'flagg@wisc.edu, giddey@wisc.edu, ' } })
+    click('button', 'Send 2 invites')
+    expect(await screen.findByText('1 invite was sent, but not the rest')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Remove flagg@wisc.edu' })).toBeNull()
+    click('button', 'Create and send')
+    expect(await screen.findByText('2 invites sent')).toBeVisible()
+    expect(sendInvite.mock.calls.flat()).toEqual([
+      'flagg@wisc.edu',
+      'giddey@wisc.edu',
+      'giddey@wisc.edu',
+    ])
   })
 })
