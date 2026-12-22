@@ -1,13 +1,13 @@
 import { ConnectError } from '@connectrpc/connect'
 import { useMutation } from '@connectrpc/connect-query'
-import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { CODE_LENGTH, CodeInput } from '@/components/auth/CodeInput'
 import { ResendCode } from '@/components/auth/ResendCode'
 import { useCodeSubmit } from '@/components/auth/useCodeSubmit'
+import { Swap } from '@/components/auth/Swap'
 import { useStep } from '@/components/auth/useStep'
-import { atLeastContinue, swapStep } from '@/components/auth/motion'
+import { atLeastContinue } from '@/components/auth/motion'
 import { BigLink } from '@/components/auth/BigLink'
 import { PasswordInput } from '@/components/PasswordInput'
 import { Button } from '@/components/ui/Button'
@@ -135,77 +135,86 @@ export function ResetPasswordPage() {
 
   if (step === 'request') {
     return (
+      <Swap step={step}>
+        <PageContentBlock title="Reset password · Wisconsin AUV Auth" width="w-full max-w-sm">
+          <form
+            className="grid grid-cols-1 gap-6"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void sendCode()
+            }}
+          >
+            <Heading className="mb-2 text-center text-balance">Reset your password</Heading>
+            <FormError title="We couldn’t send a code" error={request.error} />
+            <Field>
+              <Label>Username or email</Label>
+              <Input
+                ref={loginRef}
+                name="username"
+                value={login}
+                onChange={(e) => setLogin(e.target.value)}
+                autoComplete="username"
+                required
+              />
+            </Field>
+            <Button type="submit" className="w-full" disabled={sending}>
+              <Spinning when={sending} label="Sending code">
+                Send code
+              </Spinning>
+            </Button>
+            {signInLink}
+          </form>
+        </PageContentBlock>
+      </Swap>
+    )
+  }
+
+  return (
+    <Swap step={step}>
       <PageContentBlock title="Reset password · Wisconsin AUV Auth" width="w-full max-w-sm">
         <form
           className="grid grid-cols-1 gap-6"
           onSubmit={(e) => {
             e.preventDefault()
-            void sendCode()
+            if (step === 'code') void entry.submit()
+            else void resetPassword()
           }}
         >
-          <Heading className="mb-2 text-center text-balance">Reset your password</Heading>
-          <FormError title="We couldn’t send a code" error={request.error} />
-          <Field>
-            <Label>Username or email</Label>
-            <Input
-              ref={loginRef}
-              name="username"
-              value={login}
-              onChange={(e) => setLogin(e.target.value)}
-              autoComplete="username"
-              required
-            />
-          </Field>
-          <Button type="submit" className="w-full" disabled={sending}>
-            <Spinning when={sending} label="Sending code">
-              Send code
-            </Spinning>
-          </Button>
-          {signInLink}
-        </form>
-      </PageContentBlock>
-    )
-  }
-
-  return (
-    <PageContentBlock title="Reset password · Wisconsin AUV Auth" width="w-full max-w-sm">
-      <form
-        className="grid grid-cols-1 gap-6"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (step === 'code') void entry.submit()
-          else void resetPassword()
-        }}
-      >
-        <div className="mb-2 space-y-2 text-center">
-          <Heading>Reset your password</Heading>
-          <Text className="text-pretty break-words">
-            {step === 'code' ? (
-              <>
-                If <Strong>{login}</Strong> has an account, we emailed it a code. It works for 10
-                minutes.
-              </>
-            ) : (
-              <>
-                Choose a new password for <Strong>{login}</Strong>.
-              </>
-            )}
-          </Text>
-        </div>
-        <FormError
-          title={
-            reset.error
-              ? 'We couldn’t reset your password'
-              : checkCode.error
-                ? 'We couldn’t accept that code'
-                : 'We couldn’t send a new code'
-          }
-          error={reset.error ?? checkCode.error ?? resend.error}
-        />
-        <input type="text" name="username" autoComplete="username" value={login} readOnly hidden />
-        <AnimatePresence initial={false}>
+          <div className="mb-2 space-y-2 text-center">
+            <Heading>Reset your password</Heading>
+            <Text className="text-pretty break-words">
+              {step === 'code' ? (
+                <>
+                  If <Strong>{login}</Strong> has an account, we emailed it a code. It works for 10
+                  minutes.
+                </>
+              ) : (
+                <>
+                  Choose a new password for <Strong>{login}</Strong>.
+                </>
+              )}
+            </Text>
+          </div>
+          <FormError
+            title={
+              reset.error
+                ? 'We couldn’t reset your password'
+                : checkCode.error
+                  ? 'We couldn’t accept that code'
+                  : 'We couldn’t send a new code'
+            }
+            error={reset.error ?? checkCode.error ?? resend.error}
+          />
+          <input
+            type="text"
+            name="username"
+            autoComplete="username"
+            value={login}
+            readOnly
+            hidden
+          />
           {step === 'code' ? (
-            <motion.div key="code" {...swapStep} className="grid grid-cols-1 gap-6">
+            <>
               <Field>
                 <Label>Code</Label>
                 <CodeInput
@@ -241,9 +250,9 @@ export function ResetPasswordPage() {
                   Change account
                 </TextButton>
               </div>
-            </motion.div>
+            </>
           ) : (
-            <motion.div key="password" {...swapStep} className="grid grid-cols-1 gap-6">
+            <>
               <Field>
                 <Label>New password</Label>
                 <PasswordInput
@@ -271,12 +280,12 @@ export function ResetPasswordPage() {
                   Reset password
                 </Spinning>
               </Button>
-            </motion.div>
+            </>
           )}
-        </AnimatePresence>
-        {signInLink}
-      </form>
-    </PageContentBlock>
+          {signInLink}
+        </form>
+      </PageContentBlock>
+    </Swap>
   )
 }
 

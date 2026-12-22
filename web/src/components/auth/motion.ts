@@ -7,40 +7,61 @@ export async function atLeastContinue<T>(work: Promise<T>): Promise<T> {
   return result
 }
 
-// The password slot opens with the field hidden, then the field fades in.
-const OPEN_S = 0.067
-const FADE_S = 0.117
+// A slot opens with its content hidden, then the content fades in.
+export const OPEN_S = 0.067
+export const FADE_S = 0.117
 
-export const revealPassword = {
-  initial: { height: 0, marginTop: '-1.5rem', opacity: 0, overflow: 'hidden' },
-  animate: {
+// The margin takes back a closed slot's gap. That needs a flex column, since a
+// grid keeps its gaps.
+const closed = { height: 0, marginTop: '-1.5rem', opacity: 0, overflow: 'hidden' } as const
+
+const open = (delay = 0) =>
+  ({
     height: 'auto',
     marginTop: 0,
     opacity: 1,
     transitionEnd: { overflow: 'visible' },
     transition: {
-      height: { duration: OPEN_S, ease: 'easeOut' },
-      marginTop: { duration: OPEN_S, ease: 'easeOut' },
-      opacity: { delay: OPEN_S, duration: FADE_S, ease: 'linear' },
+      height: { delay, duration: OPEN_S, ease: 'easeOut' },
+      marginTop: { delay, duration: OPEN_S, ease: 'easeOut' },
+      opacity: { delay: delay + OPEN_S, duration: FADE_S, ease: 'linear' },
     },
+  }) as const
+
+const close = {
+  ...closed,
+  transition: {
+    height: { duration: OPEN_S, ease: 'easeOut' },
+    marginTop: { duration: OPEN_S, ease: 'easeOut' },
+    opacity: { duration: 0 },
   },
-  exit: { opacity: 0, transition: { duration: 0 } },
 } as const
 
-// Swaps one step's fields for the next: the old fields close as the new slot
-// opens, so the form's height moves smoothly, then the new fields fade in.
-export const swapStep = {
-  initial: revealPassword.initial,
-  animate: revealPassword.animate,
+// Leaves as it came: the field fades out, then the slot closes.
+export const revealPassword = {
+  initial: closed,
+  animate: open(),
   exit: {
-    height: 0,
-    marginTop: '-1.5rem',
-    opacity: 0,
-    overflow: 'hidden',
+    ...closed,
     transition: {
-      height: { duration: OPEN_S, ease: 'easeOut' },
-      marginTop: { duration: OPEN_S, ease: 'easeOut' },
-      opacity: { duration: 0 },
+      height: { delay: FADE_S, duration: OPEN_S, ease: 'easeOut' },
+      marginTop: { delay: FADE_S, duration: OPEN_S, ease: 'easeOut' },
+      opacity: { duration: FADE_S, ease: 'linear' },
     },
   },
+} as const
+
+// What the password takes the place of. It closes as the password's slot
+// opens, and opens again as that slot closes.
+export const besidePassword = {
+  initial: closed,
+  animate: open(FADE_S),
+  exit: close,
+} as const
+
+// The same, for something that isn't in the form's own column.
+export const besidePasswordNoGap = {
+  initial: { ...closed, marginTop: 0 },
+  animate: besidePassword.animate,
+  exit: { ...close, marginTop: 0 },
 } as const

@@ -10,9 +10,16 @@ import { useCodeSubmit } from '@/components/auth/useCodeSubmit'
 import { useStep } from '@/components/auth/useStep'
 import { LastUsedBadge } from '@/components/auth/LastUsedBadge'
 import { OrDivider } from '@/components/auth/OrDivider'
-import { atLeastContinue, CONTINUE_MS, revealPassword } from '@/components/auth/motion'
+import {
+  atLeastContinue,
+  besidePassword,
+  besidePasswordNoGap,
+  CONTINUE_MS,
+  revealPassword,
+} from '@/components/auth/motion'
 import { SlackButton } from '@/components/auth/SlackButton'
 import { BigLink } from '@/components/auth/BigLink'
+import { Swap } from '@/components/auth/Swap'
 import { PasswordInput } from '@/components/PasswordInput'
 import { Button } from '@/components/ui/Button'
 import { Callout, FormError } from '@/components/ui/Callout'
@@ -120,147 +127,173 @@ export function LoginPage() {
   }, [step])
 
   const onPasswordStep = step === 'password'
+  const slack = data?.slackEnabled && !onPasswordStep
   if (step === 'code') {
     return (
-      <CodeSignIn
-        login={login}
-        onUsePassword={() => {
-          if (codeAfterPassword) return back()
-          setPasswordFor(login)
-          goTo('password', { replace: true })
-        }}
-      />
+      <Swap step="code">
+        <CodeSignIn
+          login={login}
+          onUsePassword={() => {
+            if (codeAfterPassword) return back()
+            setPasswordFor(login)
+            goTo('password', { replace: true })
+          }}
+        />
+      </Swap>
     )
   }
 
   return (
-    <PageContentBlock title="Sign in · Wisconsin AUV Auth" width="w-full max-w-sm">
-      <form
-        className="relative grid grid-cols-1 gap-6"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (!onPasswordStep) {
-            setError(null)
-            setContinuing(true)
-            return
-          }
-          signIn.mutate({ login, password })
-        }}
-      >
-        <div className="mb-2 space-y-2 text-center">
-          <Heading className="text-balance break-words">
-            {app && !app.internal ? `Sign in to ${app.name}` : 'Sign in'}
-          </Heading>
-          <Text>
-            {params.has('again') ? 'Sign in again to continue' : 'Use your Wisconsin AUV account'}
-          </Text>
-        </div>
-        {signedOut && !error && !onPasswordStep && (
-          <Callout type="success">You’re signed out.</Callout>
-        )}
-        {error && <FormError {...error} />}
-        <Field>
-          <LabelRow action={onPasswordStep && <TextButton onClick={back}>Change</TextButton>}>
-            Username or email
-          </LabelRow>
-          <Input
-            ref={loginRef}
-            name="username"
-            value={login}
-            onChange={(e) => setLogin(e.target.value)}
-            autoComplete="username"
-            required
-            readOnly={onPasswordStep}
-            tabIndex={onPasswordStep ? -1 : undefined}
-          />
-        </Field>
-        <AnimatePresence initial={false}>
-          {onPasswordStep && (
-            <motion.div key="password" {...revealPassword}>
-              <Field>
-                <LabelRow
-                  action={
-                    data?.emailCodesEnabled && (
-                      <BigLink
-                        to={withNext('/reset-password', params, { login })}
-                        className="text-base/6 sm:text-sm/6"
-                      >
-                        Forgot password?
-                      </BigLink>
-                    )
-                  }
-                >
-                  Password
-                </LabelRow>
-                <PasswordInput
-                  inputRef={passwordRef}
-                  value={password}
-                  onChange={(v) => {
-                    setPassword(v)
-                    setWrong(false)
-                  }}
-                  invalid={wrong}
-                  shake={shake}
-                />
-              </Field>
-            </motion.div>
-          )}
-        </AnimatePresence>
-        <div className="relative">
-          <Button type="submit" className="w-full" disabled={signIn.isPending || continuing}>
-            {signIn.isPending || continuing ? (
-              <>
-                <LoadingSpinner className="my-1 size-4" />
-                <span className="sr-only">Signing in</span>
-              </>
-            ) : onPasswordStep ? (
-              'Sign in'
-            ) : (
-              'Continue'
+    <Swap step="form">
+      <PageContentBlock title="Sign in · Wisconsin AUV Auth" width="w-full max-w-sm">
+        <form
+          className="relative flex flex-col gap-6"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!onPasswordStep) {
+              setError(null)
+              setContinuing(true)
+              return
+            }
+            signIn.mutate({ login, password })
+          }}
+        >
+          <div className="mb-2 space-y-2 text-center">
+            <Heading className="text-balance break-words">
+              {app && !app.internal ? `Sign in to ${app.name}` : 'Sign in'}
+            </Heading>
+            <Text>
+              {params.has('again') ? 'Sign in again to continue' : 'Use your Wisconsin AUV account'}
+            </Text>
+          </div>
+          <AnimatePresence initial={false}>
+            {signedOut && !error && !onPasswordStep && (
+              <motion.div key="signed-out" {...besidePassword}>
+                <Callout type="success">You’re signed out.</Callout>
+              </motion.div>
             )}
-          </Button>
-          {lastUsed === 'password' && <LastUsedBadge />}
-        </div>
-        {((data?.slackEnabled && !onPasswordStep) || data?.emailCodesEnabled) && <OrDivider />}
-        <div className="grid gap-3 empty:hidden">
-          {data?.slackEnabled && !onPasswordStep && (
-            <SlackButton label="Continue with Slack" lastUsed={lastUsed === 'slack'} />
-          )}
-          {data?.emailCodesEnabled && (
-            <div className="relative">
-              <Button
-                type="button"
-                outline
-                className="w-full"
-                onClick={emailCode}
-                disabled={sendingCode}
-              >
-                {sendingCode ? (
-                  <>
-                    <LoadingSpinner className="my-1 size-4" />
-                    <span className="sr-only">Sending code</span>
-                  </>
-                ) : (
-                  <>
-                    <EnvelopeIcon data-slot="icon" />
-                    Email sign-in code
-                  </>
-                )}
-              </Button>
-              {lastUsed === 'code' && <LastUsedBadge />}
-            </div>
-          )}
-        </div>
-        {(data?.signupEnabled || data?.approvedSignupOpen) && !onPasswordStep && (
-          <Text className="text-center">
-            Don’t have an account?{' '}
-            <BigLink to={withNext('/register', params)}>
-              <Strong>Sign up</Strong>
-            </BigLink>
-          </Text>
-        )}
-      </form>
-    </PageContentBlock>
+          </AnimatePresence>
+          {error && <FormError {...error} />}
+          <Field>
+            <LabelRow action={onPasswordStep && <TextButton onClick={back}>Change</TextButton>}>
+              Username or email
+            </LabelRow>
+            <Input
+              ref={loginRef}
+              name="username"
+              value={login}
+              onChange={(e) => setLogin(e.target.value)}
+              autoComplete="username"
+              required
+              readOnly={onPasswordStep}
+              tabIndex={onPasswordStep ? -1 : undefined}
+            />
+          </Field>
+          <AnimatePresence initial={false}>
+            {onPasswordStep && (
+              <motion.div key="password" {...revealPassword}>
+                <Field>
+                  <LabelRow
+                    action={
+                      data?.emailCodesEnabled && (
+                        <BigLink
+                          to={withNext('/reset-password', params, { login })}
+                          className="text-base/6 sm:text-sm/6"
+                        >
+                          Forgot password?
+                        </BigLink>
+                      )
+                    }
+                  >
+                    Password
+                  </LabelRow>
+                  <PasswordInput
+                    inputRef={passwordRef}
+                    value={password}
+                    onChange={(v) => {
+                      setPassword(v)
+                      setWrong(false)
+                    }}
+                    invalid={wrong}
+                    shake={shake}
+                  />
+                </Field>
+              </motion.div>
+            )}
+          </AnimatePresence>
+          <div className="relative">
+            <Button type="submit" className="w-full" disabled={signIn.isPending || continuing}>
+              {signIn.isPending || continuing ? (
+                <>
+                  <LoadingSpinner className="my-1 size-4" />
+                  <span className="sr-only">Signing in</span>
+                </>
+              ) : onPasswordStep ? (
+                'Sign in'
+              ) : (
+                'Continue'
+              )}
+            </Button>
+            {lastUsed === 'password' && <LastUsedBadge />}
+          </div>
+          <AnimatePresence initial={false}>
+            {(slack || data?.emailCodesEnabled) && (
+              <motion.div key="other" {...besidePassword} className="grid grid-cols-1 gap-6">
+                <OrDivider />
+                <div>
+                  <AnimatePresence initial={false}>
+                    {slack && (
+                      <motion.div key="slack" {...besidePasswordNoGap}>
+                        <div className={data.emailCodesEnabled ? 'pb-3' : undefined}>
+                          <SlackButton
+                            label="Continue with Slack"
+                            lastUsed={lastUsed === 'slack'}
+                          />
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                  {data?.emailCodesEnabled && (
+                    <div className="relative">
+                      <Button
+                        type="button"
+                        outline
+                        className="w-full"
+                        onClick={emailCode}
+                        disabled={sendingCode}
+                      >
+                        {sendingCode ? (
+                          <>
+                            <LoadingSpinner className="my-1 size-4" />
+                            <span className="sr-only">Sending code</span>
+                          </>
+                        ) : (
+                          <>
+                            <EnvelopeIcon data-slot="icon" />
+                            Email sign-in code
+                          </>
+                        )}
+                      </Button>
+                      {lastUsed === 'code' && <LastUsedBadge />}
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            )}
+            {(data?.signupEnabled || data?.approvedSignupOpen) && !onPasswordStep && (
+              <motion.div key="sign-up" {...besidePassword}>
+                <Text className="text-center">
+                  Don’t have an account?{' '}
+                  <BigLink to={withNext('/register', params)}>
+                    <Strong>Sign up</Strong>
+                  </BigLink>
+                </Text>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </form>
+      </PageContentBlock>
+    </Swap>
   )
 }
 

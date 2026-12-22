@@ -1,7 +1,8 @@
 import { timestampMs } from '@bufbuild/protobuf/wkt'
 import { useState } from 'react'
-import { Outlet, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { Credit } from '@/components/auth/Credit'
+import { SwapOutlet } from '@/components/auth/Swap'
 import { AuthLayout as Frame } from '@/components/ui/AuthLayout'
 import { GoNext } from '@/layouts/GoNext'
 import { useSession } from '@/lib/auth'
@@ -21,7 +22,7 @@ export function AuthLayout() {
 
   return (
     <Frame footer={data && <Credit team={data.teamName} />}>
-      <Outlet />
+      <SwapOutlet />
     </Frame>
   )
 }

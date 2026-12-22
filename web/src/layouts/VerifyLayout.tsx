@@ -1,5 +1,6 @@
-import { Navigate, Outlet, useSearchParams } from 'react-router'
+import { Navigate, useSearchParams } from 'react-router'
 import { Credit } from '@/components/auth/Credit'
+import { SwapOutlet } from '@/components/auth/Swap'
 import { AuthLayout as Frame } from '@/components/ui/AuthLayout'
 import { GoNext } from '@/layouts/GoNext'
 import { useSession, withNext } from '@/lib/auth'
@@ -14,7 +15,7 @@ export function VerifyLayout() {
 
   return (
     <Frame footer={<Credit team={data.teamName} />}>
-      <Outlet />
+      <SwapOutlet />
     </Frame>
   )
 }

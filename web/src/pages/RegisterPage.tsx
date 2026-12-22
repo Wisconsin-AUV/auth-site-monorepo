@@ -1,9 +1,12 @@
+import type { ConnectError } from '@connectrpc/connect'
 import { useMutation, useQuery } from '@connectrpc/connect-query'
+import type { UseQueryResult } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { OrDivider } from '@/components/auth/OrDivider'
 import { SlackButton } from '@/components/auth/SlackButton'
 import { BigLink } from '@/components/auth/BigLink'
+import { Swap } from '@/components/auth/Swap'
 import { PasswordInput } from '@/components/PasswordInput'
 import { Button } from '@/components/ui/Button'
 import { FormError } from '@/components/ui/Callout'
@@ -14,14 +17,13 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { Strong, Text } from '@/components/ui/Text'
 import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
-import { InviteService } from '@/gen/wisconsinauv/auth/v1/invite_pb'
+import { type CheckInviteResponse, InviteService } from '@/gen/wisconsinauv/auth/v1/invite_pb'
 import { refreshSession, useSession, withNext } from '@/lib/auth'
 import { errorMessage } from '@/lib/errors'
 import { fieldOf, type SignupField } from '@/lib/signupError'
 import { usePasswordCheck } from '@/lib/password'
 
 export function RegisterPage() {
-  const { data } = useSession()
   const [params] = useSearchParams()
   const invite = params.get('invite') ?? ''
   const checked = useQuery(
@@ -29,6 +31,23 @@ export function RegisterPage() {
     { token: invite },
     { enabled: invite !== '' },
   )
+
+  return (
+    <Swap step={checked.status}>
+      <Register invite={invite} checked={checked} />
+    </Swap>
+  )
+}
+
+function Register({
+  invite,
+  checked,
+}: {
+  invite: string
+  checked: UseQueryResult<CheckInviteResponse, ConnectError>
+}) {
+  const { data } = useSession()
+  const [params] = useSearchParams()
   const [form, setForm] = useState({ name: '', username: '', email: '', password: '' })
   const [prefilled, setPrefilled] = useState(false)
   if (!prefilled && checked.data?.email) {
