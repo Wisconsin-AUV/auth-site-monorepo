@@ -208,7 +208,7 @@ function ChoiceButton({
       className={clsx(
         'group flex min-w-0 flex-1 cursor-default items-center gap-3 rounded-lg px-3 py-2 text-left',
         'data-active:bg-zinc-950/5 data-hover:bg-zinc-950/5 dark:data-active:bg-white/5 dark:data-hover:bg-white/5',
-        'focus:outline-hidden data-focus:outline-2 data-focus:-outline-offset-1 data-focus:outline-blue-500',
+        'focus:not-data-focus:outline-hidden data-focus:outline-2 data-focus:-outline-offset-1 data-focus:outline-blue-500',
         !busy && 'data-disabled:opacity-50',
       )}
     >
