@@ -1,6 +1,6 @@
 syntax = "proto3";
 
-package krill.v1;
+package wisconsinauv.auth.v1;
 
 // SettingsCheckService tries the saved Slack and email settings from the
 // admin panel.
@@ -37,7 +37,7 @@ enum SlackProblem {
   // The test was started too long ago, or by someone else.
   SLACK_PROBLEM_EXPIRED = 8;
   SLACK_PROBLEM_UNREACHABLE = 9;
-  // Slack answered with an error Krill doesn't expect. See detail.
+  // Slack answered with an error we don't expect. See detail.
   SLACK_PROBLEM_OTHER = 10;
 }
 

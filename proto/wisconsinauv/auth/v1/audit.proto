@@ -1,10 +1,10 @@
 syntax = "proto3";
 
-package krill.v1;
+package wisconsinauv.auth.v1;
 
 import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
-import "krill/v1/stats.proto";
+import "wisconsinauv/auth/v1/user.proto";
 
 // AuditService lists who changed what.
 service AuditService {
@@ -21,9 +21,9 @@ message AuditEntry {
   Profile actor = 3;
   // The actor's name when the entry was recorded.
   string actor_name = 4;
-  // Dotted verb, like clip.delete or user.role.
+  // Dotted verb, like invite.create or user.admin.
   string action = 5;
-  // Like user, clip, or setting. Empty when the action has no target.
+  // Like user, invite, or setting. Empty when the action has no target.
   string target_type = 6;
   string target_id = 7;
   // The target's name when the entry was recorded.
@@ -36,7 +36,7 @@ message AuditEntry {
 message ListAuditLogRequest {
   // Empty lists every actor.
   string actor_id = 1;
-  // Only actions starting with this, like "user." or "clip.delete".
+  // Only actions starting with this, like "user." or "invite.create".
   string action_prefix = 2;
   // Set both to list one target's entries.
   string target_type = 3;

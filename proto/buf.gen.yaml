@@ -4,7 +4,7 @@ managed:
   enabled: true
   override:
     - file_option: go_package_prefix
-      value: github.com/wauv/krill/api/gen
+      value: github.com/Wisconsin-AUV/auth-site-monorepo/api/gen
 plugins:
   - remote: buf.build/protocolbuffers/go:v1.36.12
     out: ../api/gen
@@ -19,7 +19,3 @@ plugins:
     opt:
       - target=ts
       - erasable_syntax=true
-  - remote: buf.build/protocolbuffers/python
-    out: ../worker/gen
-  - remote: buf.build/protocolbuffers/pyi
-    out: ../worker/gen

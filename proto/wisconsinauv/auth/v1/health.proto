@@ -1,6 +1,6 @@
 syntax = "proto3";
 
-package krill.v1;
+package wisconsinauv.auth.v1;
 
 service HealthService {
   rpc Check(CheckRequest) returns (CheckResponse) {}

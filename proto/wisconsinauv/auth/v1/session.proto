@@ -1,9 +1,9 @@
 syntax = "proto3";
 
-package krill.v1;
+package wisconsinauv.auth.v1;
 
 import "google/protobuf/timestamp.proto";
-import "krill/v1/stats.proto";
+import "wisconsinauv/auth/v1/user.proto";
 
 // SessionService lists signed-in browsers. Admins see everyone's, and
 // everyone sees their own.

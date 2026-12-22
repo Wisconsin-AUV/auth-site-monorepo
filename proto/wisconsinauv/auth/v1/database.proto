@@ -1,9 +1,8 @@
 syntax = "proto3";
 
-package krill.v1;
+package wisconsinauv.auth.v1;
 
 import "google/protobuf/timestamp.proto";
-import "krill/v1/storage.proto";
 
 // DatabaseService describes the database and backs it up to the bucket with
 // pg_dump.
@@ -44,9 +43,17 @@ message GetDatabaseResponse {
   repeated TableStats tables = 7;
 }
 
+enum BackupStatus {
+  BACKUP_STATUS_UNSPECIFIED = 0;
+  BACKUP_STATUS_QUEUED = 1;
+  BACKUP_STATUS_RUNNING = 2;
+  BACKUP_STATUS_DONE = 3;
+  BACKUP_STATUS_FAILED = 4;
+}
+
 message Backup {
   int64 id = 1;
-  JobStatus status = 2;
+  BackupStatus status = 2;
   // Made by the schedule instead of a person.
   bool scheduled = 3;
   // Empty for scheduled backups and deleted accounts.
@@ -75,7 +82,8 @@ message ListBackupsRequest {}
 message ListBackupsResponse {
   repeated Backup backups = 1;
   BackupSchedule schedule = 2;
-  // Why backups can't run, such as pg_dump missing. Empty when they can.
+  // Why backups can't run, such as no bucket being set up.
+  // Empty when they can.
   string unavailable = 3;
 }
 

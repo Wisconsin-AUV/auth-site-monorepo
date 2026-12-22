@@ -1,0 +1,121 @@
+syntax = "proto3";
+
+package wisconsinauv.auth.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// UserService is for admins managing accounts.
+service UserService {
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse) {}
+  // UpdateUser fails when an admin takes away their own access or disables
+  // themselves, so there is always at least one admin.
+  rpc UpdateUser(UpdateUserRequest) returns (UpdateUserResponse) {}
+  // SetUserPassword signs the user out everywhere.
+  rpc SetUserPassword(SetUserPasswordRequest) returns (SetUserPasswordResponse) {}
+  rpc DeleteUser(DeleteUserRequest) returns (DeleteUserResponse) {}
+  rpc SignOutUser(SignOutUserRequest) returns (SignOutUserResponse) {}
+  // MarkEmailVerified trusts the user's current email without a code.
+  rpc MarkEmailVerified(MarkEmailVerifiedRequest) returns (MarkEmailVerifiedResponse) {}
+  // DeactivateUser signs the user out everywhere. They can't sign in by any
+  // method until reactivated.
+  rpc DeactivateUser(DeactivateUserRequest) returns (DeactivateUserResponse) {}
+  rpc ReactivateUser(ReactivateUserRequest) returns (ReactivateUserResponse) {}
+  // SendPasswordReset emails the user a password reset code. It fails with
+  // FailedPrecondition when the server can't send email.
+  rpc SendPasswordReset(SendPasswordResetRequest) returns (SendPasswordResetResponse) {}
+}
+
+message User {
+  // UUID.
+  string id = 1;
+  string name = 2;
+  string username = 3;
+  string email = 4;
+  bool admin = 5;
+  bool disabled = 6;
+  bool has_password = 7;
+  bool slack_linked = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp last_login_at = 10;
+  bool email_verified = 11;
+  // A new email waiting for its verification code. Empty when there is none.
+  string pending_email = 12;
+  // Signed-in sessions. Only ListUsers sets it.
+  int32 active_sessions = 13;
+}
+
+// Profile is the part of a user shown next to what they did.
+message Profile {
+  // UUID.
+  string id = 1;
+  string name = 2;
+  string username = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+message ListUsersRequest {}
+
+message ListUsersResponse {
+  repeated User users = 1;
+}
+
+message UpdateUserRequest {
+  string id = 1;
+  optional bool admin = 2;
+  // Disabling a user signs them out everywhere.
+  optional bool disabled = 3;
+}
+
+message UpdateUserResponse {
+  User user = 1;
+}
+
+message SetUserPasswordRequest {
+  string id = 1;
+  string password = 2;
+}
+
+message SetUserPasswordResponse {}
+
+message DeleteUserRequest {
+  string id = 1;
+}
+
+message DeleteUserResponse {}
+
+message SignOutUserRequest {
+  string id = 1;
+}
+
+message SignOutUserResponse {}
+
+message MarkEmailVerifiedRequest {
+  string id = 1;
+}
+
+message MarkEmailVerifiedResponse {
+  User user = 1;
+}
+
+message DeactivateUserRequest {
+  string id = 1;
+}
+
+message DeactivateUserResponse {
+  User user = 1;
+  int64 sessions_ended = 2;
+}
+
+message ReactivateUserRequest {
+  string id = 1;
+}
+
+message ReactivateUserResponse {
+  User user = 1;
+}
+
+message SendPasswordResetRequest {
+  string id = 1;
+}
+
+message SendPasswordResetResponse {}

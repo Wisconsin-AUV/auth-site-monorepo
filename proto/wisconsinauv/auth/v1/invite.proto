@@ -1,10 +1,9 @@
 syntax = "proto3";
 
-package krill.v1;
+package wisconsinauv.auth.v1;
 
 import "google/protobuf/timestamp.proto";
-import "krill/v1/stats.proto";
-import "krill/v1/user.proto";
+import "wisconsinauv/auth/v1/user.proto";
 
 // InviteService manages invite links and pre-approved emails, which let
 // people sign up while sign-up is closed or outside the sign-up domain.
@@ -37,7 +36,8 @@ message InviteUse {
 
 message Invite {
   int64 id = 1;
-  Role role = 2;
+  // Accounts that sign up with it are admins.
+  bool admin = 2;
   int32 max_uses = 3;
   int32 uses = 4;
   string note = 5;
@@ -60,8 +60,7 @@ message ListInvitesResponse {
 }
 
 message CreateInviteRequest {
-  // Defaults to labeler.
-  Role role = 1;
+  bool admin = 1;
   // From 1 to 100.
   int32 max_uses = 2;
   // From 1 hour to 90 days.
@@ -87,7 +86,7 @@ message RevokeInviteResponse {
 
 message ApprovedEmail {
   string email = 1;
-  Role role = 2;
+  bool admin = 2;
   // Unset when the creator's account was deleted.
   Profile created_by = 3;
   google.protobuf.Timestamp created_at = 4;
@@ -104,8 +103,7 @@ message ListApprovedEmailsResponse {
 
 message AddApprovedEmailsRequest {
   repeated string emails = 1;
-  // Defaults to labeler.
-  Role role = 2;
+  bool admin = 2;
 }
 
 message AddApprovedEmailsResponse {
@@ -124,7 +122,7 @@ message CheckInviteRequest {
 
 message CheckInviteResponse {
   bool valid = 1;
-  Role role = 2;
+  bool admin = 2;
   // Where the link was emailed, to fill in the sign-up form.
   string email = 3;
 }

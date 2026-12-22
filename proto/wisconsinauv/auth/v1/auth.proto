@@ -1,8 +1,8 @@
 syntax = "proto3";
 
-package krill.v1;
+package wisconsinauv.auth.v1;
 
-import "krill/v1/user.proto";
+import "wisconsinauv/auth/v1/user.proto";
 
 // AuthService signs users in with a session cookie. Slack sign-in is a
 // browser redirect to /auth/slack/login, not an RPC.
@@ -11,8 +11,8 @@ service AuthService {
   rpc GetSession(GetSessionRequest) returns (GetSessionResponse) {}
   // Login accepts a username or an email.
   rpc Login(LoginRequest) returns (LoginResponse) {}
-  // Register creates a labeler and signs them in. An invite or a
-  // pre-approved email sets the role instead.
+  // Register creates an account and signs it in. Only an invite or a
+  // pre-approved email can make it an admin.
   rpc Register(RegisterRequest) returns (RegisterResponse) {}
   rpc Logout(LogoutRequest) returns (LogoutResponse) {}
   rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse) {}
@@ -41,17 +41,13 @@ message GetSessionResponse {
   bool signup_enabled = 3;
   // The team running this instance, shown on the sign-in pages.
   string team_name = 4;
-  // Every permission, for showing what each role can do.
-  repeated PermissionInfo all_permissions = 5;
-  // Every role, lowest first.
-  repeated RoleInfo roles = 6;
   // Accounts must verify their email before using the app.
-  bool email_verification_required = 7;
+  bool email_verification_required = 5;
   // The API can email sign-in and password reset codes.
-  bool email_codes_enabled = 8;
+  bool email_codes_enabled = 6;
   // Some pre-approved emails haven't signed up yet, so the sign-up form is
   // shown even while sign-up is closed.
-  bool approved_signup_open = 27;
+  bool approved_signup_open = 7;
 }
 
 message LoginRequest {
@@ -69,8 +65,8 @@ message RegisterRequest {
   string email = 3;
   string password = 4;
   // From an invite link. It lets the account sign up while sign-up is closed
-  // or outside the sign-up domain, with the invite's role.
-  string invite_token = 27;
+  // or outside the sign-up domain.
+  string invite_token = 5;
 }
 
 message RegisterResponse {
