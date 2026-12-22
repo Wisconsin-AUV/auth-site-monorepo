@@ -66,6 +66,10 @@ function setup({ hasPassword = true } = {}) {
   return { transport, ...calls }
 }
 
+async function openProfile() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit profile' }))
+}
+
 async function changeEmail() {
   fireEvent.change(await screen.findByRole('textbox', { name: 'Email' }), {
     target: { value: 'flagg@wisc.edu' },
@@ -94,6 +98,7 @@ describe('confirming it’s you', () => {
   it('tries the change again after the right password, and keeps the password nowhere', async () => {
     await router.navigate('/account')
     const { updateProfile } = setup()
+    await openProfile()
     const dialog = await changeEmail()
     expect(within(dialog).getByLabelText('Password')).toHaveFocus()
 
@@ -114,6 +119,7 @@ describe('confirming it’s you', () => {
   it('shows no error after cancelling, and asks again next time', async () => {
     await router.navigate('/account')
     const { updateProfile } = setup()
+    await openProfile()
     const dialog = await changeEmail()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     await gone('Confirm it’s you')
@@ -126,6 +132,7 @@ describe('confirming it’s you', () => {
   it('offers only signing in again to someone without a password', async () => {
     await router.navigate('/account?a=1')
     setup({ hasPassword: false })
+    await openProfile()
     const dialog = await changeEmail()
     expect(within(dialog).queryByLabelText('Password')).not.toBeInTheDocument()
     expect(within(dialog).getByRole('link', { name: 'Sign in again' })).toHaveAttribute(
@@ -167,7 +174,7 @@ describe('confirming it’s you', () => {
   it('asks once for calls that fail together', async () => {
     await router.navigate('/account')
     const { transport, updateProfile } = setup()
-    await screen.findByRole('textbox', { name: 'Email' })
+    await screen.findByRole('button', { name: 'Edit profile' })
     const call = (email: string) =>
       transport.unary(
         AuthService.method.updateProfile,

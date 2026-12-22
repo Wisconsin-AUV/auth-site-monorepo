@@ -10,7 +10,9 @@ interface AvatarProps {
 }
 
 export const Avatar: React.FC<AvatarProps> = ({ seed, className, style }) => (
+  // Always beside a name or inside a labelled button, so it has nothing to add.
   <span
+    aria-hidden
     data-slot="avatar"
     className={`inline-flex overflow-hidden rounded-full ${className ?? ''}`}
     style={style}

@@ -1,11 +1,24 @@
 import { useMutation, useQuery } from '@connectrpc/connect-query'
-import { useState } from 'react'
+import { EnvelopeIcon, KeyIcon } from '@heroicons/react/20/solid'
+import { useId, useRef, useState } from 'react'
 import { CODE_LENGTH, CodeInput } from '@/components/auth/CodeInput'
+import { ResendCode } from '@/components/auth/ResendCode'
+import { SlackLogo } from '@/components/auth/SlackButton'
+import { useCodeSubmit } from '@/components/auth/useCodeSubmit'
 import { PasswordInput } from '@/components/PasswordInput'
-import { SessionsTable } from '@/components/SessionsTable'
+import { DeviceIcon } from '@/components/SessionsTable'
+import { When } from '@/components/When'
+import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { FormError, QueryError } from '@/components/ui/Callout'
+import {
+  Dialog,
+  DialogActions,
+  DialogBody,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/Dialog'
 import { Description, Field, FieldGroup, Label } from '@/components/ui/Fieldset'
 import { Heading, Subheading } from '@/components/ui/Heading'
 import { Input } from '@/components/ui/Input'
@@ -13,12 +26,15 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { Strong, Text, TextButton } from '@/components/ui/Text'
 import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
-import { SessionService } from '@/gen/wisconsinauv/auth/v1/session_pb'
+import { SessionService, type Session } from '@/gen/wisconsinauv/auth/v1/session_pb'
 import type { User } from '@/gen/wisconsinauv/auth/v1/user_pb'
 import { refreshSession, useSession, useUser } from '@/lib/auth'
 import { flash } from '@/lib/flash'
 import { usePasswordCheck } from '@/lib/password'
 import { invalidateService } from '@/lib/queryClient'
+import { isActive } from '@/lib/sessions'
+
+const card = 'rounded-xl ring-1 ring-zinc-950/10 dark:ring-white/10'
 
 function Section({
   title,
@@ -26,26 +42,92 @@ function Section({
   children,
 }: {
   title: string
-  description?: React.ReactNode
+  description: string
   children: React.ReactNode
 }) {
   return (
-    <section className="grid gap-x-8 gap-y-6 border-t border-zinc-950/5 py-10 sm:grid-cols-2 dark:border-white/5">
-      <div className="space-y-1">
-        <Subheading>{title}</Subheading>
-        {description && <Text>{description}</Text>}
-      </div>
-      <div>{children}</div>
+    <section className="mt-10">
+      <Subheading>{title}</Subheading>
+      <Text>{description}</Text>
+      <div className="mt-4">{children}</div>
     </section>
   )
 }
 
-function ProfileForm({ user }: { user: User }) {
+function Rows({
+  label,
+  ref,
+  children,
+}: {
+  label: string
+  ref?: React.Ref<HTMLUListElement>
+  children: React.ReactNode
+}) {
+  return (
+    <ul
+      ref={ref}
+      aria-label={label}
+      tabIndex={ref ? -1 : undefined}
+      className={`${card} divide-y divide-zinc-950/5 px-4 focus:outline-hidden sm:px-5 dark:divide-white/5`}
+    >
+      {children}
+    </ul>
+  )
+}
+
+function Row({
+  icon,
+  title,
+  detail,
+  detailId,
+  action,
+}: {
+  icon: React.ReactNode
+  title: React.ReactNode
+  detail: React.ReactNode
+  detailId?: string
+  action?: React.ReactNode
+}) {
+  return (
+    <li className="flex items-center gap-4 py-4">
+      <span
+        aria-hidden
+        className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-zinc-950/5 *:size-5 max-sm:hidden dark:bg-white/5"
+      >
+        {icon}
+      </span>
+      <div className="min-w-0 flex-1 text-base/6 sm:text-sm/6">
+        <div className="flex flex-wrap items-center gap-x-2 font-medium text-zinc-950 dark:text-white">
+          {title}
+        </div>
+        <div id={detailId} className="break-words text-zinc-500 dark:text-zinc-400">
+          {detail}
+        </div>
+      </div>
+      {action}
+    </li>
+  )
+}
+
+const iconColor = 'fill-zinc-400 dark:fill-zinc-500'
+
+function ProfileForm({
+  user,
+  nameRef,
+  onClose,
+}: {
+  user: User
+  nameRef: React.Ref<HTMLInputElement>
+  onClose: () => void
+}) {
   const [form, setForm] = useState({ name: user.name, username: user.username, email: user.email })
   const update = useMutation(AuthService.method.updateProfile, {
-    onSuccess: async () => {
+    onSuccess: async (res) => {
       await refreshSession()
-      flash.success('Profile saved')
+      onClose()
+      const waiting = res.user?.pendingEmail
+      if (waiting) flash.info('Check your email', `Enter the code we sent to ${waiting}.`)
+      else flash.success('Profile saved')
     },
   })
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -54,17 +136,19 @@ function ProfileForm({ user }: { user: User }) {
     form.name !== user.name || form.username !== user.username || form.email !== user.email
 
   return (
-    <>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          update.mutate(form)
-        }}
-      >
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        update.mutate(form)
+      }}
+    >
+      <DialogTitle>Edit profile</DialogTitle>
+      <DialogBody>
         <FieldGroup>
           <Field>
             <Label>Name</Label>
             <Input
+              ref={nameRef}
               name="name"
               autoComplete="name"
               value={form.name}
@@ -94,60 +178,114 @@ function ProfileForm({ user }: { user: User }) {
               onChange={set('email')}
               required
             />
+            {/* The API reads the current email as a request to stop changing it. */}
+            {user.pendingEmail && form.email === user.email && (
+              <Description>Saving cancels the change to {user.pendingEmail}.</Description>
+            )}
           </Field>
           <FormError error={update.error} />
         </FieldGroup>
-        <div className="mt-8 flex justify-end">
-          <Button type="submit" disabled={!changed || update.isPending}>
-            Save
-          </Button>
-        </div>
-      </form>
-      {user.pendingEmail && <PendingEmail user={user} />}
-    </>
+      </DialogBody>
+      <DialogActions>
+        <Button plain onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={!changed || update.isPending}>
+          Save
+        </Button>
+      </DialogActions>
+    </form>
   )
 }
 
-function PendingEmail({ user }: { user: User }) {
-  const [code, setCode] = useState('')
-  const [shake, setShake] = useState(0)
-  const verify = useMutation(AuthService.method.verifyEmail, {
-    onSuccess: async () => {
+function Profile({ user }: { user: User }) {
+  const [editing, setEditing] = useState(false)
+  const nameRef = useRef<HTMLInputElement>(null)
+  const editRef = useRef<HTMLButtonElement>(null)
+  return (
+    <div className={`${card} mt-8`}>
+      <div className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
+        <Avatar seed={user.id} className="size-16 shrink-0" />
+        <div className="min-w-0 flex-1 text-base/6 sm:text-sm/6">
+          <Subheading huge className="break-words">
+            {user.name}
+          </Subheading>
+          <p className="break-words text-zinc-500 dark:text-zinc-400">
+            @{user.username} · {user.email}
+          </p>
+          <p className="text-zinc-500 dark:text-zinc-400">
+            Joined <When at={user.createdAt} />
+          </p>
+        </div>
+        <Button ref={editRef} outline onClick={() => setEditing(true)} className="max-sm:w-full">
+          Edit profile
+        </Button>
+      </div>
+      {user.pendingEmail && (
+        <PendingEmail
+          key={user.pendingEmail}
+          user={user}
+          // This form goes away with the focus in it, so hand that to what's left.
+          onDone={() => editRef.current?.focus()}
+        />
+      )}
+      <Dialog open={editing} onClose={setEditing} initialFocus={nameRef} size="md">
+        <ProfileForm user={user} nameRef={nameRef} onClose={() => setEditing(false)} />
+      </Dialog>
+    </div>
+  )
+}
+
+function PendingEmail({ user, onDone }: { user: User; onDone: () => void }) {
+  const verify = useMutation(AuthService.method.verifyEmail)
+  const entry = useCodeSubmit(
+    (code) => verify.mutateAsync({ code }),
+    async () => {
       await refreshSession()
+      onDone()
       flash.success('Email changed')
     },
-    onError: () => {
-      setCode('')
-      setShake((n) => n + 1)
-    },
-  })
+  )
   const resend = useMutation(AuthService.method.sendVerificationCode, {
     onSuccess: () => flash.success('Code sent'),
   })
   const cancel = useMutation(AuthService.method.updateProfile, {
-    onSuccess: () => refreshSession(),
+    onSuccess: async () => {
+      await refreshSession()
+      onDone()
+      flash.success('Email change cancelled')
+    },
   })
 
   return (
     <form
-      className="mt-10 space-y-8"
+      className="space-y-6 border-t border-zinc-950/5 p-4 sm:p-5 dark:border-white/5"
       onSubmit={(e) => {
         e.preventDefault()
-        verify.mutate({ code })
+        void entry.submit()
       }}
     >
       <Field>
-        <Label>Verification code</Label>
-        <Description>
-          Enter the code sent to <Strong>{user.pendingEmail}</Strong>.
+        <Label>Verify your new email</Label>
+        <Description className="break-words">
+          Enter the code sent to <Strong>{user.pendingEmail}</Strong>. Until then, your email stays
+          the same.
         </Description>
-        <CodeInput value={code} onChange={setCode} shake={shake} />
+        <div data-slot="control" className="max-w-md">
+          <CodeInput value={entry.code} onChange={entry.autoSubmit} shake={entry.shake} />
+        </div>
       </Field>
       <FormError error={verify.error ?? resend.error ?? cancel.error} />
-      <div className="flex items-center justify-end gap-6">
-        <TextButton onClick={() => resend.mutate({ resend: true })} disabled={resend.isPending}>
-          Send a new code
-        </TextButton>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+        <Button type="submit" disabled={entry.code.length !== CODE_LENGTH || entry.submitting}>
+          Verify
+        </Button>
+        <ResendCode
+          onResend={() => {
+            verify.reset()
+            return resend.mutateAsync({ resend: true })
+          }}
+        />
         <TextButton
           onClick={() =>
             cancel.mutate({ name: user.name, username: user.username, email: user.email })
@@ -156,57 +294,27 @@ function PendingEmail({ user }: { user: User }) {
         >
           Cancel change
         </TextButton>
-        <Button type="submit" disabled={code.length !== CODE_LENGTH || verify.isPending}>
-          Verify
-        </Button>
       </div>
     </form>
   )
 }
 
-function SignInMethods({ user, slackEnabled }: { user: User; slackEnabled: boolean }) {
-  const rows = [
-    {
-      name: 'Password',
-      detail: 'Sign in with your username or email.',
-      on: user.hasPassword,
-      status: user.hasPassword ? 'Set' : 'Not set',
-    },
-    ...(slackEnabled || user.slackLinked
-      ? [
-          {
-            name: 'Slack',
-            detail: user.slackLinked
-              ? 'Linked to your Slack account.'
-              : 'Use “Continue with Slack” on the sign-in page to link it.',
-            on: user.slackLinked,
-            status: user.slackLinked ? 'Linked' : 'Not linked',
-          },
-        ]
-      : []),
-  ]
-  return (
-    <ul className="divide-y divide-zinc-950/5 dark:divide-white/5">
-      {rows.map((r) => (
-        <li key={r.name} className="flex items-center justify-between gap-4 py-3 first:pt-0">
-          <div>
-            <div className="text-sm/6 font-medium text-zinc-950 dark:text-white">{r.name}</div>
-            <div className="text-sm/6 text-zinc-500 dark:text-zinc-400">{r.detail}</div>
-          </div>
-          <Badge color={r.on ? 'emerald' : 'zinc'}>{r.status}</Badge>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function PasswordForm({ user }: { user: User }) {
-  const empty = { current: '', next: '', confirm: '' }
-  const [form, setForm] = useState(empty)
+function PasswordForm({
+  user,
+  firstRef,
+  onClose,
+}: {
+  user: User
+  firstRef: React.Ref<HTMLInputElement>
+  onClose: () => void
+}) {
+  const [form, setForm] = useState({ current: '', next: '', confirm: '' })
   const change = useMutation(AuthService.method.changePassword, {
+    // Nothing keeps the passwords after this unmounts.
+    gcTime: 0,
     onSuccess: async () => {
-      setForm(empty)
-      await refreshSession()
+      await Promise.all([refreshSession(), invalidateService(SessionService)])
+      onClose()
       flash.success('Password changed', 'You were signed out everywhere else.')
     },
   })
@@ -230,91 +338,209 @@ function PasswordForm({ user }: { user: User }) {
         readOnly
         hidden
       />
-      <FieldGroup>
-        {user.hasPassword && (
+      <DialogTitle>{user.hasPassword ? 'Change password' : 'Set a password'}</DialogTitle>
+      <DialogDescription>This signs you out on your other devices.</DialogDescription>
+      <DialogBody>
+        <FieldGroup>
+          {user.hasPassword && (
+            <Field>
+              <Label>Current password</Label>
+              <PasswordInput
+                inputRef={firstRef}
+                value={form.current}
+                onChange={set('current')}
+                name="current-password"
+              />
+            </Field>
+          )}
           <Field>
-            <Label>Current password</Label>
-            <PasswordInput value={form.current} onChange={set('current')} name="current-password" />
+            <Label>New password</Label>
+            <PasswordInput
+              inputRef={user.hasPassword ? undefined : firstRef}
+              value={form.next}
+              onChange={set('next')}
+              check={check}
+            />
           </Field>
-        )}
-        <Field>
-          <Label>New password</Label>
-          <PasswordInput value={form.next} onChange={set('next')} check={check} />
-        </Field>
-        <Field error={mismatch ? 'Passwords do not match' : undefined}>
-          <Label>Confirm new password</Label>
-          <PasswordInput
-            value={form.confirm}
-            onChange={set('confirm')}
-            name="confirm-password"
-            autoComplete="new-password"
-            invalid={mismatch}
-          />
-        </Field>
-        <FormError error={change.error} />
-      </FieldGroup>
-      <div className="mt-8 flex justify-end">
+          <Field error={mismatch ? 'Passwords do not match' : undefined}>
+            <Label>Confirm new password</Label>
+            <PasswordInput
+              value={form.confirm}
+              onChange={set('confirm')}
+              name="confirm-password"
+              autoComplete="new-password"
+              invalid={mismatch}
+            />
+          </Field>
+          <FormError error={change.error} />
+        </FieldGroup>
+      </DialogBody>
+      <DialogActions>
+        <Button plain onClick={onClose}>
+          Cancel
+        </Button>
         <Button type="submit" disabled={mismatch || !form.confirm || !check.ok || change.isPending}>
           {user.hasPassword ? 'Change password' : 'Set password'}
         </Button>
-      </div>
+      </DialogActions>
     </form>
   )
 }
 
-function Sessions() {
-  const { data, isPending, error } = useQuery(SessionService.method.listMySessions, {})
+function SignInMethods({ user }: { user: User }) {
+  const { data } = useSession()
+  const [editing, setEditing] = useState(false)
+  const firstRef = useRef<HTMLInputElement>(null)
+  return (
+    <Rows label="Sign-in methods">
+      <Row
+        icon={<KeyIcon className={iconColor} />}
+        title="Password"
+        detail={
+          user.hasPassword ? 'Use it with your username or email.' : 'You haven’t set one yet.'
+        }
+        action={
+          <Button
+            outline
+            onClick={() => setEditing(true)}
+            aria-label={user.hasPassword ? 'Change password' : 'Set password'}
+          >
+            {user.hasPassword ? 'Change' : 'Set'}
+          </Button>
+        }
+      />
+      {data?.emailCodesEnabled && (
+        <Row
+          icon={<EnvelopeIcon className={iconColor} />}
+          title="Emailed code"
+          detail={`We send a code to ${user.email}.`}
+        />
+      )}
+      {(data?.slackEnabled || user.slackLinked) && (
+        <Row
+          icon={<SlackLogo />}
+          title="Slack"
+          detail={
+            user.slackLinked
+              ? 'Linked to your Slack account.'
+              : 'Use “Continue with Slack” on the sign-in page to link it.'
+          }
+          action={
+            <Badge color={user.slackLinked ? 'emerald' : 'zinc'}>
+              {user.slackLinked ? 'Linked' : 'Not linked'}
+            </Badge>
+          }
+        />
+      )}
+      <Dialog open={editing} onClose={setEditing} initialFocus={firstRef} size="md">
+        <PasswordForm user={user} firstRef={firstRef} onClose={() => setEditing(false)} />
+      </Dialog>
+    </Rows>
+  )
+}
+
+function Device({ session: s, onSignedOut }: { session: Session; onSignedOut: () => void }) {
+  const detailId = useId()
   const revoke = useMutation(SessionService.method.revokeMySession, {
     onSuccess: async () => {
       await invalidateService(SessionService)
-      flash.success('Session revoked')
+      onSignedOut()
+      flash.success(`Signed out ${s.device}`)
     },
-    onError: (err) => flash.error('Could not revoke session', err),
+    onError: (err) => flash.error(`Could not sign out ${s.device}`, err),
   })
-  if (isPending) return <LoadingSpinner />
-  if (error) return <QueryError title="Could not load sessions" error={error} />
   return (
-    <SessionsTable
-      sessions={data.sessions}
-      onRevoke={(s) => revoke.mutate({ id: s.id })}
-      revoking={revoke.isPending ? revoke.variables?.id : undefined}
-      className="[--gutter:--spacing(2)]"
+    <Row
+      icon={<DeviceIcon device={s.device} />}
+      detailId={detailId}
+      title={
+        <>
+          <span title={s.userAgent || undefined}>{s.device}</span>
+          {s.current && <Badge color="sky">This device</Badge>}
+        </>
+      }
+      detail={
+        // One line of facts with dots between them, or a line each on a phone.
+        <span className="flex flex-col sm:flex-row sm:flex-wrap sm:[&>*+*]:before:whitespace-pre sm:[&>*+*]:before:content-['_·_']">
+          <span>
+            {isActive(s) ? (
+              'Active now'
+            ) : (
+              <>
+                Last active <When at={s.lastSeenAt} />
+              </>
+            )}
+          </span>
+          <span>
+            Signed in <When at={s.createdAt} />
+          </span>
+          {s.ip && <span>{s.ip}</span>}
+        </span>
+      }
+      action={
+        !s.current && (
+          <Button
+            outline
+            disabled={revoke.isPending}
+            onClick={() => revoke.mutate({ id: s.id })}
+            aria-label={`Sign out ${s.device}`}
+            // Tells apart two devices with the same name.
+            aria-describedby={detailId}
+            className="shrink-0"
+          >
+            Sign out
+          </Button>
+        )
+      }
     />
   )
 }
 
+function Devices() {
+  const { data, isPending, error } = useQuery(SessionService.method.listMySessions, {})
+  const listRef = useRef<HTMLUListElement>(null)
+  if (isPending) {
+    return (
+      <output className={`${card} flex justify-center py-10`}>
+        <LoadingSpinner />
+        <span className="sr-only">Loading devices</span>
+      </output>
+    )
+  }
+  if (error) return <QueryError title="Could not load your devices" error={error} />
+  const sessions = data.sessions.toSorted((a, b) => Number(b.current) - Number(a.current))
+  return (
+    <Rows label="Devices" ref={listRef}>
+      {sessions.map((s) => (
+        <Device
+          key={s.id}
+          session={s}
+          // The focused button goes away with its device, which would send the
+          // keyboard back to the top of the page.
+          onSignedOut={() => listRef.current?.focus({ preventScroll: true })}
+        />
+      ))}
+    </Rows>
+  )
+}
+
 export function AccountPage() {
-  const { data } = useSession()
   const user = useUser()
   if (!user) return null
 
   return (
-    <PageContentBlock title="Account · Wisconsin AUV Auth">
+    <PageContentBlock title="Account · Wisconsin AUV Auth" width="max-w-3xl p-6 lg:p-10">
       <Heading>Account</Heading>
-
-      <div className="mt-8">
-        <Section title="Profile">
-          <ProfileForm
-            key={user.id + user.name + user.username + user.email + user.pendingEmail}
-            user={user}
-          />
-        </Section>
-        <Section title="Sign-in methods">
-          <SignInMethods user={user} slackEnabled={data?.slackEnabled ?? false} />
-        </Section>
-        <Section
-          title={user.hasPassword ? 'Change password' : 'Set a password'}
-          description={user.hasPassword ? 'Changing it signs you out on other devices.' : undefined}
-        >
-          <PasswordForm user={user} />
-        </Section>
-        <section className="border-t border-zinc-950/5 py-10 dark:border-white/5">
-          <Subheading>Sessions</Subheading>
-          <div className="mt-6">
-            <Sessions />
-          </div>
-        </section>
-      </div>
+      <Profile user={user} />
+      <Section title="Sign-in methods" description="The ways you can get into your account.">
+        <SignInMethods user={user} />
+      </Section>
+      <Section
+        title="Devices"
+        description={`Where you’re signed in. ${user.hasPassword ? 'Changing your' : 'Setting a'} password signs out every device but this one.`}
+      >
+        <Devices />
+      </Section>
     </PageContentBlock>
   )
 }

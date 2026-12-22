@@ -14,7 +14,7 @@ import {
 import type { Session } from '@/gen/wisconsinauv/auth/v1/session_pb'
 import { isActive } from '@/lib/sessions'
 
-function DeviceIcon({ device }: { device: string }) {
+export function DeviceIcon({ device }: { device: string }) {
   const Icon = /iOS|Android/.test(device) ? DevicePhoneMobileIcon : ComputerDesktopIcon
   return <Icon className="size-5 shrink-0 fill-zinc-400 dark:fill-zinc-500" aria-hidden />
 }

@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/Button'
 import { appWaiting } from '@/lib/auth'
 import { LastUsedBadge } from './LastUsedBadge'
 
-function SlackLogo() {
+export function SlackLogo() {
   return (
     <svg data-slot="icon" viewBox="0 0 24 24" aria-hidden="true">
       <path
