@@ -1,11 +1,14 @@
-import { useQuery } from '@connectrpc/connect-query'
+import { useMutation, useQuery } from '@connectrpc/connect-query'
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { BackLink } from '@/components/BackLink'
+import { PasskeyFacts, PasskeyIcon, RemovePasskeyAlert } from '@/components/Passkeys'
 import { SessionsTable } from '@/components/SessionsTable'
 import { When } from '@/components/When'
 import { UserLink } from '@/components/UserLink'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
 import { QueryError } from '@/components/ui/Callout'
 import {
   DescriptionDetails,
@@ -16,11 +19,15 @@ import { Heading, Subheading } from '@/components/ui/Heading'
 import LoadingSpinner, { PageSpinner } from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { AuditService } from '@/gen/wisconsinauv/auth/v1/audit_pb'
+import type { Passkey } from '@/gen/wisconsinauv/auth/v1/passkey_pb'
 import { SessionService } from '@/gen/wisconsinauv/auth/v1/session_pb'
 import { UserService, type User } from '@/gen/wisconsinauv/auth/v1/user_pb'
 import { useUser } from '@/lib/auth'
 import { summarize } from '@/lib/audit'
+import { flash } from '@/lib/flash'
 import { userActivity } from '@/lib/pageData'
+import { passkeyName } from '@/lib/passkeys'
+import { invalidateService } from '@/lib/queryClient'
 import { useRevokeSession } from '@/lib/sessions'
 import { UserAccess } from './UserAccess'
 import { UserActions } from './UserActions'
@@ -43,6 +50,63 @@ function Sessions({ user }: { user: User }) {
       revoking={revoke.isPending ? revoke.variables?.id : undefined}
       className="mt-4"
     />
+  )
+}
+
+function Passkeys({ user }: { user: User }) {
+  const { data, isPending, error } = useQuery(UserService.method.listUserPasskeys, {
+    userId: user.id,
+  })
+  const [removing, setRemoving] = useState<Passkey>()
+  const remove = useMutation(UserService.method.removeUserPasskey, {
+    onSuccess: async () => {
+      await Promise.all([invalidateService(UserService), invalidateService(AuditService)])
+      setRemoving(undefined)
+      flash.success('Passkey removed')
+    },
+  })
+  if (isPending) return <LoadingSpinner className="mt-6 size-6 text-gray-500" />
+  if (error) return <QueryError title="Could not load passkeys" error={error} className="mt-6" />
+  return (
+    <>
+      {data.passkeys.length === 0 ? (
+        <p className="mt-4 text-sm/6 text-zinc-500 dark:text-zinc-400">No passkeys</p>
+      ) : (
+        <ul className="mt-4 divide-y divide-zinc-950/5 text-sm/6 dark:divide-white/5">
+          {data.passkeys.map((p) => (
+            <li key={p.id} className="flex items-center gap-3 py-2.5">
+              <PasskeyIcon passkey={p} />
+              <div className="min-w-0 flex-1">
+                <span className="text-zinc-950 dark:text-white">{passkeyName(p)}</span>
+                <div className="text-zinc-500 dark:text-zinc-400">
+                  <PasskeyFacts passkey={p} />
+                </div>
+              </div>
+              <Button
+                plain
+                onClick={() => {
+                  remove.reset()
+                  setRemoving(p)
+                }}
+                aria-label={`Remove ${passkeyName(p)}`}
+              >
+                Remove
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <RemovePasskeyAlert
+        passkey={removing}
+        onClose={() => setRemoving(undefined)}
+        onConfirm={(p) => remove.mutate({ userId: user.id, passkeyId: p.id })}
+        description={() =>
+          `${user.name} can’t sign in with it after this. They stay signed in where they are now, so end their sessions too if it isn’t theirs.`
+        }
+        busy={remove.isPending}
+        error={remove.error}
+      />
+    </>
   )
 }
 
@@ -128,7 +192,8 @@ export function UserDetailPage() {
               <span className="flex flex-wrap gap-1.5">
                 {user.hasPassword && <Badge>Password</Badge>}
                 {user.slackLinked && <Badge>Slack</Badge>}
-                {!user.hasPassword && !user.slackLinked && '—'}
+                {user.hasPasskey && <Badge>Passkey</Badge>}
+                {!user.hasPassword && !user.slackLinked && !user.hasPasskey && '—'}
               </span>
             </DescriptionDetails>
             {user.pendingEmail && (
@@ -140,6 +205,11 @@ export function UserDetailPage() {
           </DescriptionList>
 
           <UserAccess key={user.id} user={user} />
+
+          <section className="mt-12">
+            <Subheading>Passkeys</Subheading>
+            <Passkeys user={user} />
+          </section>
 
           <section className="mt-12">
             <Subheading>Sessions</Subheading>

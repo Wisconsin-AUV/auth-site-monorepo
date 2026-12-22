@@ -102,6 +102,7 @@ export function UsersPage() {
                     <div className="flex flex-wrap gap-1.5">
                       {u.hasPassword && <Badge>Password</Badge>}
                       {u.slackLinked && <Badge>Slack</Badge>}
+                      {u.hasPasskey && <Badge>Passkey</Badge>}
                     </div>
                   </TableCell>
                   <TableCell className="text-right text-zinc-500 dark:text-zinc-400">

@@ -1,6 +1,6 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { useMutation } from '@connectrpc/connect-query'
-import { EnvelopeIcon } from '@heroicons/react/24/outline'
+import { EnvelopeIcon, FingerPrintIcon } from '@heroicons/react/24/outline'
 import { AnimatePresence } from 'motion/react'
 import * as m from 'motion/react-m'
 import { useEffect, useRef, useState } from 'react'
@@ -8,6 +8,7 @@ import { useLocation, useSearchParams } from 'react-router'
 import { CODE_LENGTH, CodeInput } from '@/components/auth/CodeInput'
 import { ResendCode } from '@/components/auth/ResendCode'
 import { useCodeSubmit } from '@/components/auth/useCodeSubmit'
+import { usePasskeySignIn } from '@/components/auth/usePasskeySignIn'
 import { useStep } from '@/components/auth/useStep'
 import { LastUsedBadge } from '@/components/auth/LastUsedBadge'
 import { OrDivider } from '@/components/auth/OrDivider'
@@ -33,6 +34,7 @@ import { Strong, Text, TextButton } from '@/components/ui/Text'
 import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
 import { lastLoginMethod, refreshSession, useSession, useWaitingApp, withNext } from '@/lib/auth'
 import { flash } from '@/lib/flash'
+import { passkeysWork, usedPasskeyName } from '@/lib/passkeys'
 import { signInError } from '@/lib/signInError'
 
 export function LoginPage() {
@@ -61,6 +63,7 @@ export function LoginPage() {
   const [lastUsed] = useState(lastLoginMethod)
   const loginRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
+  const passkeyRef = useRef<HTMLButtonElement>(null)
 
   const signIn = useMutation(AuthService.method.login, {
     onSuccess: () => refreshSession(),
@@ -124,11 +127,21 @@ export function LoginPage() {
   }
   useEffect(() => {
     if (step === 'password') passwordRef.current?.focus()
-    else loginRef.current?.focus()
+    else (passkeyRef.current ?? loginRef.current)?.focus()
   }, [step])
+
+  const passkey = usePasskeySignIn({
+    suggest: step === 'login',
+    onError: (message) =>
+      setError(
+        message ? { title: 'We couldn’t sign you in with a passkey', error: message } : null,
+      ),
+  })
+  const passkeyFirst = lastUsed === 'passkey' && passkeysWork()
 
   const onPasswordStep = step === 'password'
   const slack = data?.slackEnabled && !onPasswordStep
+  const offerPasskey = passkeysWork() && !passkeyFirst
   if (step === 'code') {
     return (
       <Swap step="code">
@@ -175,6 +188,14 @@ export function LoginPage() {
             )}
           </AnimatePresence>
           {error && <FormError {...error} />}
+          <AnimatePresence initial={false}>
+            {passkeyFirst && !onPasswordStep && (
+              <m.div key="passkey" {...besidePassword} className="grid grid-cols-1 gap-6">
+                <PasskeyButton ref={passkeyRef} {...passkey} lastUsed />
+                <OrDivider />
+              </m.div>
+            )}
+          </AnimatePresence>
           <Field>
             <LabelRow action={onPasswordStep && <TextButton onClick={back}>Change</TextButton>}>
               Username or email
@@ -184,7 +205,8 @@ export function LoginPage() {
               name="username"
               value={login}
               onChange={(e) => setLogin(e.target.value)}
-              autoComplete="username"
+              // Browsers suggest passkeys here too, but only if this ends with webauthn.
+              autoComplete="username webauthn"
               required
               readOnly={onPasswordStep}
               tabIndex={onPasswordStep ? -1 : undefined}
@@ -223,7 +245,12 @@ export function LoginPage() {
             )}
           </AnimatePresence>
           <div className="relative">
-            <Button type="submit" className="w-full" disabled={signIn.isPending || continuing}>
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={signIn.isPending || continuing}
+              {...buttonLook(passkeyFirst && !onPasswordStep)}
+            >
               {signIn.isPending || continuing ? (
                 <>
                   <LoadingSpinner className="my-1 size-4" />
@@ -238,11 +265,18 @@ export function LoginPage() {
             {lastUsed === 'password' && <LastUsedBadge />}
           </div>
           <AnimatePresence initial={false}>
-            {(slack || data?.emailCodesEnabled) && (
+            {(slack || data?.emailCodesEnabled || (offerPasskey && !onPasswordStep)) && (
               <m.div key="other" {...besidePassword} className="grid grid-cols-1 gap-6">
-                <OrDivider />
+                {!(passkeyFirst && !onPasswordStep) && <OrDivider />}
                 <div>
                   <AnimatePresence initial={false}>
+                    {offerPasskey && !onPasswordStep && (
+                      <m.div key="passkey" {...besidePasswordNoGap}>
+                        <div className={slack || data?.emailCodesEnabled ? 'pb-3' : undefined}>
+                          <PasskeyButton outline {...passkey} />
+                        </div>
+                      </m.div>
+                    )}
                     {slack && (
                       <m.div key="slack" {...besidePasswordNoGap}>
                         <div className={data.emailCodesEnabled ? 'pb-3' : undefined}>
@@ -295,6 +329,49 @@ export function LoginPage() {
         </form>
       </PageContentBlock>
     </Swap>
+  )
+}
+
+function buttonLook(outline: boolean) {
+  return outline ? { outline: true as const } : { color: 'dark/zinc' as const }
+}
+
+function PasskeyButton({
+  ref,
+  signIn,
+  waiting,
+  lastUsed = false,
+  outline = false,
+}: ReturnType<typeof usePasskeySignIn> & {
+  ref?: React.Ref<HTMLElement>
+  lastUsed?: boolean
+  outline?: boolean
+}) {
+  const [name] = useState(usedPasskeyName)
+  return (
+    <div className="relative">
+      <Button
+        ref={ref}
+        type="button"
+        className="w-full"
+        onClick={() => void signIn()}
+        disabled={waiting}
+        {...buttonLook(outline)}
+      >
+        {waiting ? (
+          <>
+            <LoadingSpinner className="my-1 size-4" />
+            Waiting for {name ?? 'your passkey'}…
+          </>
+        ) : (
+          <>
+            <FingerPrintIcon data-slot="icon" />
+            Sign in with {name ?? 'a passkey'}
+          </>
+        )}
+      </Button>
+      {lastUsed && <LastUsedBadge />}
+    </div>
   )
 }
 

@@ -1,11 +1,13 @@
 import { useMutation, useQuery } from '@connectrpc/connect-query'
-import { EnvelopeIcon, KeyIcon } from '@heroicons/react/20/solid'
+import { EnvelopeIcon, KeyIcon, PlusIcon } from '@heroicons/react/20/solid'
 import { useId, useRef, useState } from 'react'
 import { CODE_LENGTH, CodeInput } from '@/components/auth/CodeInput'
 import { ResendCode } from '@/components/auth/ResendCode'
 import { SlackLogo } from '@/components/auth/SlackButton'
 import { useCodeSubmit } from '@/components/auth/useCodeSubmit'
+import { Facts, PasskeyFacts, PasskeyIcon, RemovePasskeyAlert } from '@/components/Passkeys'
 import { PasswordInput } from '@/components/PasswordInput'
+import { usePasskeySupport } from '@/components/usePasskeySupport'
 import { DeviceIcon } from '@/components/SessionsTable'
 import { When } from '@/components/When'
 import { Avatar } from '@/components/ui/Avatar'
@@ -26,10 +28,12 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { Strong, Text, TextButton } from '@/components/ui/Text'
 import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
+import { type Passkey, PasskeyService } from '@/gen/wisconsinauv/auth/v1/passkey_pb'
 import { SessionService, type Session } from '@/gen/wisconsinauv/auth/v1/session_pb'
 import type { User } from '@/gen/wisconsinauv/auth/v1/user_pb'
 import { refreshSession, useSession, useUser } from '@/lib/auth'
 import { flash } from '@/lib/flash'
+import { passkeyName, passkeysWork, unlockNames } from '@/lib/passkeys'
 import { usePasswordCheck } from '@/lib/password'
 import { invalidateService } from '@/lib/queryClient'
 import { isActive } from '@/lib/sessions'
@@ -439,6 +443,106 @@ function SignInMethods({ user }: { user: User }) {
   )
 }
 
+function AddPasskey() {
+  const { data } = useSession()
+  const support = usePasskeySupport()
+  if (!passkeysWork()) {
+    return (
+      <Row
+        icon={<PlusIcon className={iconColor} />}
+        title="Add a passkey"
+        detail="This browser can’t use passkeys. Try another one."
+      />
+    )
+  }
+  const here = support?.manager
+    ? 'your password manager'
+    : support?.unlock && unlockNames[support.unlock]
+  return (
+    <Row
+      icon={<PlusIcon className={iconColor} />}
+      title="Add a passkey"
+      detail={here ? `Use ${here}, a phone, or a security key.` : 'Use a phone or a security key.'}
+      action={
+        <Button
+          outline
+          // Passkeys belong to the sign-in site, so only its pages can make one.
+          to={`${data?.authUrl}/passkey?add=1&next=%2Faccount`}
+          reloadDocument
+          aria-label="Add a passkey"
+        >
+          Add
+        </Button>
+      }
+    />
+  )
+}
+
+function Passkeys() {
+  const { data, isPending, error } = useQuery(PasskeyService.method.listMyPasskeys, {})
+  const listRef = useRef<HTMLUListElement>(null)
+  const [removing, setRemoving] = useState<Passkey>()
+  const remove = useMutation(PasskeyService.method.removeMyPasskey, {
+    onSuccess: async () => {
+      await Promise.all([invalidateService(PasskeyService), refreshSession()])
+      setRemoving(undefined)
+      listRef.current?.focus({ preventScroll: true })
+      flash.success('Passkey removed')
+    },
+  })
+  if (isPending) {
+    return (
+      <output className={`${card} flex justify-center py-10`}>
+        <LoadingSpinner />
+        <span className="sr-only">Loading passkeys</span>
+      </output>
+    )
+  }
+  if (error) return <QueryError title="Could not load your passkeys" error={error} />
+  return (
+    <>
+      <Rows label="Passkeys" ref={listRef}>
+        {data.passkeys.map((p) => (
+          <Row
+            key={p.id}
+            icon={<PasskeyIcon passkey={p} />}
+            title={
+              <>
+                {passkeyName(p)}
+                {p.synced && <Badge>Synced</Badge>}
+              </>
+            }
+            detail={<PasskeyFacts passkey={p} />}
+            action={
+              <Button
+                outline
+                onClick={() => {
+                  remove.reset()
+                  setRemoving(p)
+                }}
+                aria-label={`Remove ${passkeyName(p)}`}
+              >
+                Remove
+              </Button>
+            }
+          />
+        ))}
+        <AddPasskey />
+      </Rows>
+      <RemovePasskeyAlert
+        passkey={removing}
+        onClose={() => setRemoving(undefined)}
+        onConfirm={(p) => remove.mutate({ id: p.id })}
+        description={(p) =>
+          `You can’t sign in with it after this. ${p.provider ? `Delete it from ${p.provider} too, or it will keep being suggested.` : 'It may still be suggested until you delete it from your device.'}`
+        }
+        busy={remove.isPending}
+        error={remove.error}
+      />
+    </>
+  )
+}
+
 function Device({ session: s, onSignedOut }: { session: Session; onSignedOut: () => void }) {
   const detailId = useId()
   const revoke = useMutation(SessionService.method.revokeMySession, {
@@ -460,8 +564,7 @@ function Device({ session: s, onSignedOut }: { session: Session; onSignedOut: ()
         </>
       }
       detail={
-        // One line of facts with dots between them, or a line each on a phone.
-        <span className="flex flex-col sm:flex-row sm:flex-wrap sm:[&>*+*]:before:whitespace-pre sm:[&>*+*]:before:content-['_·_']">
+        <Facts>
           <span>
             {isActive(s) ? (
               'Active now'
@@ -475,7 +578,7 @@ function Device({ session: s, onSignedOut }: { session: Session; onSignedOut: ()
             Signed in <When at={s.createdAt} />
           </span>
           {s.ip && <span>{s.ip}</span>}
-        </span>
+        </Facts>
       }
       action={
         !s.current && (
@@ -534,6 +637,12 @@ export function AccountPage() {
       <Profile user={user} />
       <Section title="Sign-in methods" description="The ways you can get into your account.">
         <SignInMethods user={user} />
+      </Section>
+      <Section
+        title="Passkeys"
+        description="Sign in with your fingerprint, face, or password manager instead of a password."
+      >
+        <Passkeys />
       </Section>
       <Section
         title="Devices"

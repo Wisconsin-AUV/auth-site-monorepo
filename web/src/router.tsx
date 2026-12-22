@@ -4,6 +4,7 @@ import { AuthLayout } from '@/layouts/AuthLayout'
 import { FullPageSpinner } from '@/layouts/Leave'
 import { MessageLayout } from '@/layouts/MessageLayout'
 import { OnSite } from '@/layouts/OnSite'
+import { PasskeyLayout } from '@/layouts/PasskeyLayout'
 import { RouteError } from '@/layouts/RouteError'
 import { VerifyLayout } from '@/layouts/VerifyLayout'
 import { pageData } from '@/lib/pageData'
@@ -147,6 +148,16 @@ export const routes: RouteObject[] = [
                 path: 'no-access',
                 lazy: () =>
                   import('@/pages/NoAccessPage').then((m) => ({ Component: m.NoAccessPage })),
+              },
+            ],
+          },
+          {
+            element: <PasskeyLayout />,
+            children: [
+              {
+                path: 'passkey',
+                lazy: () =>
+                  import('@/pages/AddPasskeyPage').then((m) => ({ Component: m.AddPasskeyPage })),
               },
             ],
           },

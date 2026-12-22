@@ -57,7 +57,8 @@ export function withNext(
   return query.size > 0 ? `${path}?${query}` : path
 }
 
-export type LoginMethod = 'password' | 'code' | 'slack'
+const loginMethods = ['password', 'code', 'slack', 'passkey'] as const
+export type LoginMethod = (typeof loginMethods)[number]
 
 // Set by the API after a successful sign-in.
 export function lastLoginMethod(cookies = document.cookie): LoginMethod | null {
@@ -65,5 +66,5 @@ export function lastLoginMethod(cookies = document.cookie): LoginMethod | null {
     .split('; ')
     .find((c) => c.startsWith('auth_last_login='))
     ?.split('=')[1]
-  return value === 'password' || value === 'code' || value === 'slack' ? value : null
+  return loginMethods.find((m) => m === value) ?? null
 }

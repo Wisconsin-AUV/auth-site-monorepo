@@ -24,10 +24,12 @@ function useSignInAgain() {
 
 function PasswordForm({
   username,
+  hasPasskey,
   inputRef,
   onAnswer,
 }: {
   username: string
+  hasPasskey: boolean
   inputRef: React.RefObject<HTMLInputElement | null>
   onAnswer: (confirmed: boolean) => void
 }) {
@@ -61,7 +63,7 @@ function PasswordForm({
           <LabelRow
             action={
               <TextLink to={signInAgain} reloadDocument className="text-sm/6">
-                Sign in again instead
+                {hasPasskey ? 'Use a passkey instead' : 'Sign in again instead'}
               </TextLink>
             }
           >
@@ -88,13 +90,16 @@ function PasswordForm({
   )
 }
 
-function SignInAgain({ onCancel }: { onCancel: () => void }) {
+function SignInAgain({ hasPasskey, onCancel }: { hasPasskey: boolean; onCancel: () => void }) {
   const signInAgain = useSignInAgain()
   return (
     <>
       <DialogTitle>Confirm it’s you</DialogTitle>
       <DialogDescription>
-        Your account has no password, so sign in again to continue. You’ll come back to this page.
+        {hasPasskey
+          ? 'Sign in again with your passkey to continue.'
+          : 'Your account has no password, so sign in again to continue.'}{' '}
+        You’ll come back to this page.
       </DialogDescription>
       <DialogActions>
         <Button plain onClick={onCancel}>
@@ -124,11 +129,12 @@ export function ConfirmDialog() {
       {user?.hasPassword ? (
         <PasswordForm
           username={user.username}
+          hasPasskey={user.hasPasskey}
           inputRef={passwordRef}
           onAnswer={(confirmed) => answer?.(confirmed)}
         />
       ) : (
-        <SignInAgain onCancel={() => answer?.(false)} />
+        <SignInAgain hasPasskey={user?.hasPasskey ?? false} onCancel={() => answer?.(false)} />
       )}
     </Dialog>
   )

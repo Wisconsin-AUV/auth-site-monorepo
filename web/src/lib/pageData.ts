@@ -8,6 +8,7 @@ import { AuditService } from '@/gen/wisconsinauv/auth/v1/audit_pb'
 import { DatabaseService } from '@/gen/wisconsinauv/auth/v1/database_pb'
 import { GroupService } from '@/gen/wisconsinauv/auth/v1/group_pb'
 import { InviteService } from '@/gen/wisconsinauv/auth/v1/invite_pb'
+import { PasskeyService } from '@/gen/wisconsinauv/auth/v1/passkey_pb'
 import { SessionService } from '@/gen/wisconsinauv/auth/v1/session_pb'
 import { SigningKeyService } from '@/gen/wisconsinauv/auth/v1/signing_key_pb'
 import { UserService } from '@/gen/wisconsinauv/auth/v1/user_pb'
@@ -45,12 +46,16 @@ export function userActivity(id: string) {
 
 export const pageData = {
   myApps: loader('anyone', () => load(AppService.method.listMyApps, {})),
-  account: loader('anyone', () => load(SessionService.method.listMySessions, {})),
+  account: loader('anyone', () => {
+    load(SessionService.method.listMySessions, {})
+    load(PasskeyService.method.listMyPasskeys, {})
+  }),
   users: loader('admin', () => load(UserService.method.listUsers, {})),
   user: loader('admin', (id) => {
     load(UserService.method.listUsers, {})
     load(AccessService.method.listUserAccess, { userId: id })
     load(SessionService.method.listSessions, { userId: id })
+    load(UserService.method.listUserPasskeys, { userId: id })
     load(AuditService.method.listAuditLog, userActivity(id))
   }),
   groups: loader('admin', () => load(GroupService.method.listGroups, {})),

@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows
 
 - Sign up, verify an email, sign in with a password, an emailed code, or Slack, and reset a password
 - Account page for your profile, password, and sessions
+- Passkeys: sign in with Touch ID, Windows Hello, a password manager, a phone, or a security key. The pages name the one you have, and admins can remove someone’s
 - Admin panel for users, invites, sessions, the audit log, settings, emails, and backups
 - `auth user create` and `auth user role` on the server
 - Sign in to other apps with OpenID Connect, and connect them with `auth app create`
