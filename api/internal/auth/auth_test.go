@@ -103,6 +103,7 @@ func TestClientIP(t *testing.T) {
 		{"peer without proxy", nil, "", "10.0.0.2"},
 		{"spoofed header is ignored", cf, "", "10.0.0.2"},
 		{"trusted header", cf, "CF-Connecting-IP", "203.0.113.7"},
+		{"trusted header with a list", http.Header{"Cf-Connecting-Ip": {"1.2.3.4, 203.0.113.7"}}, "CF-Connecting-IP", "10.0.0.2"},
 		{"trusted header missing", http.Header{}, "CF-Connecting-IP", "10.0.0.2"},
 	} {
 		if got := clientIP("10.0.0.2:5123", tt.h, tt.header); got != tt.want {

@@ -148,7 +148,6 @@ type EmailCode struct {
 	Purpose   string             `json:"purpose"`
 	Email     string             `json:"email"`
 	CodeHash  []byte             `json:"code_hash"`
-	Attempts  int32              `json:"attempts"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
 }

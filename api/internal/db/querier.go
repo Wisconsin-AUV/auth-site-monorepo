@@ -25,7 +25,6 @@ type Querier interface {
 	ApprovedSignupOpen(ctx context.Context) (bool, error)
 	ConfirmIDSession(ctx context.Context, tokenHash []byte) (int64, error)
 	CopySession(ctx context.Context, arg CopySessionParams) (uuid.UUID, error)
-	CountEmailCodeAttempt(ctx context.Context, arg CountEmailCodeAttemptParams) error
 	CountRecentRefreshTokens(ctx context.Context, appSessionID uuid.UUID) (int64, error)
 	CreateAccessToken(ctx context.Context, arg CreateAccessTokenParams) (CreateAccessTokenRow, error)
 	CreateApp(ctx context.Context, arg CreateAppParams) (App, error)
@@ -200,6 +199,7 @@ type Querier interface {
 	SetPassword(ctx context.Context, arg SetPasswordParams) error
 	SetPendingEmail(ctx context.Context, arg SetPendingEmailParams) (User, error)
 	SetUserDisabled(ctx context.Context, arg SetUserDisabledParams) (User, error)
+	SignedUpApproved(ctx context.Context, arg SignedUpApprovedParams) (bool, error)
 	StartBackup(ctx context.Context, id int64) (int64, error)
 	TakeSignOuts(ctx context.Context) ([]TakeSignOutsRow, error)
 	TouchLogin(ctx context.Context, id uuid.UUID) error

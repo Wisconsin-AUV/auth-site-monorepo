@@ -42,6 +42,12 @@ func (m *mailbox) count(to string) int {
 }
 
 // from calls s over HTTP from an address.
+func (m *mailbox) last(to string) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.got[to][len(m.got[to])-1].Subject[:codeLength]
+}
+
 func from(t *testing.T, s *Service, ip string) authv1connect.AuthServiceClient {
 	t.Helper()
 	opts := s.opts
@@ -175,11 +181,30 @@ func TestStrangerCantLockSomeoneOut(t *testing.T) {
 	if err := ask("2001:db8::1"); err != nil {
 		t.Errorf("owner: %v", err)
 	}
+	// Many strangers only slow codes down, and what they guess doesn't matter.
 	for i := range 40 {
-		_ = ask(fmt.Sprintf("198.51.100.%d", i))
+		err := ask(fmt.Sprintf("198.51.100.%d", i))
+		_, _ = from(t, s, fmt.Sprintf("198.51.100.%d", i)).CheckResetCode(t.Context(), &authv1.CheckResetCodeRequest{Login: u.Username, Code: "00000000"})
+		if err != nil {
+			t.Fatalf("ask %d: %v", i, err)
+		}
 	}
-	if n := mail.count(u.Email); n != 20 {
-		t.Errorf("%d emails to one inbox, want 20", n)
+	sent := mail.count(u.Email)
+	again := func(age string) error {
+		if _, err := s.pool.Exec(t.Context(), `UPDATE email_codes SET created_at = now() - $2::interval WHERE user_id = $1`, u.ID, age); err != nil {
+			t.Fatal(err)
+		}
+		return s.sendAlone(t.Context(), u, purposeReset, origin{ip: "192.0.2.1"})
+	}
+	wantCode(t, again("4 minutes"), connect.CodeResourceExhausted)
+	if mail.count(u.Email) != sent {
+		t.Error("sent another code too soon")
+	}
+	if err := again("5 minutes"); err != nil {
+		t.Errorf("after the longer wait: %v", err)
+	}
+	if _, err := owner.CheckResetCode(t.Context(), &authv1.CheckResetCodeRequest{Login: u.Username, Code: mail.last(u.Email)}); err != nil {
+		t.Errorf("owner's code: %v", err)
 	}
 	if err := s.q.DeleteUserEmailCodes(t.Context(), u.ID); err != nil {
 		t.Fatal(err)
@@ -331,8 +356,8 @@ func TestEmailsCantBeAimedAtOthers(t *testing.T) {
 	for range 30 {
 		_ = s.sendAlone(t.Context(), db.User{ID: testUser(t, s, false).ID, Email: victim}, purposeVerify, origin{})
 	}
-	if n := mail.count(victim) - before; n != 20 {
-		t.Errorf("%d codes to one inbox, want 20", n)
+	if n := mail.count(victim) - before; n != 10 {
+		t.Errorf("%d codes to one inbox, want 10", n)
 	}
 }
 
@@ -463,5 +488,76 @@ func TestSlackIsntCalledForeverForOneAddress(t *testing.T) {
 	}
 	if calls.Load() != 200 || last != "/login?error=slack_busy" {
 		t.Errorf("%d calls, then sent to %s", calls.Load(), last)
+	}
+}
+
+func TestOneAddressCantUseUpTheEmails(t *testing.T) {
+	s, _ := testService(t)
+	mail := &mailbox{got: map[string][]email.Message{}}
+	s.opts = func() Options { return Options{Mailer: mail} }
+	s.mailLimit = newFailureLimiter(3, 24*time.Hour)
+	ask := func(ip string) error {
+		return s.sendAlone(t.Context(), testUser(t, s, true), purposeSignIn, origin{ip: ip})
+	}
+	for range 3 {
+		if err := ask("203.0.113.9"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wantCode(t, ask("203.0.113.9"), connect.CodeResourceExhausted)
+	if err := ask("203.0.113.10"); err != nil {
+		t.Errorf("another address: %v", err)
+	}
+}
+
+// Anyone can guess an email that an admin approved.
+func TestApprovedEmailCantBeSwapped(t *testing.T) {
+	s, mail := testService(t)
+	approved := "a-" + uuid.NewString()[:8] + "@wisc.edu"
+	if _, err := s.q.AddApprovedEmail(t.Context(), db.AddApprovedEmailParams{Email: approved}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = s.pool.Exec(context.Background(), `DELETE FROM approved_emails WHERE email = $1`, approved)
+	})
+	res, err := s.Register(t.Context(), registration(approved, ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanupUser(t, s, res)
+	code := mail.code(t, approved)
+	id := uuid.MustParse(res.GetUser().GetId())
+	change := func() error {
+		_, err := s.UpdateProfile(sessionCtx(t, s, id), &authv1.UpdateProfileRequest{
+			Name: res.GetUser().GetName(), Username: res.GetUser().GetUsername(), Email: "b-" + approved,
+		})
+		return err
+	}
+	wantCode(t, change(), connect.CodeFailedPrecondition)
+	mail.empty(t)
+	if _, err := s.VerifyEmail(sessionCtx(t, s, id), &authv1.VerifyEmailRequest{Code: code}); err != nil {
+		t.Fatal(err)
+	}
+	if err := change(); err != nil {
+		t.Errorf("after verifying: %v", err)
+	}
+}
+
+func TestSigningUpAtOnceDoesntListAccounts(t *testing.T) {
+	s, _ := testService(t)
+	s.opts = func() Options { return Options{AllowSignup: true} }
+	u := testUser(t, s, true)
+	var taken atomic.Int32
+	var wg sync.WaitGroup
+	for range 40 {
+		wg.Go(func() {
+			if _, err := s.Register(t.Context(), registration(u.Email, "")); connect.CodeOf(err) == connect.CodeAlreadyExists {
+				taken.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if n := taken.Load(); n != 10 {
+		t.Errorf("%d sign-ups found out that the email is taken, want 10", n)
 	}
 }

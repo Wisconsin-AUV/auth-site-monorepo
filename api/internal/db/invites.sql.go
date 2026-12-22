@@ -453,6 +453,22 @@ func (q *Queries) RevokeInvite(ctx context.Context, id int64) (Invite, error) {
 	return i, err
 }
 
+const signedUpApproved = `-- name: SignedUpApproved :one
+SELECT EXISTS (SELECT 1 FROM approved_emails WHERE email = $1 AND used_by = $2)
+`
+
+type SignedUpApprovedParams struct {
+	Email  string      `json:"email"`
+	UsedBy pgtype.UUID `json:"used_by"`
+}
+
+func (q *Queries) SignedUpApproved(ctx context.Context, arg SignedUpApprovedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, signedUpApproved, arg.Email, arg.UsedBy)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const useApprovedEmail = `-- name: UseApprovedEmail :exec
 UPDATE approved_emails SET used_by = $2, used_at = now() WHERE email = $1
 `

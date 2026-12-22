@@ -65,6 +65,9 @@ SELECT * FROM approved_emails WHERE email = $1 AND used_at IS NULL FOR UPDATE;
 -- name: UseApprovedEmail :exec
 UPDATE approved_emails SET used_by = $2, used_at = now() WHERE email = $1;
 
+-- name: SignedUpApproved :one
+SELECT EXISTS (SELECT 1 FROM approved_emails WHERE email = $1 AND used_by = $2);
+
 -- name: ApprovedSignupOpen :one
 SELECT EXISTS (SELECT 1 FROM approved_emails WHERE used_at IS NULL);
 

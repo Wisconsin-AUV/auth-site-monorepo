@@ -33,7 +33,7 @@ func (b inbox) code(t *testing.T, to string) string {
 		if m.To != to {
 			t.Fatalf("email went to %s, want %s", m.To, to)
 		}
-		return m.Subject[:codeDigits]
+		return m.Subject[:codeLength]
 	case <-time.After(5 * time.Second):
 		t.Fatal("no email sent")
 		return ""
@@ -143,7 +143,7 @@ func TestVerifyEmail(t *testing.T) {
 	wantCode(t, err, connect.CodeInvalidArgument)
 }
 
-func TestWrongCodesUseUpTheCode(t *testing.T) {
+func TestWrongCodesDontUseUpTheCode(t *testing.T) {
 	s, mail := testService(t)
 	u := testUser(t, s, false)
 	ctx := sessionCtx(t, s, u.ID)
@@ -152,14 +152,34 @@ func TestWrongCodesUseUpTheCode(t *testing.T) {
 	}
 	code := mail.code(t, u.Email)
 
-	// Each wrong guess returns an error, so this also checks the count
-	// survives the handler's failed response.
-	for range maxCodeAttempts {
-		_, err := s.VerifyEmail(ctx, &authv1.VerifyEmailRequest{Code: otherCode(code)})
-		wantCode(t, err, connect.CodeInvalidArgument)
+	guess := func(code string) error {
+		_, err := s.VerifyEmail(ctx, &authv1.VerifyEmailRequest{Code: code})
+		return err
 	}
-	_, err := s.VerifyEmail(ctx, &authv1.VerifyEmailRequest{Code: code})
-	wantCode(t, err, connect.CodeInvalidArgument)
+	for range 10 {
+		wantCode(t, guess(otherCode(code)), connect.CodeInvalidArgument)
+	}
+	wantCode(t, guess(code), connect.CodeResourceExhausted)
+	s.codeFailLimit = newFailureLimiter(10, time.Minute)
+	if err := guess(code); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestCodesCanBeTypedLoosely(t *testing.T) {
+	for typed, want := range map[string]string{
+		"7KM4XQ2D": "7KM4XQ2D", "7km4 -xq2d": "7KM4XQ2D", "OIL4XQ2D": "0114XQ2D",
+		"7KM4XQ2": "", "7KM4XQ2DD": "", "7KM4XQ2U": "", "7KM4XQ2é": "",
+	} {
+		if got, ok := normalizeCode(typed); got != want || ok != (want != "") {
+			t.Errorf("%q: got %q, %v", typed, got, ok)
+		}
+	}
+	for range 100 {
+		if code := newCode(); len(code) != codeLength || strings.Trim(code, codeLetters) != "" {
+			t.Fatalf("code = %q", code)
+		}
+	}
 }
 
 func TestChangeVerifiedEmail(t *testing.T) {

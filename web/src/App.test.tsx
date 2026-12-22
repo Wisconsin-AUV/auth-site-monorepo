@@ -256,6 +256,8 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Email sign-in code' }))
     const code = await screen.findByRole('textbox', { name: 'Code' })
 
+    fireEvent.change(code, { target: { value: 'oil4-xq' } })
+    expect(code).toHaveValue('0114XQ')
     fireEvent.change(code, { target: { value: '00000000' } })
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'That code is incorrect or has expired',

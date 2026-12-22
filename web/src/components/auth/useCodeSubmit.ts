@@ -35,7 +35,7 @@ export function useCodeSubmit(submit: (code: string) => Promise<unknown>, onDone
     submitting,
     submit: () => run(code),
     setCode,
-    // Sends the code as soon as the last digit is in.
+    // Sends the code as soon as the last box is filled.
     autoSubmit: (value: string) => {
       setCode(value)
       void run(value)

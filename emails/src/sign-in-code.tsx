@@ -58,7 +58,7 @@ This code was requested from ${origin.ip} (${origin.device}) at ${origin.time}. 
 
 SignInCode.PreviewProps = {
   username: 'wemby',
-  code: '31840675',
+  code: 'H3K8W0RZ',
   minutes: '10',
   origin: { ip: '128.104.24.71', device: 'Firefox on macOS', time: '14 October 2026, 05:04 UTC' },
   team: 'Wisconsin Autonomous Underwater Vehicles',

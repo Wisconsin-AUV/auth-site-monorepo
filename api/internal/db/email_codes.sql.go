@@ -12,20 +12,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const countEmailCodeAttempt = `-- name: CountEmailCodeAttempt :exec
-UPDATE email_codes SET attempts = attempts + 1 WHERE user_id = $1 AND purpose = $2
-`
-
-type CountEmailCodeAttemptParams struct {
-	UserID  uuid.UUID `json:"user_id"`
-	Purpose string    `json:"purpose"`
-}
-
-func (q *Queries) CountEmailCodeAttempt(ctx context.Context, arg CountEmailCodeAttemptParams) error {
-	_, err := q.db.Exec(ctx, countEmailCodeAttempt, arg.UserID, arg.Purpose)
-	return err
-}
-
 const deleteEmailCode = `-- name: DeleteEmailCode :exec
 DELETE FROM email_codes WHERE user_id = $1 AND purpose = $2
 `
@@ -46,7 +32,6 @@ VALUES ($1, $2, $3, $4, now() + make_interval(secs => $5::int))
 ON CONFLICT (user_id, purpose) DO UPDATE
 SET email = EXCLUDED.email,
     code_hash = EXCLUDED.code_hash,
-    attempts = 0,
     created_at = now(),
     expires_at = EXCLUDED.expires_at
 WHERE email_codes.created_at <= now() - make_interval(secs => $6::int)
@@ -85,7 +70,7 @@ func (q *Queries) IssueEmailCode(ctx context.Context, arg IssueEmailCodeParams) 
 }
 
 const lockEmailCode = `-- name: LockEmailCode :one
-SELECT user_id, purpose, email, code_hash, attempts, created_at, expires_at, expires_at <= now() AS expired FROM email_codes
+SELECT user_id, purpose, email, code_hash, created_at, expires_at, expires_at <= now() AS expired FROM email_codes
 WHERE user_id = $1 AND purpose = $2
 FOR UPDATE
 `
@@ -100,7 +85,6 @@ type LockEmailCodeRow struct {
 	Purpose   string             `json:"purpose"`
 	Email     string             `json:"email"`
 	CodeHash  []byte             `json:"code_hash"`
-	Attempts  int32              `json:"attempts"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
 	Expired   bool               `json:"expired"`
@@ -114,7 +98,6 @@ func (q *Queries) LockEmailCode(ctx context.Context, arg LockEmailCodeParams) (L
 		&i.Purpose,
 		&i.Email,
 		&i.CodeHash,
-		&i.Attempts,
 		&i.CreatedAt,
 		&i.ExpiresAt,
 		&i.Expired,

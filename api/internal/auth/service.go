@@ -3,14 +3,17 @@ package auth
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -57,9 +60,11 @@ type Service struct {
 	accountLimit *failureLimiter
 	// Emailed codes are limited per IP for requests and wrong guesses. Emails
 	// are limited per account and who asked, and more loosely per inbox, so
-	// that nobody can flood one or easily use up its owner's codes.
+	// that nobody can flood one or easily use up its owner's codes. mailLimit
+	// keeps one IP from using up everything the email provider will send.
 	requestLimit  *failureLimiter
 	codeFailLimit *failureLimiter
+	mailLimit     *failureLimiter
 	sendLimit     *failureLimiter
 	inboxLimit    *failureLimiter
 	noticeLimit   *failureLimiter
@@ -86,8 +91,9 @@ func NewService(pool *pgxpool.Pool, opts func() Options) *Service {
 		accountLimit:  newFailureLimiter(100, 15*time.Minute),
 		requestLimit:  newFailureLimiter(20, 15*time.Minute),
 		codeFailLimit: newFailureLimiter(10, 15*time.Minute),
+		mailLimit:     newFailureLimiter(300, 24*time.Hour),
 		sendLimit:     newFailureLimiter(5, time.Hour),
-		inboxLimit:    newFailureLimiter(20, time.Hour),
+		inboxLimit:    newFailureLimiter(10, time.Hour),
 		noticeLimit:   newFailureLimiter(5, time.Hour),
 		takenLimit:    newFailureLimiter(10, 15*time.Minute),
 		profileLimit:  newFailureLimiter(30, time.Hour),
@@ -261,8 +267,10 @@ func (s *Service) clientIP(ctx context.Context) string {
 // client could send it and pick a new address to dodge the per-IP limit.
 func clientIP(peer string, h http.Header, header string) string {
 	if header != "" {
-		if ip := strings.TrimSpace(h.Get(header)); ip != "" {
-			return ip
+		// Anything else, such as a list that a client could add to, would let it
+		// pick what it's limited by.
+		if ip, err := netip.ParseAddr(strings.TrimSpace(h.Get(header))); err == nil {
+			return ip.String()
 		}
 	}
 	host, _, err := net.SplitHostPort(peer)
@@ -274,9 +282,17 @@ func clientIP(peer string, h http.Header, header string) string {
 
 func (s *Service) Register(ctx context.Context, req *authv1.RegisterRequest) (*authv1.RegisterResponse, error) {
 	ip := limitKey(s.clientIP(ctx))
-	if blocked, wait := s.takenLimit.blocked(ip); blocked {
+	// Counted until it's clear that nothing was taken, so that many sign-ups at
+	// once can't all find out.
+	if blocked, wait := s.takenLimit.attempt(ip); blocked {
 		return nil, tooMany("sign-ups with taken details", wait)
 	}
+	taken := false
+	defer func() {
+		if !taken {
+			s.takenLimit.forgive(ip)
+		}
+	}()
 	p, err := NormalizeProfile(req.GetName(), req.GetUsername(), req.GetEmail())
 	if err != nil {
 		return nil, rpc.Invalid("%s", err)
@@ -314,7 +330,7 @@ func (s *Service) Register(ctx context.Context, req *authv1.RegisterRequest) (*a
 	})
 	if err != nil {
 		if dup := DuplicateError(err); dup != nil {
-			s.takenLimit.fail(ip)
+			taken = true
 			return nil, dup
 		}
 		return nil, rpc.Internal(err, "create user")
@@ -409,6 +425,19 @@ func (s *Service) UpdateProfile(ctx context.Context, req *authv1.UpdateProfileRe
 	if newEmail != current.Email {
 		if err := RequireRecent(ctx); err != nil {
 			return nil, err
+		}
+		// Only that email may sign up, and typing it doesn't make it theirs.
+		if !current.EmailVerifiedAt.Valid && !s.opts().AllowSignup {
+			approved, err := q.SignedUpApproved(ctx, db.SignedUpApprovedParams{
+				Email: current.Email, UsedBy: pgtype.UUID{Bytes: current.ID, Valid: true},
+			})
+			if err != nil {
+				return nil, rpc.Internal(err, "check approved email")
+			}
+			if approved {
+				return nil, connect.NewError(connect.CodeFailedPrecondition,
+					fmt.Errorf("an admin approved %s to sign up, so it has to be verified before you can change it", current.Email))
+			}
 		}
 	}
 	// A verified email stays until the new one is verified too.

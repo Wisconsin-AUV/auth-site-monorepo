@@ -5,8 +5,19 @@ import { useShake } from '@/components/useShake'
 
 export const CODE_LENGTH = 8
 
+// Codes have no I, L, O, or U. The first three are read as the digit they look
+// like.
+function clean(typed: string) {
+  return typed
+    .toUpperCase()
+    .replace(/[IL]/g, '1')
+    .replace(/O/g, '0')
+    .replace(/[^0-9A-Z]|U/g, '')
+    .slice(0, CODE_LENGTH)
+}
+
 // One real input under the boxes, so typing, backspace, paste, and one-time
-// code autofill all behave natively. The caret is held at the end, so digits
+// code autofill all behave natively. The caret is held at the end, so the boxes
 // fill in order.
 export function CodeInput({
   value,
@@ -34,16 +45,16 @@ export function CodeInput({
       <Headless.Input
         name="code"
         value={value}
-        onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH))}
+        onChange={(e) => onChange(clean(e.target.value))}
         onFocus={(e) => {
           setFocused(true)
           keepCaretAtEnd(e.currentTarget)
         }}
         onBlur={() => setFocused(false)}
         onSelect={(e) => keepCaretAtEnd(e.currentTarget)}
-        inputMode="numeric"
+        autoCapitalize="characters"
+        autoCorrect="off"
         autoComplete="one-time-code"
-        maxLength={CODE_LENGTH}
         spellCheck={false}
         required
         className="absolute inset-0 z-10 size-full cursor-text opacity-0"

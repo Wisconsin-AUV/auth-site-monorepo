@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
-	"math/big"
 	"strings"
 	"time"
 
@@ -27,10 +26,16 @@ import (
 const (
 	codeTTL      = 10 * time.Minute
 	codeCooldown = time.Minute
-	codeDigits   = 8
-	// Five guesses per code, and the few codes an account is sent in an hour,
-	// leave one this long out of reach even from many networks.
-	maxCodeAttempts = 5
+	// slowCooldown is how far apart codes are once an inbox has had many. It's
+	// short enough that the last one still works when the next is sent, so
+	// someone who asks for them all day can't keep the account's owner from
+	// having one.
+	slowCooldown = codeTTL / 2
+	// codeLetters leaves out I, L, O, and U, which are easy to misread. A code
+	// has 40 random bits, so guesses don't have to use it up, which would let
+	// anyone keep its owner from using it.
+	codeLetters = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+	codeLength  = 8
 	// wrongCodeTime hides how long it took to find out that a code is wrong,
 	// which is longer when there is an account.
 	wrongCodeTime = 100 * time.Millisecond
@@ -46,12 +51,14 @@ var (
 	errNoEmail  = connect.NewError(connect.CodeFailedPrecondition, errors.New("this server can't send email"))
 )
 
-func newCode() (string, error) {
-	n, err := rand.Int(rand.Reader, big.NewInt(100_000_000))
-	if err != nil {
-		return "", fmt.Errorf("read code: %w", err)
+func newCode() string {
+	code := make([]byte, codeLength)
+	// Never fails: Go ends the program if the system has no randomness.
+	_, _ = rand.Read(code)
+	for i, b := range code {
+		code[i] = codeLetters[int(b)%len(codeLetters)]
 	}
-	return fmt.Sprintf("%0*d", codeDigits, n.Int64()), nil
+	return string(code)
 }
 
 // hashCode needs a key, since anyone with a copy of the database could try every
@@ -63,16 +70,12 @@ func (s *Service) hashCode(userID uuid.UUID, purpose, code string) []byte {
 	return mac.Sum(nil)
 }
 
-// normalizeCode accepts a code typed with spaces or a dash.
+// normalizeCode accepts a code typed in lowercase, with spaces or a dash, or
+// with a letter that codes don't have because it looks like another.
 func normalizeCode(code string) (string, bool) {
-	code = strings.NewReplacer(" ", "", "-", "").Replace(code)
-	if len(code) != codeDigits {
+	code = strings.NewReplacer(" ", "", "-", "", "O", "0", "I", "1", "L", "1").Replace(strings.ToUpper(code))
+	if len(code) != codeLength || strings.Trim(code, codeLetters) != "" {
 		return "", false
-	}
-	for _, r := range code {
-		if r < '0' || r > '9' {
-			return "", false
-		}
 	}
 	return code, true
 }
@@ -121,17 +124,15 @@ func (s *Service) issueCode(ctx context.Context, q *db.Queries, u db.User, to, p
 	if s.opts().Mailer == nil {
 		return nil, errNoEmail
 	}
-	code, err := newCode()
-	if err != nil {
-		return nil, rpc.Internal(err, "issue code")
-	}
+	limits, cooldown := s.sendLimits(u.ID, to, purpose, from)
+	code := newCode()
 	_, err = q.IssueEmailCode(ctx, db.IssueEmailCodeParams{
 		UserID:          u.ID,
 		Purpose:         purpose,
 		Email:           to,
 		CodeHash:        s.hashCode(u.ID, purpose, code),
 		TtlSeconds:      int32(codeTTL.Seconds()),
-		CooldownSeconds: int32(codeCooldown.Seconds()),
+		CooldownSeconds: int32(cooldown.Seconds()),
 		KeepLive:        !resend,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -144,9 +145,8 @@ func (s *Service) issueCode(ctx context.Context, q *db.Queries, u db.User, to, p
 		return nil, rpc.Internal(err, "issue code")
 	}
 
-	limits := s.sendLimits(u.ID, to, purpose, from)
 	if blocked, wait := attemptAll(limits...); blocked {
-		return nil, tooMany("codes sent to this account", wait)
+		return nil, tooMany("emails", wait)
 	}
 
 	data := email.Code{
@@ -185,23 +185,28 @@ func (s *Service) issueCode(ctx context.Context, q *db.Queries, u db.User, to, p
 
 // sendLimits are apart for each purpose, so using up one leaves the other ways
 // in. Strangers can ask for codes to sign in and to reset a password, so those
-// count against whoever asked, and never hold back an admin.
-func (s *Service) sendLimits(account uuid.UUID, to, purpose string, from origin) []limit {
+// count against whoever asked, never hold back an admin, and only slow down
+// once the inbox has had many.
+func (s *Service) sendLimits(account uuid.UUID, to, purpose string, from origin) (limits []limit, cooldown time.Duration) {
 	key := purpose + " " + account.String()
 	if from.admin {
-		return []limit{{s.sendLimit, key + " admin"}}
+		return []limit{{s.sendLimit, key + " admin"}}, codeCooldown
 	}
-	if purpose != purposeVerify {
-		key += " " + limitKey(from.ip)
+	ip, inbox := limitKey(from.ip), limit{s.inboxLimit, purpose + " " + to}
+	limits = []limit{{s.mailLimit, ip}}
+	if purpose == purposeVerify {
+		return append(limits, limit{s.sendLimit, key}, inbox), codeCooldown
 	}
-	return []limit{{s.sendLimit, key}, {s.inboxLimit, purpose + " " + to}}
+	limits = append(limits, limit{s.sendLimit, key + " " + ip})
+	if blocked, _ := inbox.blocked(inbox.key); blocked {
+		return limits, slowCooldown
+	}
+	return append(limits, inbox), codeCooldown
 }
 
 // checkCode uses up the code if it matches, unless keep is set, and returns
-// the address it was sent to. A wrong guess counts against the code, so the
-// caller must commit q's transaction even when ok is false.
+// the address it was sent to. The caller limits guesses.
 func (s *Service) checkCode(ctx context.Context, q *db.Queries, userID uuid.UUID, purpose, code string, keep bool) (sentTo string, ok bool, err error) {
-	key := db.DeleteEmailCodeParams{UserID: userID, Purpose: purpose}
 	row, err := q.LockEmailCode(ctx, db.LockEmailCodeParams{UserID: userID, Purpose: purpose})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", false, nil
@@ -209,19 +214,13 @@ func (s *Service) checkCode(ctx context.Context, q *db.Queries, userID uuid.UUID
 	if err != nil {
 		return "", false, fmt.Errorf("load code: %w", err)
 	}
-	if row.Expired {
-		return "", false, q.DeleteEmailCode(ctx, key)
-	}
-	if subtle.ConstantTimeCompare(row.CodeHash, s.hashCode(userID, purpose, code)) != 1 {
-		if row.Attempts+1 >= maxCodeAttempts {
-			return "", false, q.DeleteEmailCode(ctx, key)
-		}
-		return "", false, q.CountEmailCodeAttempt(ctx, db.CountEmailCodeAttemptParams(key))
+	if subtle.ConstantTimeCompare(row.CodeHash, s.hashCode(userID, purpose, code)) != 1 || row.Expired {
+		return "", false, nil
 	}
 	if keep {
 		return row.Email, true, nil
 	}
-	return row.Email, true, q.DeleteEmailCode(ctx, key)
+	return row.Email, true, q.DeleteEmailCode(ctx, db.DeleteEmailCodeParams{UserID: userID, Purpose: purpose})
 }
 
 // SendPasswordReset emails u a password reset code on an admin's behalf. It
@@ -257,6 +256,10 @@ func (s *Service) VerifyEmail(ctx context.Context, req *authv1.VerifyEmailReques
 	if !ok {
 		return nil, errBadCode
 	}
+	guess := "verify " + CallerID(ctx).String()
+	if blocked, wait := s.codeFailLimit.attempt(guess); blocked {
+		return nil, tooMany("wrong codes", wait)
+	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return nil, rpc.Internal(err, "begin")
@@ -273,11 +276,9 @@ func (s *Service) VerifyEmail(ctx context.Context, req *authv1.VerifyEmailReques
 	}
 	// A code sent to an earlier pending email can't verify a later one.
 	if !ok || sentTo != verifyTarget(before) {
-		if err := tx.Commit(ctx); err != nil {
-			return nil, rpc.Internal(err, "commit")
-		}
 		return nil, errBadCode
 	}
+	s.codeFailLimit.forgive(guess)
 	user, err := q.VerifyUserEmail(ctx, db.VerifyUserEmailParams{ID: before.ID, Email: sentTo})
 	if err != nil {
 		if dup := DuplicateError(err); dup != nil {
@@ -499,8 +500,7 @@ func dropSignIns(ctx context.Context, q *db.Queries, id uuid.UUID) error {
 
 // matchCode finds and locks the account a code sent by requestCode belongs to.
 // Every failure looks the same and takes as long, so it can't tell anyone
-// whether the account exists. A wrong code commits tx so the guess still counts.
-// keep leaves a right code to be used later. The caller has counted the guess,
+// whether the account exists. keep leaves a right code to be used later. The caller has counted the guess,
 // which this takes back if it was right.
 func (s *Service) matchCode(ctx context.Context, tx pgx.Tx, login, rawCode, purpose string, keep bool) (db.User, error) {
 	slowest := time.After(wrongCodeTime)
@@ -529,9 +529,6 @@ func (s *Service) matchCode(ctx context.Context, tx pgx.Tx, login, rawCode, purp
 		return db.User{}, rpc.Internal(err, "check code")
 	}
 	if !known || !ok || sentTo != user.Email {
-		if err := tx.Commit(ctx); err != nil {
-			return db.User{}, rpc.Internal(err, "commit")
-		}
 		return fail()
 	}
 	s.codeFailLimit.forgive(limitKey(s.clientIP(ctx)))
@@ -546,8 +543,12 @@ func (s *Service) countGuess(ctx context.Context) error {
 }
 
 func tooMany(what string, wait time.Duration) error {
+	n, unit := wait.Minutes(), "minutes"
+	if n > 90 {
+		n, unit = wait.Hours(), "hours"
+	}
 	return connect.NewError(connect.CodeResourceExhausted,
-		fmt.Errorf("too many %s; try again in %d minutes", what, int(math.Ceil(wait.Minutes()))))
+		fmt.Errorf("too many %s; try again in %d %s", what, int(math.Ceil(n)), unit))
 }
 
 // describeDevice names the browser and OS in a User-Agent, such as "Firefox
