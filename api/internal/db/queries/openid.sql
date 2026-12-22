@@ -62,6 +62,16 @@ JOIN app_access x ON x.app_id = @app_id AND x.user_id = s.user_id
 WHERE s.id = @session_id AND s.signed_in_at = @signed_in_at
 RETURNING *;
 
+-- name: DeleteExtraAppSessions :exec
+-- Nothing else removes these before the session ends. The app doesn't have to be
+-- told, since the newest ones stay.
+DELETE FROM app_sessions WHERE id IN (
+    SELECT a.id FROM app_sessions a WHERE a.id IN (
+        SELECT o.id FROM app_sessions o WHERE o.session_id = @session_id AND o.app_id = @app_id
+        ORDER BY o.created_at DESC OFFSET @keep::int
+    ) FOR UPDATE SKIP LOCKED
+);
+
 -- name: GetAppSession :one
 -- Returns no row once the session has ended or the person can't use the app.
 SELECT sqlc.embed(a), s.user_id, x.roles FROM app_sessions a

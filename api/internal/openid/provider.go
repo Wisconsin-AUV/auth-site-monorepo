@@ -50,6 +50,8 @@ const (
 	// is stored until then, and starting one doesn't take an account. It has
 	// to fit a whole team on one network.
 	maxSignIns = 600
+	// maxAppSignIns is how many sign-ins to one app a session keeps.
+	maxAppSignIns = 20
 
 	// Pages in the web app.
 	loginPage     = "/login"
@@ -196,7 +198,7 @@ func (p *Provider) authorize(w http.ResponseWriter, r *http.Request) {
 	if !allowed {
 		// Someone else on their network could have used it up.
 		sess, ok, err := p.opts.Cookies.RequestSession(r.Context(), p.q, r.Header)
-		allowed = err == nil && ok && p.signIns.AllowKey("session "+sess.ID.String())
+		allowed = err == nil && ok && p.signIns.AllowKey("user "+sess.User.ID.String())
 	}
 	if !allowed {
 		http.Error(w, "too many sign-ins from your network; try again in a few minutes", http.StatusTooManyRequests)
@@ -361,6 +363,9 @@ func (p *Provider) finish(ctx context.Context, req authRequest, sess auth.Sessio
 	in, err := q.CreateAppSession(ctx, db.CreateAppSessionParams{AppID: req.row.AppID, Scopes: req.row.Scopes, SessionID: sess.ID, SignedInAt: pgtype.Timestamptz{Time: sess.SignedInAt, Valid: true}})
 	if err != nil {
 		return authRequest{}, fmt.Errorf("create app session: %w", err)
+	}
+	if err := q.DeleteExtraAppSessions(ctx, db.DeleteExtraAppSessionsParams{SessionID: sess.ID, AppID: req.row.AppID, Keep: maxAppSignIns}); err != nil {
+		return authRequest{}, fmt.Errorf("delete old app sessions: %w", err)
 	}
 	n, err := q.FinishAuthRequest(ctx, db.FinishAuthRequestParams{ID: req.row.ID, AppSessionID: in.ID})
 	if err != nil {

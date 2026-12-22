@@ -55,6 +55,10 @@ type Querier interface {
 	DeleteEmailCode(ctx context.Context, arg DeleteEmailCodeParams) error
 	DeleteExpiredAccessTokens(ctx context.Context) error
 	DeleteExpiredSessions(ctx context.Context) error
+	// Nothing else removes these before the session ends. The app doesn't have to be
+	// told, since the newest ones stay.
+	DeleteExtraAppSessions(ctx context.Context, arg DeleteExtraAppSessionsParams) error
+	DeleteExtraIDSessions(ctx context.Context, arg DeleteExtraIDSessionsParams) error
 	DeleteExtraSessions(ctx context.Context, arg DeleteExtraSessionsParams) error
 	DeleteGroup(ctx context.Context, id uuid.UUID) error
 	DeleteGroupAccess(ctx context.Context, arg DeleteGroupAccessParams) error

@@ -109,6 +109,10 @@ func withClient(ctx context.Context, ip, ua string) context.Context {
 // one used longest ago.
 const maxSessions = 50
 
+// maxIDSessions is how many sign-ins to the account site a session keeps. A
+// browser only needs one.
+const maxIDSessions = 10
+
 // maxUserAgent keeps a client from storing an arbitrarily long header.
 const maxUserAgent = 512
 
@@ -278,6 +282,9 @@ func (c Cookies) StartAccountSession(ctx context.Context, q *db.Queries, session
 	}
 	if n == 0 {
 		return nil, pgx.ErrNoRows
+	}
+	if err := q.DeleteExtraIDSessions(ctx, db.DeleteExtraIDSessionsParams{SessionID: sessionID, Keep: maxIDSessions}); err != nil {
+		return nil, fmt.Errorf("delete extra sessions: %w", err)
 	}
 	if old := c.token(WithSite(ctx, AccountSite), h); old != "" {
 		if err := q.DeleteIDSession(ctx, hashToken(old)); err != nil {

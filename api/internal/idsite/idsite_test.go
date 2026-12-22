@@ -505,3 +505,24 @@ func TestLocalPath(t *testing.T) {
 		}
 	}
 }
+
+func TestAccountSignInsDontPileUp(t *testing.T) {
+	f := newFixture(t)
+	b := f.browser(t)
+	f.signIn(b, "/")
+	for range 15 {
+		again := b.thief()
+		delete(again.cookies, "id.example.com")
+		again.open(accountURL + "/sign-in")
+		if again.user(accountURL) == nil {
+			t.Fatal("the newest one doesn't work")
+		}
+	}
+	var n int
+	if err := f.pool.QueryRow(t.Context(), `SELECT count(*) FROM id_sessions i JOIN sessions s ON s.id = i.session_id WHERE s.user_id = $1`, f.user.ID).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 10 {
+		t.Errorf("%d account sessions, want 10", n)
+	}
+}

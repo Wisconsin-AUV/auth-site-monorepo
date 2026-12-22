@@ -939,6 +939,14 @@ func TestSignInsFromOneAddressAreLimited(t *testing.T) {
 	// That was someone else on the network, for whoever is signed in.
 	b.signIn(s.user)
 	a.code(b)
+	// A new session doesn't start over.
+	for range maxSignIns {
+		s.p.signIns.AllowKey("user " + s.user.ID.String())
+	}
+	b.signIn(s.user)
+	if status, _, _ := b.get(a.authURL()); status != http.StatusTooManyRequests {
+		t.Errorf("in a new session: status = %d", status)
+	}
 }
 
 func TestAbandonedSignInsAreDeleted(t *testing.T) {
@@ -1214,5 +1222,35 @@ func TestAppSignInEndsWithTheOldCookie(t *testing.T) {
 	sess.SignedInAt = sess.SignedInAt.Add(time.Second)
 	if _, err := s.p.finish(t.Context(), authRequest{row: row}, sess); err != nil {
 		t.Errorf("with the new cookie: %v", err)
+	}
+}
+
+func TestAppSignInsDontPileUp(t *testing.T) {
+	s := newServerIn(t, newSchema(t))
+	l, other := s.newListener(), s.newApp(true)
+	b := s.newBrowser()
+	b.signIn(s.user)
+	elsewhere, err := other.exchange(other.code(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := l.exchange(l.code(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range maxAppSignIns - 1 {
+		l.code(b)
+	}
+	l.wantWorking(first)
+	last, err := l.exchange(l.code(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.wantEnded(first)
+	l.wantWorking(last)
+	other.wantWorking(elsewhere)
+	// The person is still signed in, so the app isn't told otherwise.
+	if out, err := s.q.TakeSignOuts(t.Context()); err != nil || len(out) != 0 {
+		t.Errorf("sign-outs = %v, %v", out, err)
 	}
 }

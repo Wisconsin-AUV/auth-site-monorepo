@@ -248,6 +248,28 @@ func (q *Queries) DeleteExpiredAccessTokens(ctx context.Context) error {
 	return err
 }
 
+const deleteExtraAppSessions = `-- name: DeleteExtraAppSessions :exec
+DELETE FROM app_sessions WHERE id IN (
+    SELECT a.id FROM app_sessions a WHERE a.id IN (
+        SELECT o.id FROM app_sessions o WHERE o.session_id = $1 AND o.app_id = $2
+        ORDER BY o.created_at DESC OFFSET $3::int
+    ) FOR UPDATE SKIP LOCKED
+)
+`
+
+type DeleteExtraAppSessionsParams struct {
+	SessionID uuid.UUID `json:"session_id"`
+	AppID     uuid.UUID `json:"app_id"`
+	Keep      int32     `json:"keep"`
+}
+
+// Nothing else removes these before the session ends. The app doesn't have to be
+// told, since the newest ones stay.
+func (q *Queries) DeleteExtraAppSessions(ctx context.Context, arg DeleteExtraAppSessionsParams) error {
+	_, err := q.db.Exec(ctx, deleteExtraAppSessions, arg.SessionID, arg.AppID, arg.Keep)
+	return err
+}
+
 const deleteOldAuthRequests = `-- name: DeleteOldAuthRequests :exec
 DELETE FROM auth_requests WHERE id IN (
     SELECT id FROM auth_requests

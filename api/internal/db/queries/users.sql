@@ -87,6 +87,14 @@ SELECT @token_hash, s.id, s.signed_in_at FROM sessions s
 WHERE s.id = @session_id AND s.user_id = @user_id AND s.expires_at > now()
     AND date_trunc('second', s.signed_in_at) = date_trunc('second', @signed_in_at::timestamptz);
 
+-- name: DeleteExtraIDSessions :exec
+DELETE FROM id_sessions WHERE token_hash IN (
+    SELECT i.token_hash FROM id_sessions i WHERE i.token_hash IN (
+        SELECT o.token_hash FROM id_sessions o WHERE o.session_id = @session_id
+        ORDER BY o.created_at DESC OFFSET @keep::int
+    ) FOR UPDATE SKIP LOCKED
+);
+
 -- name: LookupIDSession :one
 -- Returns the session behind a sign-in to the account pages, unless the person
 -- can't use them or has signed in again since, as this could be a copy of the

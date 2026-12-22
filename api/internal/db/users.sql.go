@@ -154,6 +154,25 @@ func (q *Queries) DeleteExpiredSessions(ctx context.Context) error {
 	return err
 }
 
+const deleteExtraIDSessions = `-- name: DeleteExtraIDSessions :exec
+DELETE FROM id_sessions WHERE token_hash IN (
+    SELECT i.token_hash FROM id_sessions i WHERE i.token_hash IN (
+        SELECT o.token_hash FROM id_sessions o WHERE o.session_id = $1
+        ORDER BY o.created_at DESC OFFSET $2::int
+    ) FOR UPDATE SKIP LOCKED
+)
+`
+
+type DeleteExtraIDSessionsParams struct {
+	SessionID uuid.UUID `json:"session_id"`
+	Keep      int32     `json:"keep"`
+}
+
+func (q *Queries) DeleteExtraIDSessions(ctx context.Context, arg DeleteExtraIDSessionsParams) error {
+	_, err := q.db.Exec(ctx, deleteExtraIDSessions, arg.SessionID, arg.Keep)
+	return err
+}
+
 const deleteExtraSessions = `-- name: DeleteExtraSessions :exec
 DELETE FROM sessions WHERE id IN (
     SELECT s.id FROM sessions s WHERE s.user_id = $1
