@@ -458,7 +458,7 @@ describe('App', () => {
     expect(leaveTo).toHaveBeenCalledWith(waiting)
 
     fireEvent.click(screen.getByRole('link', { name: 'Use another account' }))
-    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Sign in to Krill' })).toBeInTheDocument()
     expect(router.state.location.search).toBe(`?next=${encodeURIComponent(waiting)}&again=1`)
   })
 

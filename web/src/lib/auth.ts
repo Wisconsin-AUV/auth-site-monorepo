@@ -26,6 +26,18 @@ export function appWaiting(params: URLSearchParams): string | null {
   return next?.startsWith('/authorize/continue?') ? next : null
 }
 
+// The app someone is signing in to, or undefined if there's none or it's unknown.
+export function useWaitingApp(params: URLSearchParams) {
+  const next = appWaiting(params)
+  const requestId = next ? (new URLSearchParams(next.split('?')[1]).get('request') ?? '') : ''
+  const { data, isLoading } = useQuery(
+    AuthService.method.getWaitingApp,
+    { requestId },
+    { enabled: requestId !== '', retry: false },
+  )
+  return { app: data?.app, isLoading }
+}
+
 // Keeps where someone is headed while they move between the sign-in pages.
 export function withNext(
   path: string,

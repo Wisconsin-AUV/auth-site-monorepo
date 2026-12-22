@@ -21,7 +21,7 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { Strong, Text, TextButton, TextLink } from '@/components/ui/Text'
 import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
-import { lastLoginMethod, refreshSession, useSession, withNext } from '@/lib/auth'
+import { lastLoginMethod, refreshSession, useSession, useWaitingApp, withNext } from '@/lib/auth'
 import { errorMessage } from '@/lib/errors'
 import { flash } from '@/lib/flash'
 import { signInError } from '@/lib/signInError'
@@ -29,6 +29,7 @@ import { signInError } from '@/lib/signInError'
 export function LoginPage() {
   const { data } = useSession()
   const [params, setParams] = useSearchParams()
+  const { app } = useWaitingApp(params)
   const signedOut = useLocation().state?.signedOut === true
   const [login, setLogin] = useState(params.get('login') ?? '')
   const [password, setPassword] = useState('')
@@ -141,7 +142,9 @@ export function LoginPage() {
         }}
       >
         <div className="mb-2 space-y-2 text-center">
-          <Heading>Sign in</Heading>
+          <Heading className="text-balance break-words">
+            {app && !app.internal ? `Sign in to ${app.name}` : 'Sign in'}
+          </Heading>
           <Text>
             {params.has('again') ? 'Sign in again to continue' : 'Use your Wisconsin AUV account'}
           </Text>
