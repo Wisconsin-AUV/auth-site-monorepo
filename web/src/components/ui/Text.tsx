@@ -31,7 +31,7 @@ export function TextButton({ className, ...props }: React.ComponentPropsWithoutR
       {...props}
       className={clsx(
         className,
-        'text-sm/6 font-normal text-zinc-500 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white',
+        'text-base/6 font-normal text-zinc-500 hover:text-zinc-950 sm:text-sm/6 dark:text-zinc-400 dark:hover:text-white',
       )}
     />
   )

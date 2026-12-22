@@ -86,9 +86,11 @@ export function ResetPasswordPage() {
   if (!data?.emailCodesEnabled) {
     return (
       <PageContentBlock title="Reset password · Wisconsin AUV Auth" width="w-full max-w-sm">
-        <div className="grid grid-cols-1 gap-8">
-          <Heading className="text-center">Password reset is off</Heading>
-          <Text className="text-center">Ask an admin to set a new password for you.</Text>
+        <div className="grid grid-cols-1 gap-6">
+          <div className="mb-2 space-y-2 text-center">
+            <Heading>Password reset is off</Heading>
+            <Text>Ask an admin to set a new password for you.</Text>
+          </div>
           {signInLink}
         </div>
       </PageContentBlock>
@@ -99,13 +101,13 @@ export function ResetPasswordPage() {
     return (
       <PageContentBlock title="Reset password · Wisconsin AUV Auth" width="w-full max-w-sm">
         <form
-          className="grid grid-cols-1 gap-8"
+          className="grid grid-cols-1 gap-6"
           onSubmit={(e) => {
             e.preventDefault()
             void sendCode()
           }}
         >
-          <Heading className="text-center">Reset your password</Heading>
+          <Heading className="mb-2 text-center text-balance">Reset your password</Heading>
           <FormError error={request.error} />
           <Field>
             <Label>Username or email</Label>
@@ -117,7 +119,7 @@ export function ResetPasswordPage() {
               required
             />
           </Field>
-          <Button type="submit" color="sky" className="w-full" disabled={sending}>
+          <Button type="submit" className="w-full" disabled={sending}>
             <Spinning when={sending} label="Sending code">
               Send code
             </Spinning>
@@ -131,14 +133,14 @@ export function ResetPasswordPage() {
   return (
     <PageContentBlock title="Reset password · Wisconsin AUV Auth" width="w-full max-w-sm">
       <form
-        className="grid grid-cols-1 gap-8"
+        className="grid grid-cols-1 gap-6"
         onSubmit={(e) => {
           e.preventDefault()
           if (step === 'code') void entry.submit()
           else void resetPassword()
         }}
       >
-        <div className="space-y-2 text-center">
+        <div className="mb-2 space-y-2 text-center">
           <Heading>Reset your password</Heading>
           <Text>
             {step === 'code'
@@ -150,14 +152,13 @@ export function ResetPasswordPage() {
         <input type="text" name="username" autoComplete="username" value={login} readOnly hidden />
         <AnimatePresence initial={false}>
           {step === 'code' ? (
-            <motion.div key="code" {...swapStep} className="grid grid-cols-1 gap-8">
+            <motion.div key="code" {...swapStep} className="grid grid-cols-1 gap-6">
               <Field>
                 <Label>Code</Label>
                 <CodeInput value={entry.code} onChange={entry.autoSubmit} shake={entry.shake} />
               </Field>
               <Button
                 type="submit"
-                color="sky"
                 className="w-full"
                 disabled={entry.code.length !== CODE_LENGTH || entry.submitting}
               >
@@ -180,7 +181,7 @@ export function ResetPasswordPage() {
               </div>
             </motion.div>
           ) : (
-            <motion.div key="password" {...swapStep} className="grid grid-cols-1 gap-8">
+            <motion.div key="password" {...swapStep} className="grid grid-cols-1 gap-6">
               <Field>
                 <Label>New password</Label>
                 <PasswordInput
@@ -202,7 +203,6 @@ export function ResetPasswordPage() {
               </Field>
               <Button
                 type="submit"
-                color="sky"
                 className="w-full"
                 disabled={mismatch || !confirm || !check.ok || resetting}
               >

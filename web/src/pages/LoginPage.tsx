@@ -112,7 +112,7 @@ export function LoginPage() {
   return (
     <PageContentBlock title="Sign in · Wisconsin AUV Auth" width="w-full max-w-sm">
       <form
-        className="relative grid grid-cols-1 gap-8"
+        className="relative grid grid-cols-1 gap-6"
         onSubmit={(e) => {
           e.preventDefault()
           if (!onPasswordStep) {
@@ -123,7 +123,7 @@ export function LoginPage() {
           signIn.mutate({ login, password })
         }}
       >
-        <div className="space-y-2 text-center">
+        <div className="mb-2 space-y-2 text-center">
           <Heading>Sign in</Heading>
           <Text>
             {params.has('again') ? 'Sign in again to continue' : 'Use your Wisconsin AUV account'}
@@ -157,7 +157,7 @@ export function LoginPage() {
                     data?.emailCodesEnabled && (
                       <TextLink
                         to={withNext('/reset-password', params, { login })}
-                        className="text-sm/6"
+                        className="text-base/6 sm:text-sm/6"
                       >
                         Forgot password?
                       </TextLink>
@@ -181,12 +181,7 @@ export function LoginPage() {
           )}
         </AnimatePresence>
         <div className="relative">
-          <Button
-            type="submit"
-            color="sky"
-            className="w-full"
-            disabled={signIn.isPending || continuing}
-          >
+          <Button type="submit" className="w-full" disabled={signIn.isPending || continuing}>
             {signIn.isPending || continuing ? (
               <>
                 <LoadingSpinner className="my-1 size-4" />
@@ -205,7 +200,7 @@ export function LoginPage() {
         )}
         <AnimatePresence initial={false}>
           {onPasswordStep && (
-            <motion.div key="other-methods" {...fadeWithPassword} className="grid gap-8">
+            <motion.div key="other-methods" {...fadeWithPassword} className="grid gap-6">
               {data?.emailCodesEnabled && (
                 <>
                   <OrDivider />
@@ -233,7 +228,7 @@ export function LoginPage() {
                   </div>
                 </>
               )}
-              <TextButton onClick={back} className="mt-8 flex items-center justify-center gap-1">
+              <TextButton onClick={back} className="flex items-center justify-center gap-1">
                 <ChevronLeftIcon className="size-4" />
                 Change method
               </TextButton>
@@ -263,13 +258,13 @@ function CodeSignIn({ login, onBack }: { login: string; onBack: () => void }) {
   return (
     <PageContentBlock title="Sign in · Wisconsin AUV Auth" width="w-full max-w-sm">
       <form
-        className="grid grid-cols-1 gap-8"
+        className="grid grid-cols-1 gap-6"
         onSubmit={(e) => {
           e.preventDefault()
           void entry.submit()
         }}
       >
-        <div className="space-y-2 text-center">
+        <div className="mb-2 space-y-2 text-center">
           <Heading>Check your email</Heading>
           <Text>If that account exists, we emailed it a sign-in code.</Text>
         </div>
@@ -280,7 +275,6 @@ function CodeSignIn({ login, onBack }: { login: string; onBack: () => void }) {
         </Field>
         <Button
           type="submit"
-          color="sky"
           className="w-full"
           disabled={entry.code.length !== CODE_LENGTH || entry.submitting}
         >

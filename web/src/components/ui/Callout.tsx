@@ -39,7 +39,7 @@ export function Callout({
       role={roles[type]}
       className={clsx(
         className,
-        'flex items-start gap-3 rounded-lg px-4 py-3 text-sm/6',
+        'flex items-start gap-3 rounded-lg px-4 py-3 text-base/6 sm:text-sm/6',
         styles[type],
       )}
     >

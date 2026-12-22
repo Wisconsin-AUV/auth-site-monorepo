@@ -25,16 +25,16 @@ export function SignOutPage() {
 
   return (
     <PageContentBlock title="Sign out · Wisconsin AUV Auth" width="w-full max-w-sm">
-      <div className="grid grid-cols-1 gap-8">
-        <div className="space-y-2 text-center">
+      <div className="grid grid-cols-1 gap-6">
+        <div className="mb-2 space-y-2 text-center">
           <Heading>Sign out?</Heading>
           <Text>
             You’re signed in as <Strong>{user.email}</Strong>.
           </Text>
         </div>
         <FormError error={logout.error} />
-        <div className="grid gap-4">
-          <Button color="sky" onClick={() => logout.mutate({})} disabled={logout.isPending}>
+        <div className="grid gap-3">
+          <Button onClick={() => logout.mutate({})} disabled={logout.isPending}>
             Sign out
           </Button>
           <Button outline to="/">

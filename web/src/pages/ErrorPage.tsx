@@ -53,20 +53,14 @@ export function ErrorPage() {
         </div>
         <div className="flex flex-wrap gap-3">
           {reason === 'sign-out' ? (
-            <Button color="sky" to={`${data?.authUrl ?? ''}/sign-out`}>
-              Sign out here
-            </Button>
+            <Button to={`${data?.authUrl ?? ''}/sign-out`}>Sign out here</Button>
           ) : reason === 'sign-in' ? (
-            <Button color="sky" to={`${data?.idUrl ?? ''}/sign-in`} reloadDocument>
+            <Button to={`${data?.idUrl ?? ''}/sign-in`} reloadDocument>
               Try again
             </Button>
           ) : (
             <>
-              {canGoBack && (
-                <Button color="sky" onClick={() => window.history.back()}>
-                  Go back
-                </Button>
-              )}
+              {canGoBack && <Button onClick={() => window.history.back()}>Go back</Button>}
               <Button outline to={`${data?.idUrl ?? ''}/account`}>
                 {data?.user ? 'Go to your account' : 'Sign in to your account'}
               </Button>

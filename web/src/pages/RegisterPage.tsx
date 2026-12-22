@@ -58,9 +58,11 @@ export function RegisterPage() {
   if (invite && !checked.data?.valid) {
     return (
       <PageContentBlock title="Sign up · Wisconsin AUV Auth" width="w-full max-w-sm">
-        <div className="grid grid-cols-1 gap-8">
-          <Heading className="text-center">This invite has expired</Heading>
-          <Text className="text-center">Ask an admin for a new link.</Text>
+        <div className="grid grid-cols-1 gap-6">
+          <div className="mb-2 space-y-2 text-center">
+            <Heading>This invite has expired</Heading>
+            <Text>Ask an admin for a new link.</Text>
+          </div>
           {signInLink}
         </div>
       </PageContentBlock>
@@ -70,9 +72,11 @@ export function RegisterPage() {
   if (!invite && !data?.signupEnabled && !data?.approvedSignupOpen) {
     return (
       <PageContentBlock title="Sign up · Wisconsin AUV Auth" width="w-full max-w-sm">
-        <div className="grid grid-cols-1 gap-8">
-          <Heading className="text-center">Sign-up is closed</Heading>
-          <Text className="text-center">Ask an admin for an invite.</Text>
+        <div className="grid grid-cols-1 gap-6">
+          <div className="mb-2 space-y-2 text-center">
+            <Heading>Sign-up is closed</Heading>
+            <Text>Ask an admin for an invite.</Text>
+          </div>
           {data?.slackEnabled && <SlackButton label="Continue with Slack" />}
           {signInLink}
         </div>
@@ -83,13 +87,15 @@ export function RegisterPage() {
   return (
     <PageContentBlock title="Sign up · Wisconsin AUV Auth" width="w-full max-w-sm">
       <form
-        className="grid grid-cols-1 gap-8"
+        className="grid grid-cols-1 gap-6"
         onSubmit={(e) => {
           e.preventDefault()
           register.mutate({ ...form, inviteToken: invite })
         }}
       >
-        <Heading className="text-center">Create your Wisconsin AUV account</Heading>
+        <Heading className="mb-2 text-center text-balance">
+          Create your Wisconsin AUV account
+        </Heading>
         <FormError error={register.error} />
         <Field>
           <Label>Name</Label>
@@ -135,12 +141,7 @@ export function RegisterPage() {
             placement="right"
           />
         </Field>
-        <Button
-          type="submit"
-          color="sky"
-          className="w-full"
-          disabled={register.isPending || !check.ok}
-        >
+        <Button type="submit" className="w-full" disabled={register.isPending || !check.ok}>
           Create account
         </Button>
         {data?.slackEnabled && (

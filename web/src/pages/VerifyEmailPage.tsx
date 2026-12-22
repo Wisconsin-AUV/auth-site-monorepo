@@ -57,13 +57,13 @@ export function VerifyEmailPage() {
     return (
       <PageContentBlock title="Verify your email · Wisconsin AUV Auth" width="w-full max-w-sm">
         <form
-          className="grid grid-cols-1 gap-8"
+          className="grid grid-cols-1 gap-6"
           onSubmit={(e) => {
             e.preventDefault()
             update.mutate({ name: user.name, username: user.username, email })
           }}
         >
-          <Heading className="text-center">Change your email</Heading>
+          <Heading className="mb-2 text-center text-balance">Change your email</Heading>
           <FormError error={update.error} />
           <Field>
             <Label>Email</Label>
@@ -76,7 +76,7 @@ export function VerifyEmailPage() {
               required
             />
           </Field>
-          <Button type="submit" color="sky" className="w-full" disabled={update.isPending}>
+          <Button type="submit" className="w-full" disabled={update.isPending}>
             Send code
           </Button>
           <TextButton onClick={() => setEditing(false)}>Back</TextButton>
@@ -88,13 +88,13 @@ export function VerifyEmailPage() {
   return (
     <PageContentBlock title="Verify your email · Wisconsin AUV Auth" width="w-full max-w-sm">
       <form
-        className="grid grid-cols-1 gap-8"
+        className="grid grid-cols-1 gap-6"
         onSubmit={(e) => {
           e.preventDefault()
           void entry.submit()
         }}
       >
-        <div className="space-y-2 text-center">
+        <div className="mb-2 space-y-2 text-center">
           <Heading>Verify your email</Heading>
           <Text>
             Enter the code sent to <Strong>{target}</Strong>.
@@ -107,7 +107,6 @@ export function VerifyEmailPage() {
         </Field>
         <Button
           type="submit"
-          color="sky"
           className="w-full"
           disabled={entry.code.length !== CODE_LENGTH || entry.submitting}
         >

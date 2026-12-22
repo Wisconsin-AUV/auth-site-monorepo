@@ -14,7 +14,7 @@ const OPEN_S = 0.067
 const FADE_S = 0.117
 
 export const revealPassword = {
-  initial: { height: 0, marginTop: '-2rem', opacity: 0, overflow: 'hidden' },
+  initial: { height: 0, marginTop: '-1.5rem', opacity: 0, overflow: 'hidden' },
   animate: {
     height: 'auto',
     marginTop: 0,
@@ -42,7 +42,7 @@ export const swapStep = {
   animate: revealPassword.animate,
   exit: {
     height: 0,
-    marginTop: '-2rem',
+    marginTop: '-1.5rem',
     opacity: 0,
     overflow: 'hidden',
     transition: {

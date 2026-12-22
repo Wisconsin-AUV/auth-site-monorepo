@@ -29,10 +29,10 @@ export function NoAccessPage() {
   const again = new URLSearchParams({ ...(next && { next }), again: '1' })
   return (
     <PageContentBlock title="No access · Wisconsin AUV Auth" width="w-full max-w-sm">
-      <div className="grid grid-cols-1 gap-8">
-        <div className="space-y-4 text-center">
+      <div className="grid grid-cols-1 gap-6">
+        <div className="mb-2 space-y-2 text-center">
           {data?.app && (
-            <div className="flex justify-center">
+            <div className="mb-4 flex justify-center">
               <AppIcon app={data.app} className="size-12 text-xl" />
             </div>
           )}
@@ -44,12 +44,8 @@ export function NoAccessPage() {
             If you need it, ask an admin of {session.teamName || 'your team'} to give you access.
           </Text>
         </div>
-        <div className="grid gap-4">
-          {next && (
-            <Button color="sky" onClick={() => leaveTo(next)}>
-              Try again
-            </Button>
-          )}
+        <div className="grid gap-3">
+          {next && <Button onClick={() => leaveTo(next)}>Try again</Button>}
           <Button outline to={`/login?${again}`}>
             Use another account
           </Button>
