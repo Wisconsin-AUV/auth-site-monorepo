@@ -24,7 +24,7 @@ import (
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/rpc"
 )
 
-var errBadLogin = connect.NewError(connect.CodeUnauthenticated, errors.New("incorrect username or password"))
+var errBadLogin = connect.NewError(connect.CodeUnauthenticated, errors.New("that username and password don't match. Check both and try again"))
 
 type Options struct {
 	Cookies Cookies
@@ -200,7 +200,7 @@ func (s *Service) Login(ctx context.Context, req *authv1.LoginRequest) (*authv1.
 		return nil, rpc.Internal(err, "lock user")
 	}
 	if user.Disabled {
-		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("this account is disabled"))
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("an admin turned off this account. Ask them if that's a mistake"))
 	}
 	if now, err := passwordHash(ctx, q, user.ID); err != nil {
 		return nil, err
@@ -290,7 +290,7 @@ func (s *Service) Register(ctx context.Context, req *authv1.RegisterRequest) (*a
 	// Counted until it's clear that nothing was taken, so that many sign-ups at
 	// once can't all find out.
 	if blocked, wait := s.signupTaken.attempt(ip); blocked {
-		return nil, tooMany("sign-ups with taken details", wait)
+		return nil, tooMany("sign-ups with a username or email that's in use", wait)
 	}
 	taken := false
 	defer func() {
@@ -428,7 +428,7 @@ func (s *Service) UpdateProfile(ctx context.Context, req *authv1.UpdateProfileRe
 	}
 	// Checked with the account locked, so that many calls at once can't all pass.
 	if blocked, wait := s.takenLimit.blocked(caller); blocked {
-		return nil, tooMany("taken usernames and emails", wait)
+		return nil, tooMany("changes to a username or email that's in use", wait)
 	}
 	newEmail := p.Email
 	if newEmail != current.Email && !InEmailDomain(newEmail, s.opts().SignupEmailDomain) {

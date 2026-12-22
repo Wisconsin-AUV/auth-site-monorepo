@@ -50,7 +50,7 @@ func validateEmail(email string) error {
 	}
 	addr, err := mail.ParseAddress(email)
 	if err != nil || addr.Address != email || !strings.Contains(email[strings.LastIndex(email, "@"):], ".") {
-		return errors.New("email is not valid")
+		return errors.New("that email doesn't look right. Check it for typos")
 	}
 	return nil
 }

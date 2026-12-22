@@ -22,7 +22,7 @@ export function OnSite({ site }: { site: Site }) {
           <div className="grid grid-cols-1 gap-6">
             <div className="mb-2 space-y-2 text-center">
               <Heading>We couldn’t load this page</Heading>
-              <Text>{errorMessage(error)}. Check your connection, then try again.</Text>
+              <Text>{errorMessage(error)}</Text>
             </div>
             <Button onClick={() => refreshSession()}>Try again</Button>
           </div>

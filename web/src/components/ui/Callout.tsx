@@ -54,7 +54,16 @@ export function Callout({
   )
 }
 
-export function FormError({ error, className }: { error: unknown; className?: string }) {
+// title says what didn't happen, and the message why and what to do about it.
+export function FormError({
+  title,
+  error,
+  className,
+}: {
+  title?: string
+  error: unknown
+  className?: string
+}) {
   const ref = useRef<HTMLDivElement>(null)
   // On a phone the button that failed can be a screen below this.
   useEffect(() => {
@@ -64,7 +73,7 @@ export function FormError({ error, className }: { error: unknown; className?: st
   if (!error || isCancelled(error)) return null
   return (
     <div ref={ref} className={clsx(className, 'scroll-my-6')}>
-      <Callout>{errorMessage(error)}</Callout>
+      <Callout title={title}>{errorMessage(error)}</Callout>
     </div>
   )
 }

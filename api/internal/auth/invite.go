@@ -15,8 +15,8 @@ import (
 )
 
 var (
-	errInviteUsed = errors.New("this invite link has expired or been used up")
-	errClosed     = errors.New("sign-up is closed; ask an admin for an account")
+	errInviteUsed = errors.New("this invite has expired or been used up. Ask an admin for a new one")
+	errClosed     = errors.New("only people with an invite can sign up. Ask an admin for one")
 )
 
 // NewInviteToken returns a token for an invite link and the hash to store.
@@ -106,7 +106,9 @@ func grantSignup(ctx context.Context, q *db.Queries, rules signupRules, token, e
 
 type errDomain struct{ domain string }
 
-func (e errDomain) Error() string { return "sign up with your @" + e.domain + " email" }
+func (e errDomain) Error() string {
+	return "that email isn't at " + e.domain + ". Use your @" + e.domain + " email, or ask an admin for an invite"
+}
 
 // record finishes the sign-up of u, who signs in with method.
 func (g grant) record(ctx context.Context, q *db.Queries, u db.User, method string) error {

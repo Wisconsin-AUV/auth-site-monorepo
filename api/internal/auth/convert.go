@@ -75,7 +75,7 @@ func DuplicateError(err error) error {
 	msg := "that account already exists"
 	switch pgErr.ConstraintName {
 	case "users_username_key":
-		msg = "that username is taken"
+		msg = "that username is taken. Try another"
 	case "users_email_key":
 		msg = "an account with that email already exists"
 	case "identities_pkey", "identities_user_id_provider_key":

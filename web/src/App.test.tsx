@@ -61,13 +61,16 @@ function transport({
       requestPasswordReset: () => ({}),
       register: (req) => {
         if (req.username === 'cooper') {
-          throw new ConnectError('that username is taken', Code.AlreadyExists)
+          throw new ConnectError('that username is taken. Try another', Code.AlreadyExists)
         }
         throw new ConnectError('too many sign-ups from your network', Code.ResourceExhausted)
       },
       signInWithCode: (req) => {
         if (req.code !== '12345678') {
-          throw new ConnectError('that code is incorrect or has expired', Code.InvalidArgument)
+          throw new ConnectError(
+            'that code is wrong or has expired. Send a new code',
+            Code.InvalidArgument,
+          )
         }
         return {}
       },
@@ -245,7 +248,7 @@ describe('App', () => {
     await router.navigate('/register?invite=old')
     render(<App transport={transport({ site: 'auth' })} />)
     expect(
-      await screen.findByRole('heading', { name: 'This invite has expired' }),
+      await screen.findByRole('heading', { name: 'This invite doesn’t work anymore' }),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Create account' })).not.toBeInTheDocument()
   })
@@ -271,7 +274,7 @@ describe('App', () => {
     expect(code).toHaveValue('0114XQ')
     fireEvent.change(code, { target: { value: '00000000' } })
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'That code is incorrect or has expired',
+      'We couldn’t sign you inThat code is wrong or has expired. Send a new code.',
     )
     expect(code).toHaveValue('')
   })
@@ -354,12 +357,12 @@ describe('App', () => {
     fireEvent.change(password, { target: { value: 'Vq7!mzRt-lagoon-42x' } })
     await waitFor(() => expect(password).not.toHaveAttribute('aria-invalid'))
     fireEvent.click(submit)
-    expect(await screen.findByText('That username is taken')).toBeInTheDocument()
+    expect(await screen.findByText('That username is taken. Try another.')).toBeInTheDocument()
     expect(field('Username')).toHaveFocus()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 
     fireEvent.change(field('Username'), { target: { value: 'cooper2' } })
-    expect(screen.queryByText('That username is taken')).not.toBeInTheDocument()
+    expect(screen.queryByText(/That username is taken/)).not.toBeInTheDocument()
     fireEvent.click(submit)
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many sign-ups')
   })
@@ -373,6 +376,9 @@ describe('App', () => {
         { name: 'We couldn’t check your invite' },
         { timeout: 4000 },
       ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/^Your invite may still be good\. There was a problem on our end/),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })

@@ -13,22 +13,22 @@ const problems = {
   },
   expired: {
     heading: 'Your sign-in timed out',
-    why: 'It was open for more than 10 minutes, or it was already used. Your account is fine.',
+    why: 'Each sign-in works once and lasts 10 minutes. Your account is fine.',
     fix: 'Go back to the app and sign in again.',
   },
   'sign-out': {
     heading: 'We couldn’t sign you out',
-    why: 'Something was wrong with the app’s sign-out request, so you may still be signed in.',
+    why: 'The app’s sign-out request wasn’t valid, so you may still be signed in.',
     fix: 'You can sign out here instead.',
   },
   'sign-in': {
     heading: 'We couldn’t sign you in',
-    why: 'Something went wrong while we were opening your account. Your account is fine.',
-    fix: 'If trying again doesn’t help, tell an admin.',
+    why: 'The last step of signing in didn’t finish. Your account is fine.',
+    fix: 'Try again. If it keeps happening, tell an admin.',
   },
   other: {
     heading: 'We couldn’t finish what the app asked for',
-    why: 'Something went wrong while we were handling its request. Your account is fine.',
+    why: 'Its request didn’t go through. Your account is fine.',
     fix: 'Go back and try again. If it keeps happening, tell an admin.',
   },
 }

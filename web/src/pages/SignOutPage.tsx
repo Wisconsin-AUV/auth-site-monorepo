@@ -32,7 +32,7 @@ export function SignOutPage() {
             You’re signed in as <Strong>{user.email}</Strong>.
           </Text>
         </div>
-        <FormError error={logout.error} />
+        <FormError title="We couldn’t sign you out" error={logout.error} />
         <div className="grid gap-3">
           <Button onClick={() => logout.mutate({})} disabled={logout.isPending}>
             Sign out

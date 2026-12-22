@@ -46,9 +46,9 @@ const (
 )
 
 var (
-	errBadCode  = connect.NewError(connect.CodeInvalidArgument, errors.New("that code is incorrect or has expired"))
-	errCooldown = connect.NewError(connect.CodeResourceExhausted, errors.New("wait a minute before sending another code"))
-	errNoEmail  = connect.NewError(connect.CodeFailedPrecondition, errors.New("this server can't send email"))
+	errBadCode  = connect.NewError(connect.CodeInvalidArgument, errors.New("that code is wrong or has expired. Check the newest email, or send a new code"))
+	errCooldown = connect.NewError(connect.CodeResourceExhausted, errors.New("we just sent one. Check your email, or wait a minute to send another"))
+	errNoEmail  = connect.NewError(connect.CodeFailedPrecondition, errors.New("this site can't send email right now. Ask an admin for help"))
 )
 
 func newCode() string {
@@ -177,7 +177,7 @@ func (s *Service) issueCode(ctx context.Context, q *db.Queries, u db.User, to, p
 				l.forgive(l.key)
 			}
 			slog.Error("send email", "purpose", purpose, "err", err)
-			return connect.NewError(connect.CodeAborted, errors.New("could not send the email; try again"))
+			return connect.NewError(connect.CodeAborted, errors.New("the email didn't go out because of a problem on our end. Try again in a minute"))
 		}
 		return nil
 	}, nil
@@ -545,12 +545,16 @@ func (s *Service) countGuess(ctx context.Context) error {
 }
 
 func tooMany(what string, wait time.Duration) error {
-	n, unit := wait.Minutes(), "minutes"
-	if n > 90 {
-		n, unit = wait.Hours(), "hours"
+	left, unit := wait.Minutes(), "minute"
+	if left > 90 {
+		left, unit = wait.Hours(), "hour"
+	}
+	n := max(1, int(math.Ceil(left)))
+	if n > 1 {
+		unit += "s"
 	}
 	return connect.NewError(connect.CodeResourceExhausted,
-		fmt.Errorf("too many %s; try again in %d %s", what, int(math.Ceil(n)), unit))
+		fmt.Errorf("there were too many %s. Try again in %d %s", what, n, unit))
 }
 
 // describeDevice names the browser and OS in a User-Agent, such as "Firefox

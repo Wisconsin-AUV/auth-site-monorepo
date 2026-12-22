@@ -90,7 +90,7 @@ export function RegisterPage() {
         <div className="grid grid-cols-1 gap-6">
           <div className="mb-2 space-y-2 text-center">
             <Heading>We couldn’t check your invite</Heading>
-            <Text>{errorMessage(checked.error)}. Your invite may still work.</Text>
+            <Text>Your invite may still be good. {errorMessage(checked.error)}</Text>
           </div>
           <Button className="w-full" onClick={() => checked.refetch()}>
             Try again
@@ -106,8 +106,8 @@ export function RegisterPage() {
       <PageContentBlock title="Sign up · Wisconsin AUV Auth" width="w-full max-w-sm">
         <div className="grid grid-cols-1 gap-6">
           <div className="mb-2 space-y-2 text-center">
-            <Heading>This invite has expired</Heading>
-            <Text>Ask an admin for a new link.</Text>
+            <Heading>This invite doesn’t work anymore</Heading>
+            <Text>It expired, was used up, or was cancelled. Ask an admin for a new one.</Text>
           </div>
           {signInLink}
         </div>
@@ -121,7 +121,7 @@ export function RegisterPage() {
         <div className="grid grid-cols-1 gap-6">
           <div className="mb-2 space-y-2 text-center">
             <Heading>Sign-up is closed</Heading>
-            <Text>Ask an admin for an invite.</Text>
+            <Text>Only people with an invite can sign up right now. Ask an admin for one.</Text>
           </div>
           {data?.slackEnabled && (
             <>
@@ -155,7 +155,10 @@ export function RegisterPage() {
         <Heading className="mb-2 text-center text-balance">
           Create your Wisconsin AUV account
         </Heading>
-        <FormError error={badField ? null : register.error} />
+        <FormError
+          title="We couldn’t create your account"
+          error={badField ? null : register.error}
+        />
         <Field error={errorOf('name')}>
           <Label>Name</Label>
           <Input {...input('name')} autoComplete="name" maxLength={100} />

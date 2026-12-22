@@ -74,7 +74,7 @@ export function VerifyEmailPage() {
           }}
         >
           <Heading className="mb-2 text-center text-balance">Change your email</Heading>
-          <FormError error={update.error} />
+          <FormError title="We couldn’t change your email" error={update.error} />
           <Field>
             <Label>Email</Label>
             <Input
@@ -111,7 +111,11 @@ export function VerifyEmailPage() {
             Enter the code sent to <Strong>{target}</Strong>. It works for 10 minutes.
           </Text>
         </div>
-        <FormError error={verify.error ?? resend.error ?? send.error} />
+        <FormError
+          title={verify.error ? 'We couldn’t verify your email' : 'We couldn’t send a code'}
+          error={verify.error ?? resend.error ?? send.error}
+        />
+        <FormError title="We couldn’t sign you out" error={logout.error} />
         <Field>
           <Label>Code</Label>
           <CodeInput

@@ -1,3 +1,4 @@
+import { Code, ConnectError } from '@connectrpc/connect'
 import { useMutation } from '@connectrpc/connect-query'
 import { EnvelopeIcon } from '@heroicons/react/24/outline'
 import { AnimatePresence, motion } from 'motion/react'
@@ -23,7 +24,6 @@ import PageContentBlock from '@/components/ui/PageContentBlock'
 import { Strong, Text, TextButton } from '@/components/ui/Text'
 import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
 import { lastLoginMethod, refreshSession, useSession, useWaitingApp, withNext } from '@/lib/auth'
-import { errorMessage } from '@/lib/errors'
 import { flash } from '@/lib/flash'
 import { signInError } from '@/lib/signInError'
 
@@ -44,7 +44,10 @@ export function LoginPage() {
   const step = login && openedFor === login ? historyStep : 'login'
   const [codeAfterPassword, setCodeAfterPassword] = useState(false)
   const [continuing, setContinuing] = useState(false)
-  const [error, setError] = useState(() => signInError(params.get('error')))
+  const [error, setError] = useState<{ title: string; error: unknown } | null>(() => {
+    const slack = signInError(params.get('error'))
+    return slack ? { title: 'We couldn’t sign you in with Slack', error: slack } : null
+  })
   const [wrong, setWrong] = useState(false)
   const [shake, setShake] = useState(0)
   const [lastUsed] = useState(lastLoginMethod)
@@ -54,7 +57,9 @@ export function LoginPage() {
   const signIn = useMutation(AuthService.method.login, {
     onSuccess: () => refreshSession(),
     onError: (err) => {
-      setError(errorMessage(err))
+      setError({ title: 'We couldn’t sign you in', error: err })
+      // Anything else, like a lost connection, doesn't mean the password is wrong.
+      if (ConnectError.from(err).code !== Code.Unauthenticated) return
       setWrong(true)
       setShake((n) => n + 1)
       passwordRef.current?.select()
@@ -74,7 +79,7 @@ export function LoginPage() {
       setCodeAfterPassword(step === 'password')
       goTo('code')
     } catch (err) {
-      setError(errorMessage(err))
+      setError({ title: 'We couldn’t send a code', error: err })
     } finally {
       setSendingCode(false)
     }
@@ -153,7 +158,7 @@ export function LoginPage() {
         {signedOut && !error && !onPasswordStep && (
           <Callout type="success">You’re signed out.</Callout>
         )}
-        <FormError error={error} />
+        {error && <FormError {...error} />}
         <Field>
           <LabelRow action={onPasswordStep && <TextButton onClick={back}>Change</TextButton>}>
             Username or email
@@ -285,7 +290,10 @@ function CodeSignIn({ login, onUsePassword }: { login: string; onUsePassword: ()
             minutes.
           </Text>
         </div>
-        <FormError error={signIn.error ?? resend.error} />
+        <FormError
+          title={signIn.error ? 'We couldn’t sign you in' : 'We couldn’t send a new code'}
+          error={signIn.error ?? resend.error}
+        />
         <Field>
           <Label>Code</Label>
           <CodeInput

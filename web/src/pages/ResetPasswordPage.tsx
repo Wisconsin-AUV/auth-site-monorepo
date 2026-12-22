@@ -144,7 +144,7 @@ export function ResetPasswordPage() {
           }}
         >
           <Heading className="mb-2 text-center text-balance">Reset your password</Heading>
-          <FormError error={request.error} />
+          <FormError title="We couldn’t send a code" error={request.error} />
           <Field>
             <Label>Username or email</Label>
             <Input
@@ -192,7 +192,16 @@ export function ResetPasswordPage() {
             )}
           </Text>
         </div>
-        <FormError error={reset.error ?? checkCode.error ?? resend.error} />
+        <FormError
+          title={
+            reset.error
+              ? 'We couldn’t reset your password'
+              : checkCode.error
+                ? 'We couldn’t accept that code'
+                : 'We couldn’t send a new code'
+          }
+          error={reset.error ?? checkCode.error ?? resend.error}
+        />
         <input type="text" name="username" autoComplete="username" value={login} readOnly hidden />
         <AnimatePresence initial={false}>
           {step === 'code' ? (
@@ -271,7 +280,7 @@ export function ResetPasswordPage() {
   )
 }
 
-const BAD_CODE = 'that code is incorrect or has expired'
+const BAD_CODE = 'that code is wrong or has expired. Check the newest email, or send a new code'
 
 function Spinning({
   when,
