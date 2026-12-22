@@ -8,7 +8,7 @@ import { QueryError } from '@/components/ui/Callout'
 import { Heading } from '@/components/ui/Heading'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
-import { Select } from '@/components/ui/Select'
+import { Listbox, ListboxLabel, ListboxOption } from '@/components/ui/Listbox'
 import { SettingsCheckService } from '@/gen/wisconsinauv/auth/v1/settings_check_pb'
 import { flash } from '@/lib/flash'
 
@@ -44,18 +44,18 @@ export function EmailsPage() {
       ) : email ? (
         <>
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Select
+            <Listbox
               aria-label="Email"
               value={email.name}
-              onChange={(e) => setParams({ email: e.target.value }, { replace: true })}
+              onChange={(name) => setParams({ email: name }, { replace: true })}
               className="sm:w-56"
             >
               {emails.map((e) => (
-                <option key={e.name} value={e.name}>
-                  {e.label}
-                </option>
+                <ListboxOption key={e.name} value={e.name}>
+                  <ListboxLabel>{e.label}</ListboxLabel>
+                </ListboxOption>
               ))}
-            </Select>
+            </Listbox>
             <SegmentedTabs
               options={views}
               value={view}

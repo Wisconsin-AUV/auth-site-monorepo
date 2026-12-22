@@ -2,12 +2,13 @@ import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { useInfiniteQuery, useQuery } from '@connectrpc/connect-query'
 import { useState } from 'react'
 import { UserLink } from '@/components/UserLink'
+import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { QueryError } from '@/components/ui/Callout'
+import { Combobox, ComboboxLabel, ComboboxOption } from '@/components/ui/Combobox'
 import { Heading } from '@/components/ui/Heading'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
-import { Select } from '@/components/ui/Select'
 import {
   Table,
   TableBody,
@@ -22,14 +23,12 @@ import { formatRelative } from '@/lib/format'
 
 const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' })
 
-// Each group's prefix option lists every action in it.
-function actionGroups(actions: string[]) {
-  const groups = new Map<string, string[]>()
-  for (const a of actions) {
-    const group = a.split('.')[0]
-    groups.set(group, [...(groups.get(group) ?? []), a])
-  }
-  return [...groups]
+const everyone = { id: '', name: 'Everyone' }
+
+// Puts each group's prefix, like "user.", before the actions in it.
+function withGroups(actions: string[]) {
+  const prefixes = new Set(actions.map((a) => `${a.split('.')[0]}.`))
+  return [...prefixes].flatMap((p) => [p, ...actions.filter((a) => a.startsWith(p))])
 }
 
 export function AuditPage() {
@@ -42,6 +41,7 @@ export function AuditPage() {
       { actorId, actionPrefix, pageToken: '' },
       { pageParamKey: 'pageToken', getNextPageParam: (p) => p.nextPageToken || undefined },
     )
+  const actors = filters.data?.actors ?? []
   const entries = data?.pages.flatMap((p) => p.entries) ?? []
   const filtered = actorId !== '' || actionPrefix !== ''
 
@@ -50,37 +50,37 @@ export function AuditPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <Heading>Audit log</Heading>
         <div className="flex w-full gap-3 sm:w-auto">
-          <Select
+          <Combobox
             aria-label="Actor"
-            value={actorId}
-            onChange={(e) => setActorId(e.target.value)}
-            className="sm:w-48"
+            placeholder="Everyone"
+            options={[everyone, ...actors]}
+            value={actors.find((a) => a.id === actorId) ?? null}
+            onChange={(a) => setActorId(a?.id ?? '')}
+            displayValue={(a) => a?.name}
+            className="sm:w-60"
           >
-            <option value="">Everyone</option>
-            {filters.data?.actors.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </Select>
-          <Select
+            {(a) => (
+              <ComboboxOption value={a}>
+                {a.id && <Avatar seed={a.id} />}
+                <ComboboxLabel>{a.name}</ComboboxLabel>
+              </ComboboxOption>
+            )}
+          </Combobox>
+          <Combobox
             aria-label="Action"
-            value={actionPrefix}
-            onChange={(e) => setActionPrefix(e.target.value)}
+            placeholder="All actions"
+            options={['', ...withGroups(filters.data?.actions ?? [])]}
+            value={actionPrefix || null}
+            onChange={(a) => setActionPrefix(a ?? '')}
+            displayValue={(a) => a?.replace(/\.$/, '.*')}
             className="sm:w-48"
           >
-            <option value="">All actions</option>
-            {actionGroups(filters.data?.actions ?? []).map(([group, actions]) => (
-              <optgroup key={group} label={group}>
-                <option value={`${group}.`}>{group}.*</option>
-                {actions.map((a) => (
-                  <option key={a} value={a}>
-                    {a}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </Select>
+            {(a) => (
+              <ComboboxOption value={a}>
+                <ComboboxLabel>{a.replace(/\.$/, '.*') || 'All actions'}</ComboboxLabel>
+              </ComboboxOption>
+            )}
+          </Combobox>
         </div>
       </div>
 

@@ -9,7 +9,7 @@ import { Description, Field, Label } from '@/components/ui/Fieldset'
 import { Subheading } from '@/components/ui/Heading'
 import { Input, InputGroup } from '@/components/ui/Input'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
-import { Select } from '@/components/ui/Select'
+import { Listbox, ListboxLabel, ListboxOption } from '@/components/ui/Listbox'
 import {
   Table,
   TableBody,
@@ -57,13 +57,17 @@ function OpenForm({ app, settings }: Props) {
       <div className="grid grid-cols-1 items-start gap-6 sm:grid-cols-2">
         <Field>
           <Label>Who can use it</Label>
-          <Select
+          <Listbox
             value={open ? 'everyone' : 'some'}
-            onChange={(e) => setOpen(e.target.value === 'everyone')}
+            onChange={(who) => setOpen(who === 'everyone')}
           >
-            <option value="some">Only some people</option>
-            <option value="everyone">Everyone</option>
-          </Select>
+            <ListboxOption value="some">
+              <ListboxLabel>Only some people</ListboxLabel>
+            </ListboxOption>
+            <ListboxOption value="everyone">
+              <ListboxLabel>Everyone</ListboxLabel>
+            </ListboxOption>
+          </Listbox>
           <Description>
             {open
               ? 'Anyone with an account, unless their groups or their own setting say otherwise.'

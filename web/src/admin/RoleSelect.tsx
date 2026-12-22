@@ -1,4 +1,4 @@
-import { Select } from '@/components/ui/Select'
+import { Listbox, ListboxLabel, ListboxOption } from '@/components/ui/Listbox'
 import type { Role } from '@/gen/wisconsinauv/auth/v1/access_pb'
 import { offeredRoles } from '@/lib/access'
 
@@ -16,13 +16,15 @@ export function RoleSelect({
   onChange: (key: string) => void
 }) {
   return (
-    <Select value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">No role</option>
+    <Listbox value={value} onChange={onChange}>
+      <ListboxOption value="">
+        <ListboxLabel>No role</ListboxLabel>
+      </ListboxOption>
       {offeredRoles(roles, [current]).map((r) => (
-        <option key={r.key} value={r.key}>
-          {r.removed ? `${r.label} (removed)` : r.label}
-        </option>
+        <ListboxOption key={r.key} value={r.key}>
+          <ListboxLabel>{r.removed ? `${r.label} (removed)` : r.label}</ListboxLabel>
+        </ListboxOption>
       ))}
-    </Select>
+    </Listbox>
   )
 }

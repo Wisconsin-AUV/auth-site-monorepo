@@ -16,7 +16,7 @@ import { Heading, Subheading } from '@/components/ui/Heading'
 import { Input } from '@/components/ui/Input'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
-import { Select } from '@/components/ui/Select'
+import { Listbox, ListboxLabel, ListboxOption } from '@/components/ui/Listbox'
 import { Switch } from '@/components/ui/Switch'
 import { Code, TextButton } from '@/components/ui/Text'
 import {
@@ -100,13 +100,13 @@ function SettingField({
       break
     case SettingKind.CHOICE:
       control = (
-        <Select value={value} onChange={(e) => set(e.target.value)} disabled={locked}>
+        <Listbox value={value} onChange={set} disabled={locked}>
           {s.choices.map((c) => (
-            <option key={c.value} value={c.value}>
-              {c.label}
-            </option>
+            <ListboxOption key={c.value} value={c.value}>
+              <ListboxLabel>{c.label}</ListboxLabel>
+            </ListboxOption>
           ))}
-        </Select>
+        </Listbox>
       )
       break
     default:

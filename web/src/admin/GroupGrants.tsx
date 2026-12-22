@@ -4,9 +4,9 @@ import { useState } from 'react'
 import { ConfirmAlert } from '@/components/ConfirmAlert'
 import { Button } from '@/components/ui/Button'
 import { FormError, QueryError } from '@/components/ui/Callout'
+import { Combobox, ComboboxLabel, ComboboxOption } from '@/components/ui/Combobox'
 import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog'
 import { Field, FieldGroup, Label } from '@/components/ui/Fieldset'
-import { Select } from '@/components/ui/Select'
 import { AccessService } from '@/gen/wisconsinauv/auth/v1/access_pb'
 import { AppService } from '@/gen/wisconsinauv/auth/v1/app_pb'
 import { offeredRoles } from '@/lib/access'
@@ -63,23 +63,22 @@ function GrantForm({
           {(!app || !group) && (
             <Field>
               <Label>{app ? 'Group' : 'App'}</Label>
-              <Select
-                value={picked}
-                onChange={(e) => {
-                  setPicked(e.target.value)
+              <Combobox
+                placeholder="Choose one"
+                options={choices}
+                value={choices.find((c) => c.id === picked) ?? null}
+                onChange={(c) => {
+                  setPicked(c?.id ?? '')
                   if (!app) setRole('')
                 }}
-                required
+                displayValue={(c) => c?.name}
               >
-                <option value="" disabled>
-                  Choose one
-                </option>
-                {choices.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
+                {(c) => (
+                  <ComboboxOption value={c}>
+                    <ComboboxLabel>{c.name}</ComboboxLabel>
+                  </ComboboxOption>
+                )}
+              </Combobox>
             </Field>
           )}
           {offeredRoles(roles, [roleKey]).length > 0 && (

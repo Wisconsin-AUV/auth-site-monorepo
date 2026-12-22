@@ -28,7 +28,7 @@ import { Heading, Subheading } from '@/components/ui/Heading'
 import { Input, InputGroup } from '@/components/ui/Input'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
-import { Select } from '@/components/ui/Select'
+import { Listbox, ListboxLabel, ListboxOption } from '@/components/ui/Listbox'
 import { Switch } from '@/components/ui/Switch'
 import {
   Table,
@@ -247,16 +247,13 @@ function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void
               </Field>
               <Field>
                 <Label>Expires in</Label>
-                <Select
-                  value={form.hours}
-                  onChange={(e) => setForm((f) => ({ ...f, hours: Number(e.target.value) }))}
-                >
+                <Listbox value={form.hours} onChange={(hours) => setForm((f) => ({ ...f, hours }))}>
                   {expiries.map((x) => (
-                    <option key={x.hours} value={x.hours}>
-                      {x.label}
-                    </option>
+                    <ListboxOption key={x.hours} value={x.hours}>
+                      <ListboxLabel>{x.label}</ListboxLabel>
+                    </ListboxOption>
                   ))}
-                </Select>
+                </Listbox>
               </Field>
             </div>
             <Field>

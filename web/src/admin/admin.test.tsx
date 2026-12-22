@@ -1,6 +1,6 @@
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import App from '@/App'
 import { AccessService, AccessSource } from '@/gen/wisconsinauv/auth/v1/access_pb'
 import { AppService } from '@/gen/wisconsinauv/auth/v1/app_pb'
@@ -145,12 +145,19 @@ function setup({
 
 const click = (role: string, name: string | RegExp) =>
   fireEvent.click(screen.getByRole(role, { name }))
-const choose = (name: string, value: string) =>
-  fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } })
-const optionNames = (name: string) =>
-  within(screen.getByRole('combobox', { name }))
-    .getAllByRole('option')
-    .map((o) => o.textContent)
+const pick = async (option: string) => {
+  const found = await screen.findByRole('option', { name: option })
+  // Comboboxes pick on mouse down, and listboxes on click.
+  fireEvent.mouseDown(found)
+  fireEvent.click(found)
+  await waitFor(() => expect(screen.queryByRole('option')).not.toBeInTheDocument())
+}
+const choose = async (label: string, option: string) => {
+  click('button', label)
+  await pick(option)
+}
+const optionNames = async () =>
+  (await screen.findAllByRole('option')).map((option) => option.textContent)
 
 describe('admin', () => {
   afterEach(async () => {
@@ -212,7 +219,7 @@ describe('admin', () => {
     click('button', 'Change access to Krill')
     expect(await screen.findByText('This gives them: Admin, from Leads.')).toBeInTheDocument()
 
-    choose('Access', 'roles')
+    await choose('Access', 'Specific roles')
     expect(screen.getByRole('checkbox', { name: 'Admin' })).toBeChecked()
     expect(screen.queryByRole('checkbox', { name: /Viewer/ })).not.toBeInTheDocument()
     click('checkbox', 'Labeler')
@@ -228,8 +235,8 @@ describe('admin', () => {
   })
 
   it.each([
-    ['none', { allowed: false, roleKeys: [] }],
-    ['inherit', undefined],
+    ['No access', { allowed: false, roleKeys: [] }],
+    ['Use their groups', undefined],
   ])('saves the choice %s for one person', async (choice, own) => {
     await router.navigate('/admin/apps/krill')
     const { setUserAccess } = setup({
@@ -238,7 +245,7 @@ describe('admin', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Change access for Josh Giddey' }))
     // Someone who has a removed role keeps it until it's taken away.
     expect(await screen.findByRole('checkbox', { name: /Viewer/ })).toBeChecked()
-    choose('Access', choice)
+    await choose('Access', choice)
     click('button', 'Save')
     await waitFor(() =>
       expect(setUserAccess).toHaveBeenCalledWith({ userId: 'giddey', appId: 'krill', own }),
@@ -249,8 +256,8 @@ describe('admin', () => {
     await router.navigate('/admin/users/cooper')
     setup({ ownAdminError: true })
     fireEvent.click(await screen.findByRole('button', { name: 'Change access to Krill' }))
-    await screen.findByRole('combobox', { name: 'Access' })
-    choose('Access', 'none')
+    await screen.findByRole('button', { name: 'Access' })
+    await choose('Access', 'No access')
     click('button', 'Save')
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'You can’t remove your own admin role; ask another admin',
@@ -258,16 +265,21 @@ describe('admin', () => {
   })
 
   it('gives a group a role, but not one the app removed', async () => {
+    // A combobox only renders the options that fit, and nothing has a height in jsdom.
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400)
+    onTestFinished(() => height.mockRestore())
     await router.navigate('/admin/apps/krill')
     const { setGroupAccess } = setup()
     const add = await screen.findByRole('button', { name: 'Add group' })
     await waitFor(() => expect(add).toBeEnabled())
     fireEvent.click(add)
-    await screen.findByRole('combobox', { name: 'Role' })
-    expect(optionNames('Group')).toEqual(['Choose one', 'Software'])
-    expect(optionNames('Role')).toEqual(['No role', 'Labeler', 'Admin'])
-    choose('Group', 'software')
-    choose('Role', 'labeler')
+    await screen.findByRole('button', { name: 'Role' })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Group' }), { target: { value: 's' } })
+    expect(await optionNames()).toEqual(['Software'])
+    await pick('Software')
+    fireEvent.click(await screen.findByRole('button', { name: 'Role' }))
+    expect(await optionNames()).toEqual(['No role', 'Labeler', 'Admin'])
+    await pick('Labeler')
     click('button', 'Add')
     await waitFor(() =>
       expect(setGroupAccess).toHaveBeenCalledWith({
@@ -283,8 +295,10 @@ describe('admin', () => {
     await router.navigate('/admin/apps/krill')
     setup({ grantRole: viewer })
     fireEvent.click(await screen.findByRole('button', { name: 'Change Leads' }))
-    expect(await screen.findByRole('combobox', { name: 'Role' })).toHaveValue('viewer')
-    expect(optionNames('Role')).toContain('Viewer (removed)')
+    const role = await screen.findByRole('button', { name: 'Role' })
+    expect(role).toHaveTextContent('Viewer (removed)')
+    fireEvent.click(role)
+    expect(await optionNames()).toContain('Viewer (removed)')
   })
 
   it('saves typed-in roles in their new order', async () => {

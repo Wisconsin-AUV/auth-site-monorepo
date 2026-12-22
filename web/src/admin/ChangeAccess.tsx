@@ -7,7 +7,7 @@ import { Checkbox, CheckboxField, CheckboxGroup } from '@/components/ui/Checkbox
 import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog'
 import { Description, Field, FieldGroup, Label } from '@/components/ui/Fieldset'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
-import { Select } from '@/components/ui/Select'
+import { Listbox, ListboxLabel, ListboxOption } from '@/components/ui/Listbox'
 import {
   AccessService,
   AccessSource,
@@ -74,11 +74,17 @@ function AccessForm({
         <FieldGroup>
           <Field>
             <Label>Access</Label>
-            <Select value={choice} onChange={(e) => setChoice(e.target.value as Choice)}>
-              <option value="inherit">Use their groups</option>
-              <option value="roles">{roles.length > 0 ? 'Specific roles' : 'Can use it'}</option>
-              <option value="none">No access</option>
-            </Select>
+            <Listbox value={choice} onChange={setChoice}>
+              <ListboxOption value="inherit">
+                <ListboxLabel>Use their groups</ListboxLabel>
+              </ListboxOption>
+              <ListboxOption value="roles">
+                <ListboxLabel>{roles.length > 0 ? 'Specific roles' : 'Can use it'}</ListboxLabel>
+              </ListboxOption>
+              <ListboxOption value="none">
+                <ListboxLabel>No access</ListboxLabel>
+              </ListboxOption>
+            </Listbox>
             <Description>{explain[choice]}</Description>
           </Field>
           {choice === 'roles' && roles.length > 0 && (
