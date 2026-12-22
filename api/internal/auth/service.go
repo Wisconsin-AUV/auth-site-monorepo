@@ -58,7 +58,8 @@ type Service struct {
 	guessLimit   *failureLimiter
 	ipLimit      *failureLimiter
 	accountLimit *failureLimiter
-	// Emailed codes are limited per IP for requests and wrong guesses. Emails
+	// Emailed codes are limited per IP for requests and wrong guesses, loosely
+	// enough that one person can't easily use up a whole campus network's. Emails
 	// are limited per account and who asked, and more loosely per inbox, so
 	// that nobody can flood one or easily use up its owner's codes. mailLimit
 	// keeps one IP from using up everything the email provider will send.
@@ -68,9 +69,11 @@ type Service struct {
 	sendLimit     *failureLimiter
 	inboxLimit    *failureLimiter
 	noticeLimit   *failureLimiter
-	// takenLimit counts names and emails that turned out to be taken, so
-	// they can't be used to check many for accounts.
-	takenLimit *failureLimiter
+	// takenLimit and signupTaken count names and emails that turned out to be
+	// taken, per account and per IP, so they can't be used to check many for
+	// accounts.
+	takenLimit  *failureLimiter
+	signupTaken *failureLimiter
 	// profileLimit keeps someone from filling the audit log.
 	profileLimit *failureLimiter
 	// signupLimit is loose enough for a whole meeting to sign up on one
@@ -87,15 +90,16 @@ func NewService(pool *pgxpool.Pool, opts func() Options) *Service {
 		q:             db.New(pool),
 		opts:          opts,
 		guessLimit:    newFailureLimiter(5, 15*time.Minute),
-		ipLimit:       newFailureLimiter(30, 15*time.Minute),
+		ipLimit:       newFailureLimiter(100, 15*time.Minute),
 		accountLimit:  newFailureLimiter(100, 15*time.Minute),
-		requestLimit:  newFailureLimiter(20, 15*time.Minute),
-		codeFailLimit: newFailureLimiter(10, 15*time.Minute),
+		requestLimit:  newFailureLimiter(100, 15*time.Minute),
+		codeFailLimit: newFailureLimiter(100, 15*time.Minute),
 		mailLimit:     newFailureLimiter(300, 24*time.Hour),
 		sendLimit:     newFailureLimiter(5, time.Hour),
 		inboxLimit:    newFailureLimiter(10, time.Hour),
 		noticeLimit:   newFailureLimiter(5, time.Hour),
 		takenLimit:    newFailureLimiter(10, 15*time.Minute),
+		signupTaken:   newFailureLimiter(50, 15*time.Minute),
 		profileLimit:  newFailureLimiter(30, time.Hour),
 		signupLimit:   newFailureLimiter(100, time.Hour),
 		confirmLimit:  newFailureLimiter(5, 15*time.Minute),
@@ -284,13 +288,13 @@ func (s *Service) Register(ctx context.Context, req *authv1.RegisterRequest) (*a
 	ip := limitKey(s.clientIP(ctx))
 	// Counted until it's clear that nothing was taken, so that many sign-ups at
 	// once can't all find out.
-	if blocked, wait := s.takenLimit.attempt(ip); blocked {
+	if blocked, wait := s.signupTaken.attempt(ip); blocked {
 		return nil, tooMany("sign-ups with taken details", wait)
 	}
 	taken := false
 	defer func() {
 		if !taken {
-			s.takenLimit.forgive(ip)
+			s.signupTaken.forgive(ip)
 		}
 	}()
 	p, err := NormalizeProfile(req.GetName(), req.GetUsername(), req.GetEmail())
@@ -343,7 +347,14 @@ func (s *Service) Register(ctx context.Context, req *authv1.RegisterRequest) (*a
 	}
 	// Sent before commit so the account isn't created when the email fails.
 	if s.opts().RequireVerifiedEmail {
-		if err := s.sendCode(ctx, q, user, user.Email, purposeVerify, true, s.origin(ctx)); err != nil {
+		err := s.sendCode(ctx, q, user, user.Email, purposeVerify, true, s.origin(ctx))
+		if connect.CodeOf(err) == connect.CodeResourceExhausted {
+			// Someone else can use up an inbox's codes, which mustn't keep its
+			// owner from signing up. A sign-in code verifies the email too.
+			if err := q.DeleteEmailCode(ctx, db.DeleteEmailCodeParams{UserID: user.ID, Purpose: purposeVerify}); err != nil {
+				return nil, rpc.Internal(err, "delete code")
+			}
+		} else if err != nil {
 			return nil, err
 		}
 	}
@@ -426,8 +437,9 @@ func (s *Service) UpdateProfile(ctx context.Context, req *authv1.UpdateProfileRe
 		if err := RequireRecent(ctx); err != nil {
 			return nil, err
 		}
-		// Only that email may sign up, and typing it doesn't make it theirs.
-		if !current.EmailVerifiedAt.Valid && !s.opts().AllowSignup {
+		// Typing an approved email doesn't make it theirs, and leaving it would
+		// keep its owner from signing up.
+		if !current.EmailVerifiedAt.Valid {
 			approved, err := q.SignedUpApproved(ctx, db.SignedUpApprovedParams{
 				Email: current.Email, UsedBy: pgtype.UUID{Bytes: current.ID, Valid: true},
 			})
@@ -559,6 +571,9 @@ func (s *Service) ChangePassword(ctx context.Context, req *authv1.ChangePassword
 	cookie, err := s.opts().Cookies.replaceSessions(ctx, q, sess)
 	if err != nil {
 		return nil, rpc.Internal(err, "replace sessions")
+	}
+	if blocked, wait := s.profileLimit.attempt("password " + user.ID.String()); blocked {
+		return nil, tooMany("password changes", wait)
 	}
 	if err := recordOwn(ctx, q, user, auditPassword, nil); err != nil {
 		return nil, rpc.Internal(err, "record change")

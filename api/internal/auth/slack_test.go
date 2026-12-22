@@ -103,3 +103,18 @@ func TestSlackTurnedOffStopsSignIn(t *testing.T) {
 		}
 	}
 }
+
+func TestOtherSitesCantStartSlackSignIn(t *testing.T) {
+	s := NewSlack(nil, func() SlackConfig { return SlackConfig{ClientID: "1.2"} }, Cookies{})
+	for from, want := range map[string]string{"cross-site": "/login", "same-origin": "https://slack.com/", "none": "https://slack.com/", "": "https://slack.com/"} {
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/auth/slack/login", nil)
+		if from != "" {
+			r.Header.Set("Sec-Fetch-Site", from)
+		}
+		w := httptest.NewRecorder()
+		s.Login(w, r)
+		if to := w.Header().Get("Location"); !strings.HasPrefix(to, want) {
+			t.Errorf("%q: sent to %s", from, to)
+		}
+	}
+}

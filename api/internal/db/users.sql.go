@@ -24,11 +24,17 @@ func (q *Queries) AdminExists(ctx context.Context) (bool, error) {
 }
 
 const confirmIDSession = `-- name: ConfirmIDSession :execrows
-UPDATE id_sessions SET confirmed_at = now() WHERE token_hash = $1
+UPDATE id_sessions SET confirmed_at = now(), token_hash = $1 WHERE token_hash = $2
 `
 
-func (q *Queries) ConfirmIDSession(ctx context.Context, tokenHash []byte) (int64, error) {
-	result, err := q.db.Exec(ctx, confirmIDSession, tokenHash)
+type ConfirmIDSessionParams struct {
+	NewHash   []byte `json:"new_hash"`
+	TokenHash []byte `json:"token_hash"`
+}
+
+// Under a new token, so that a copy of the old one isn't confirmed too.
+func (q *Queries) ConfirmIDSession(ctx context.Context, arg ConfirmIDSessionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, confirmIDSession, arg.NewHash, arg.TokenHash)
 	if err != nil {
 		return 0, err
 	}
@@ -38,7 +44,7 @@ func (q *Queries) ConfirmIDSession(ctx context.Context, tokenHash []byte) (int64
 const copySession = `-- name: CopySession :one
 INSERT INTO sessions (token_hash, user_id, expires_at, ip, user_agent, method)
 SELECT $1, s.user_id, s.expires_at, s.ip, s.user_agent, s.method FROM sessions s WHERE s.id = $2
-RETURNING sessions.id
+RETURNING sessions.id, sessions.signed_in_at
 `
 
 type CopySessionParams struct {
@@ -46,28 +52,41 @@ type CopySessionParams struct {
 	ID        uuid.UUID `json:"id"`
 }
 
-func (q *Queries) CopySession(ctx context.Context, arg CopySessionParams) (uuid.UUID, error) {
+type CopySessionRow struct {
+	ID         uuid.UUID          `json:"id"`
+	SignedInAt pgtype.Timestamptz `json:"signed_in_at"`
+}
+
+func (q *Queries) CopySession(ctx context.Context, arg CopySessionParams) (CopySessionRow, error) {
 	row := q.db.QueryRow(ctx, copySession, arg.TokenHash, arg.ID)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
+	var i CopySessionRow
+	err := row.Scan(&i.ID, &i.SignedInAt)
+	return i, err
 }
 
 const createIDSession = `-- name: CreateIDSession :execrows
-INSERT INTO id_sessions (token_hash, session_id)
-SELECT $1, s.id FROM sessions s
+INSERT INTO id_sessions (token_hash, session_id, signed_in_at)
+SELECT $1, s.id, s.signed_in_at FROM sessions s
 WHERE s.id = $2 AND s.user_id = $3 AND s.expires_at > now()
+    AND date_trunc('second', s.signed_in_at) = date_trunc('second', $4::timestamptz)
 `
 
 type CreateIDSessionParams struct {
-	TokenHash []byte    `json:"token_hash"`
-	SessionID uuid.UUID `json:"session_id"`
-	UserID    uuid.UUID `json:"user_id"`
+	TokenHash  []byte             `json:"token_hash"`
+	SessionID  uuid.UUID          `json:"session_id"`
+	UserID     uuid.UUID          `json:"user_id"`
+	SignedInAt pgtype.Timestamptz `json:"signed_in_at"`
 }
 
-// Adds nothing if the session has ended or isn't this person's.
+// Adds nothing if the session has ended, isn't this person's, or was signed in to
+// again since. ID tokens only have the second they signed in.
 func (q *Queries) CreateIDSession(ctx context.Context, arg CreateIDSessionParams) (int64, error) {
-	result, err := q.db.Exec(ctx, createIDSession, arg.TokenHash, arg.SessionID, arg.UserID)
+	result, err := q.db.Exec(ctx, createIDSession,
+		arg.TokenHash,
+		arg.SessionID,
+		arg.UserID,
+		arg.SignedInAt,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -132,6 +151,23 @@ DELETE FROM sessions WHERE expires_at <= now()
 
 func (q *Queries) DeleteExpiredSessions(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, deleteExpiredSessions)
+	return err
+}
+
+const deleteExtraSessions = `-- name: DeleteExtraSessions :exec
+DELETE FROM sessions WHERE id IN (
+    SELECT s.id FROM sessions s WHERE s.user_id = $1
+    ORDER BY s.last_seen_at DESC, s.signed_in_at DESC OFFSET $2::int
+)
+`
+
+type DeleteExtraSessionsParams struct {
+	UserID uuid.UUID `json:"user_id"`
+	Keep   int32     `json:"keep"`
+}
+
+func (q *Queries) DeleteExtraSessions(ctx context.Context, arg DeleteExtraSessionsParams) error {
+	_, err := q.db.Exec(ctx, deleteExtraSessions, arg.UserID, arg.Keep)
 	return err
 }
 
@@ -378,7 +414,7 @@ WITH seen AS (
     SET last_seen_at = now(), ip = CASE WHEN $2::text = '' THEN sessions.ip ELSE $2::text END
     FROM id_sessions i
     WHERE i.token_hash = $1 AND sessions.id = i.session_id
-        AND i.created_at >= sessions.signed_in_at
+        AND i.signed_in_at = sessions.signed_in_at
         AND sessions.expires_at > now()
         AND sessions.last_seen_at < now() - interval '5 minutes'
 )
@@ -388,7 +424,7 @@ JOIN sessions s ON s.id = i.session_id
 JOIN users u ON u.id = s.user_id
 JOIN app_access x ON x.user_id = u.id
 JOIN apps a ON a.id = x.app_id AND a.internal
-WHERE i.token_hash = $1 AND i.created_at >= s.signed_in_at AND s.expires_at > now() AND x.allowed
+WHERE i.token_hash = $1 AND i.signed_in_at = s.signed_in_at AND s.expires_at > now() AND x.allowed
 `
 
 type LookupIDSessionParams struct {

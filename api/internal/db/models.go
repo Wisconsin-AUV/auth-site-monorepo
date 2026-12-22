@@ -170,6 +170,7 @@ type IDSession struct {
 	SessionID   uuid.UUID          `json:"session_id"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 	ConfirmedAt pgtype.Timestamptz `json:"confirmed_at"`
+	SignedInAt  pgtype.Timestamptz `json:"signed_in_at"`
 }
 
 type Identity struct {

@@ -105,6 +105,10 @@ func withClient(ctx context.Context, ip, ua string) context.Context {
 	return context.WithValue(ctx, userAgentKey{}, ua)
 }
 
+// maxSessions is how many an account can have. Past that, signing in ends the
+// one used longest ago.
+const maxSessions = 50
+
 // maxUserAgent keeps a client from storing an arbitrarily long header.
 const maxUserAgent = 512
 
@@ -253,6 +257,9 @@ func (c Cookies) StartSession(ctx context.Context, q *db.Queries, userID uuid.UU
 			return nil, fmt.Errorf("create session: %w", err)
 		}
 	}
+	if err := q.DeleteExtraSessions(ctx, db.DeleteExtraSessionsParams{UserID: userID, Keep: maxSessions}); err != nil {
+		return nil, fmt.Errorf("delete extra sessions: %w", err)
+	}
 	if err := q.TouchLogin(ctx, userID); err != nil {
 		return nil, fmt.Errorf("record login: %w", err)
 	}
@@ -261,10 +268,11 @@ func (c Cookies) StartSession(ctx context.Context, q *db.Queries, userID uuid.UU
 
 // StartAccountSession signs the browser in to the account site, as part of the
 // session it has on the sign-in site. It returns pgx.ErrNoRows if that one has
-// ended. h has the browser's cookies.
-func (c Cookies) StartAccountSession(ctx context.Context, q *db.Queries, sessionID, userID uuid.UUID, h http.Header) (*http.Cookie, error) {
+// ended, or if signedInAt isn't its last sign-in: someone could have started
+// this with a copy of the cookie from before. h has the browser's cookies.
+func (c Cookies) StartAccountSession(ctx context.Context, q *db.Queries, sessionID, userID uuid.UUID, signedInAt time.Time, h http.Header) (*http.Cookie, error) {
 	token := newSessionToken()
-	n, err := q.CreateIDSession(ctx, db.CreateIDSessionParams{TokenHash: hashToken(token), SessionID: sessionID, UserID: userID})
+	n, err := q.CreateIDSession(ctx, db.CreateIDSessionParams{TokenHash: hashToken(token), SessionID: sessionID, UserID: userID, SignedInAt: timestamptz(signedInAt)})
 	if err != nil {
 		return nil, fmt.Errorf("create session: %w", err)
 	}
@@ -285,14 +293,14 @@ func (c Cookies) StartAccountSession(ctx context.Context, q *db.Queries, session
 // of the sign-in site and their apps.
 func (c Cookies) replaceSessions(ctx context.Context, q *db.Queries, s Session) (*http.Cookie, error) {
 	// Nobody has the token this hash is of.
-	id, err := q.CopySession(ctx, db.CopySessionParams{ID: s.ID, TokenHash: hashToken(newSessionToken())})
+	copied, err := q.CopySession(ctx, db.CopySessionParams{ID: s.ID, TokenHash: hashToken(newSessionToken())})
 	if err != nil {
 		return nil, fmt.Errorf("copy session: %w", err)
 	}
-	if err := q.DeleteOtherSessions(ctx, db.DeleteOtherSessionsParams{UserID: s.User.ID, ID: id}); err != nil {
+	if err := q.DeleteOtherSessions(ctx, db.DeleteOtherSessionsParams{UserID: s.User.ID, ID: copied.ID}); err != nil {
 		return nil, fmt.Errorf("delete sessions: %w", err)
 	}
-	return c.StartAccountSession(ctx, q, id, s.User.ID, http.Header{})
+	return c.StartAccountSession(ctx, q, copied.ID, s.User.ID, copied.SignedInAt.Time, http.Header{})
 }
 
 func (c Cookies) LastLogin(method string) *http.Cookie {

@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	"errors"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -22,10 +23,12 @@ type SessionService struct {
 	authv1connect.UnimplementedSessionServiceHandler
 	pool *pgxpool.Pool
 	q    *db.Queries
+	// own limits how many sessions someone can end, since each is audited.
+	own *auth.RequestLimit
 }
 
 func NewSessionService(pool *pgxpool.Pool) *SessionService {
-	return &SessionService{pool: pool, q: db.New(pool)}
+	return &SessionService{pool: pool, q: db.New(pool), own: auth.NewRequestLimit(100, time.Hour, nil)}
 }
 
 func sessionProto(r db.ListSessionsRow) *authv1.Session {
@@ -112,6 +115,9 @@ func (s *SessionService) revoke(ctx context.Context, rawID string, owner pgtype.
 
 	if sess, _ := auth.SessionFrom(ctx); sess.ID == id {
 		return errCurrentSession
+	}
+	if owner.Valid && !s.own.AllowKey(auth.CallerID(ctx).String()) {
+		return connect.NewError(connect.CodeResourceExhausted, errors.New("too many sessions ended; change your password to end them all"))
 	}
 	row, err := q.DeleteSessionByID(ctx, db.DeleteSessionByIDParams{ID: id, UserID: owner})
 	if err != nil {

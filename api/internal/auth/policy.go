@@ -65,7 +65,7 @@ var policies = map[Site]map[string]access{
 		authv1connect.UserServiceMarkEmailVerifiedProcedure: recentAdmin,
 		authv1connect.UserServiceDeactivateUserProcedure:    recentAdmin,
 		authv1connect.UserServiceReactivateUserProcedure:    recentAdmin,
-		authv1connect.UserServiceSendPasswordResetProcedure: admin,
+		authv1connect.UserServiceSendPasswordResetProcedure: recentAdmin,
 
 		authv1connect.AppServiceListAppsProcedure:        admin,
 		authv1connect.AppServiceGetAppProcedure:          admin,
@@ -102,20 +102,20 @@ var policies = map[Site]map[string]access{
 
 		authv1connect.AdminServiceListSettingsProcedure:   admin,
 		authv1connect.AdminServiceUpdateSettingsProcedure: recentAdmin,
-		authv1connect.AdminServiceSendTestEmailProcedure:  admin,
+		authv1connect.AdminServiceSendTestEmailProcedure:  recentAdmin,
 
-		authv1connect.SettingsCheckServiceCheckSlackCredentialsProcedure: admin,
-		authv1connect.SettingsCheckServiceStartSlackTestProcedure:        admin,
+		authv1connect.SettingsCheckServiceCheckSlackCredentialsProcedure: recentAdmin,
+		authv1connect.SettingsCheckServiceStartSlackTestProcedure:        recentAdmin,
 		authv1connect.SettingsCheckServiceGetSlackTestResultProcedure:    admin,
 		authv1connect.SettingsCheckServiceListEmailPreviewsProcedure:     admin,
-		authv1connect.SettingsCheckServiceSendEmailPreviewProcedure:      admin,
+		authv1connect.SettingsCheckServiceSendEmailPreviewProcedure:      recentAdmin,
 
 		authv1connect.SigningKeyServiceListSigningKeysProcedure:    admin,
 		authv1connect.SigningKeyServiceReplaceSigningKeysProcedure: recentAdmin,
 
 		authv1connect.DatabaseServiceGetDatabaseProcedure:       admin,
 		authv1connect.DatabaseServiceListBackupsProcedure:       admin,
-		authv1connect.DatabaseServiceCreateBackupProcedure:      admin,
+		authv1connect.DatabaseServiceCreateBackupProcedure:      recentAdmin,
 		authv1connect.DatabaseServiceGetBackupDownloadProcedure: recentAdmin,
 		authv1connect.DatabaseServiceDeleteBackupProcedure:      recentAdmin,
 	},

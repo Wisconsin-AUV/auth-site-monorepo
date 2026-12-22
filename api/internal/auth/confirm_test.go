@@ -54,23 +54,13 @@ func confirmed(ctx context.Context) context.Context {
 }
 
 func TestOldSessionsCantUseSensitiveProcedures(t *testing.T) {
-	// These change nothing a copied session could profit from. Every other change
-	// an admin can make has to ask who they are.
-	harmless := []string{
-		authv1connect.AdminServiceSendTestEmailProcedure,
-		authv1connect.DatabaseServiceCreateBackupProcedure,
-		authv1connect.SettingsCheckServiceCheckSlackCredentialsProcedure,
-		authv1connect.SettingsCheckServiceSendEmailPreviewProcedure,
-		authv1connect.SettingsCheckServiceStartSlackTestProcedure,
-		authv1connect.UserServiceSendPasswordResetProcedure,
-	}
 	var got []string
 	for procedure, need := range policies[AccountSite] {
 		_, method, _ := strings.Cut(strings.TrimPrefix(procedure, "/"), "/")
 		switch {
 		case need == recentAdmin:
 			got = append(got, procedure)
-		case need == admin && !strings.HasPrefix(method, "List") && !strings.HasPrefix(method, "Get") && !slices.Contains(harmless, procedure):
+		case need == admin && !strings.HasPrefix(method, "List") && !strings.HasPrefix(method, "Get"):
 			t.Errorf("%s doesn't need a recent sign-in", procedure)
 		}
 	}

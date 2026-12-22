@@ -55,7 +55,7 @@ INSERT INTO sessions (token_hash, user_id, expires_at, ip, user_agent, method) V
 -- name: CopySession :one
 INSERT INTO sessions (token_hash, user_id, expires_at, ip, user_agent, method)
 SELECT @token_hash, s.user_id, s.expires_at, s.ip, s.user_agent, s.method FROM sessions s WHERE s.id = @id
-RETURNING sessions.id;
+RETURNING sessions.id, sessions.signed_in_at;
 
 -- name: RenewSession :execrows
 -- Signs the same person in again on the session they have. Browsers have to
@@ -80,10 +80,12 @@ JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = @token_hash AND s.expires_at > now() AND NOT u.disabled;
 
 -- name: CreateIDSession :execrows
--- Adds nothing if the session has ended or isn't this person's.
-INSERT INTO id_sessions (token_hash, session_id)
-SELECT @token_hash, s.id FROM sessions s
-WHERE s.id = @session_id AND s.user_id = @user_id AND s.expires_at > now();
+-- Adds nothing if the session has ended, isn't this person's, or was signed in to
+-- again since. ID tokens only have the second they signed in.
+INSERT INTO id_sessions (token_hash, session_id, signed_in_at)
+SELECT @token_hash, s.id, s.signed_in_at FROM sessions s
+WHERE s.id = @session_id AND s.user_id = @user_id AND s.expires_at > now()
+    AND date_trunc('second', s.signed_in_at) = date_trunc('second', @signed_in_at::timestamptz);
 
 -- name: LookupIDSession :one
 -- Returns the session behind a sign-in to the account pages, unless the person
@@ -94,7 +96,7 @@ WITH seen AS (
     SET last_seen_at = now(), ip = CASE WHEN @ip::text = '' THEN sessions.ip ELSE @ip::text END
     FROM id_sessions i
     WHERE i.token_hash = @token_hash AND sessions.id = i.session_id
-        AND i.created_at >= sessions.signed_in_at
+        AND i.signed_in_at = sessions.signed_in_at
         AND sessions.expires_at > now()
         AND sessions.last_seen_at < now() - interval '5 minutes'
 )
@@ -104,10 +106,11 @@ JOIN sessions s ON s.id = i.session_id
 JOIN users u ON u.id = s.user_id
 JOIN app_access x ON x.user_id = u.id
 JOIN apps a ON a.id = x.app_id AND a.internal
-WHERE i.token_hash = @token_hash AND i.created_at >= s.signed_in_at AND s.expires_at > now() AND x.allowed;
+WHERE i.token_hash = @token_hash AND i.signed_in_at = s.signed_in_at AND s.expires_at > now() AND x.allowed;
 
 -- name: ConfirmIDSession :execrows
-UPDATE id_sessions SET confirmed_at = now() WHERE token_hash = $1;
+-- Under a new token, so that a copy of the old one isn't confirmed too.
+UPDATE id_sessions SET confirmed_at = now(), token_hash = @new_hash WHERE token_hash = @token_hash;
 
 -- name: DeleteIDSession :exec
 DELETE FROM id_sessions WHERE token_hash = $1;
@@ -117,6 +120,12 @@ DELETE FROM sessions WHERE id = $1;
 
 -- name: DeleteUserSessions :exec
 DELETE FROM sessions WHERE user_id = $1;
+
+-- name: DeleteExtraSessions :exec
+DELETE FROM sessions WHERE id IN (
+    SELECT s.id FROM sessions s WHERE s.user_id = @user_id
+    ORDER BY s.last_seen_at DESC, s.signed_in_at DESC OFFSET @keep::int
+);
 
 -- name: DeleteOtherSessions :exec
 DELETE FROM sessions WHERE user_id = $1 AND id <> $2;

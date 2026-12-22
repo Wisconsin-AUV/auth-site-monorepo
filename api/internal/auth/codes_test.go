@@ -151,6 +151,7 @@ func TestWrongCodesDontUseUpTheCode(t *testing.T) {
 		t.Fatal(err)
 	}
 	code := mail.code(t, u.Email)
+	s.codeFailLimit = newFailureLimiter(10, time.Minute)
 
 	guess := func(code string) error {
 		_, err := s.VerifyEmail(ctx, &authv1.VerifyEmailRequest{Code: code})
@@ -343,6 +344,7 @@ func TestWrongCodesLockOutTheClient(t *testing.T) {
 	}
 	code := mail.code(t, u.Email)
 
+	s.codeFailLimit = newFailureLimiter(10, time.Minute)
 	// Guessing across made-up accounts counts the same as guessing one.
 	for i := range 10 {
 		_, err := s.SignInWithCode(t.Context(), &authv1.SignInWithCodeRequest{Login: fmt.Sprintf("nobody%d", i), Code: code})

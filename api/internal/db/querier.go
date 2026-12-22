@@ -23,8 +23,9 @@ type Querier interface {
 	AddUserRole(ctx context.Context, arg AddUserRoleParams) error
 	AdminExists(ctx context.Context) (bool, error)
 	ApprovedSignupOpen(ctx context.Context) (bool, error)
-	ConfirmIDSession(ctx context.Context, tokenHash []byte) (int64, error)
-	CopySession(ctx context.Context, arg CopySessionParams) (uuid.UUID, error)
+	// Under a new token, so that a copy of the old one isn't confirmed too.
+	ConfirmIDSession(ctx context.Context, arg ConfirmIDSessionParams) (int64, error)
+	CopySession(ctx context.Context, arg CopySessionParams) (CopySessionRow, error)
 	CountRecentRefreshTokens(ctx context.Context, appSessionID uuid.UUID) (int64, error)
 	CreateAccessToken(ctx context.Context, arg CreateAccessTokenParams) (CreateAccessTokenRow, error)
 	CreateApp(ctx context.Context, arg CreateAppParams) (App, error)
@@ -32,7 +33,8 @@ type Querier interface {
 	CreateAuthRequest(ctx context.Context, arg CreateAuthRequestParams) (AuthRequest, error)
 	CreateBackup(ctx context.Context, arg CreateBackupParams) (Backup, error)
 	CreateGroup(ctx context.Context, arg CreateGroupParams) (Group, error)
-	// Adds nothing if the session has ended or isn't this person's.
+	// Adds nothing if the session has ended, isn't this person's, or was signed in to
+	// again since. ID tokens only have the second they signed in.
 	CreateIDSession(ctx context.Context, arg CreateIDSessionParams) (int64, error)
 	CreateInvite(ctx context.Context, arg CreateInviteParams) (Invite, error)
 	CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) error
@@ -53,6 +55,7 @@ type Querier interface {
 	DeleteEmailCode(ctx context.Context, arg DeleteEmailCodeParams) error
 	DeleteExpiredAccessTokens(ctx context.Context) error
 	DeleteExpiredSessions(ctx context.Context) error
+	DeleteExtraSessions(ctx context.Context, arg DeleteExtraSessionsParams) error
 	DeleteGroup(ctx context.Context, id uuid.UUID) error
 	DeleteGroupAccess(ctx context.Context, arg DeleteGroupAccessParams) error
 	DeleteIDSession(ctx context.Context, tokenHash []byte) error

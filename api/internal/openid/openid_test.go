@@ -19,6 +19,7 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/zitadel/oidc/v3/pkg/op"
 	"golang.org/x/oauth2"
 
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/app"
@@ -933,6 +934,9 @@ func TestSignInsFromOneAddressAreLimited(t *testing.T) {
 	if status, _, _ := b.get(a.authURL()); status != http.StatusTooManyRequests {
 		t.Errorf("status = %d", status)
 	}
+	// That was someone else on the network, for whoever is signed in.
+	b.signIn(s.user)
+	a.code(b)
 }
 
 func TestAbandonedSignInsAreDeleted(t *testing.T) {
@@ -1148,4 +1152,31 @@ func TestAppCantRefreshForever(t *testing.T) {
 	s.exec(`UPDATE refresh_tokens SET created_at = now() - interval '2 hours'
 		WHERE app_session_id = (SELECT app_session_id FROM refresh_tokens WHERE token_hash = $1)`, hashToken(tok.RefreshToken))
 	a.mustRefresh(tok.RefreshToken)
+}
+
+func TestPagesCantUseUpSignIns(t *testing.T) {
+	s := newServer(t)
+	a := s.newApp(true)
+	for _, tt := range []struct {
+		dest, site string
+		status     int
+	}{
+		{"image", "cross-site", http.StatusBadRequest},
+		{"empty", "cross-site", http.StatusBadRequest},
+		{"iframe", "cross-site", http.StatusBadRequest},
+		{"iframe", "same-site", http.StatusFound},
+		{"document", "cross-site", http.StatusFound},
+	} {
+		r, err := http.NewRequestWithContext(t.Context(), http.MethodGet, a.authURL(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Header.Set("Sec-Fetch-Dest", tt.dest)
+		r.Header.Set("Sec-Fetch-Site", tt.site)
+		w := httptest.NewRecorder()
+		s.p.authorize(w, r.WithContext(op.ContextWithIssuer(r.Context(), s.url)))
+		if w.Code != tt.status {
+			t.Errorf("%s %s: status = %d, want %d", tt.site, tt.dest, w.Code, tt.status)
+		}
+	}
 }

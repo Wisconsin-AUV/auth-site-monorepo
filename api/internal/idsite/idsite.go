@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/google/uuid"
@@ -179,11 +180,12 @@ func (h *Handler) finish(r *http.Request, saved string) (session *http.Cookie, n
 	var claims struct {
 		SessionID uuid.UUID `json:"sid"`
 		UserID    uuid.UUID `json:"sub"`
+		AuthTime  int64     `json:"auth_time"`
 	}
 	if err := id.Claims(&claims); err != nil {
 		return nil, "", fmt.Errorf("read ID token: %w", err)
 	}
-	session, err = h.opts.Cookies.StartAccountSession(ctx, h.q, claims.SessionID, claims.UserID, r.Header)
+	session, err = h.opts.Cookies.StartAccountSession(ctx, h.q, claims.SessionID, claims.UserID, time.Unix(claims.AuthTime, 0), r.Header)
 	return session, localPath(string(rawNext)), err
 }
 

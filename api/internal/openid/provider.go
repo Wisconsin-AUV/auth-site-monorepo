@@ -173,8 +173,31 @@ func (p *Provider) discovery(w http.ResponseWriter, r *http.Request) {
 	op.Discover(w, c)
 }
 
+// embedded reports whether a page loads this without showing it, as an image
+// for example. Any site could use up a network's sign-ins that way. Apps on our
+// own domain can still sign in silently in a frame.
+func embedded(r *http.Request) bool {
+	switch r.Header.Get("Sec-Fetch-Dest") {
+	case "", "document":
+		return false
+	case "iframe":
+		return r.Header.Get("Sec-Fetch-Site") == "cross-site"
+	}
+	return true
+}
+
 func (p *Provider) authorize(w http.ResponseWriter, r *http.Request) {
-	if !p.signIns.Allow(r) {
+	if embedded(r) {
+		http.Error(w, "open this page to sign in", http.StatusBadRequest)
+		return
+	}
+	allowed := p.signIns.Allow(r)
+	if !allowed {
+		// Someone else on their network could have used it up.
+		sess, ok, err := p.opts.Cookies.RequestSession(r.Context(), p.q, r.Header)
+		allowed = err == nil && ok && p.signIns.AllowKey("session "+sess.ID.String())
+	}
+	if !allowed {
 		http.Error(w, "too many sign-ins from your network; try again in a few minutes", http.StatusTooManyRequests)
 		return
 	}

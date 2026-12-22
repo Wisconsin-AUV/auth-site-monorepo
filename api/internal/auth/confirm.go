@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/rpc"
 )
 
@@ -71,12 +72,14 @@ func (s *Service) ConfirmPassword(ctx context.Context, req *authv1.ConfirmPasswo
 	if !ok {
 		return nil, rpc.Invalid("incorrect password")
 	}
-	n, err := s.q.ConfirmIDSession(ctx, sess.idHash)
+	token := newSessionToken()
+	n, err := s.q.ConfirmIDSession(ctx, db.ConfirmIDSessionParams{TokenHash: sess.idHash, NewHash: hashToken(token)})
 	if err != nil {
 		return nil, rpc.Internal(err, "confirm session")
 	}
 	if n == 0 {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("sign in to continue"))
 	}
+	setCookie(ctx, s.opts().Cookies.session(AccountSite, token, time.Now().Add(sessionTTL)))
 	return &authv1.ConfirmPasswordResponse{}, nil
 }

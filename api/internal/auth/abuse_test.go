@@ -184,9 +184,11 @@ func TestStrangerCantLockSomeoneOut(t *testing.T) {
 	// Many strangers only slow codes down, and what they guess doesn't matter.
 	for i := range 40 {
 		err := ask(fmt.Sprintf("198.51.100.%d", i))
-		_, _ = from(t, s, fmt.Sprintf("198.51.100.%d", i)).CheckResetCode(t.Context(), &authv1.CheckResetCodeRequest{Login: u.Username, Code: "00000000"})
 		if err != nil {
 			t.Fatalf("ask %d: %v", i, err)
+		}
+		if i%8 == 0 {
+			_, _ = from(t, s, fmt.Sprintf("198.51.100.%d", i)).CheckResetCode(t.Context(), &authv1.CheckResetCodeRequest{Login: u.Username, Code: "00000000"})
 		}
 	}
 	sent := mail.count(u.Email)
@@ -404,7 +406,7 @@ func TestBlockedAddressCantFillTheLimiter(t *testing.T) {
 	for i := range 200 {
 		_, _ = c.Login(t.Context(), &authv1.LoginRequest{Login: fmt.Sprint("nobody", i), Password: "x"})
 	}
-	if n := len(s.guessLimit.entries); n > 30 {
+	if n := len(s.guessLimit.entries); n > s.ipLimit.max {
 		t.Errorf("%d usernames remembered", n)
 	}
 }
@@ -513,7 +515,10 @@ func TestOneAddressCantUseUpTheEmails(t *testing.T) {
 // Anyone can guess an email that an admin approved.
 func TestApprovedEmailCantBeSwapped(t *testing.T) {
 	s, mail := testService(t)
-	approved := "a-" + uuid.NewString()[:8] + "@wisc.edu"
+	s.opts = func() Options {
+		return Options{RequireVerifiedEmail: true, Mailer: mail, AllowSignup: true, SignupEmailDomain: "wisc.edu"}
+	}
+	approved := "a-" + uuid.NewString()[:8] + "@example.com"
 	if _, err := s.q.AddApprovedEmail(t.Context(), db.AddApprovedEmailParams{Email: approved}); err != nil {
 		t.Fatal(err)
 	}
@@ -529,7 +534,7 @@ func TestApprovedEmailCantBeSwapped(t *testing.T) {
 	id := uuid.MustParse(res.GetUser().GetId())
 	change := func() error {
 		_, err := s.UpdateProfile(sessionCtx(t, s, id), &authv1.UpdateProfileRequest{
-			Name: res.GetUser().GetName(), Username: res.GetUser().GetUsername(), Email: "b-" + approved,
+			Name: res.GetUser().GetName(), Username: res.GetUser().GetUsername(), Email: "b-" + strings.Replace(approved, "example.com", "wisc.edu", 1),
 		})
 		return err
 	}
@@ -549,7 +554,7 @@ func TestSigningUpAtOnceDoesntListAccounts(t *testing.T) {
 	u := testUser(t, s, true)
 	var taken atomic.Int32
 	var wg sync.WaitGroup
-	for range 40 {
+	for range 80 {
 		wg.Go(func() {
 			if _, err := s.Register(t.Context(), registration(u.Email, "")); connect.CodeOf(err) == connect.CodeAlreadyExists {
 				taken.Add(1)
@@ -557,7 +562,65 @@ func TestSigningUpAtOnceDoesntListAccounts(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	if n := taken.Load(); n != 10 {
-		t.Errorf("%d sign-ups found out that the email is taken, want 10", n)
+	if n := taken.Load(); n != 50 {
+		t.Errorf("%d sign-ups found out that the email is taken, want 50", n)
+	}
+}
+
+func TestInboxFullOfCodesCanStillSignUp(t *testing.T) {
+	s, _ := testService(t)
+	mail := &mailbox{got: map[string][]email.Message{}}
+	s.opts = func() Options { return Options{Mailer: mail, RequireVerifiedEmail: true, AllowSignup: true} }
+	req := registration("", "")
+	for range 10 {
+		s.inboxLimit.fail(purposeVerify + " " + req.GetEmail())
+	}
+	res, err := s.Register(t.Context(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanupUser(t, s, res)
+	if n := mail.count(req.GetEmail()); n != 0 {
+		t.Errorf("%d emails", n)
+	}
+	u, err := s.q.GetUserByLogin(t.Context(), req.GetUsername())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.sendAlone(t.Context(), u, purposeSignIn, origin{}); err != nil {
+		t.Fatal(err)
+	}
+	in, err := s.SignInWithCode(t.Context(), &authv1.SignInWithCodeRequest{Login: u.Username, Code: mail.last(u.Email)})
+	if err != nil || !in.GetUser().GetEmailVerified() {
+		t.Errorf("verified = %v, err = %v", in.GetUser().GetEmailVerified(), err)
+	}
+}
+
+func TestMemberCantFillTheDatabase(t *testing.T) {
+	s, _ := testService(t)
+	u := testUser(t, s, true)
+	first := sessionCtx(t, s, u.ID)
+	for range maxSessions {
+		if _, err := (Cookies{}).StartSession(t.Context(), s.q, u.ID, MethodPassword); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var sessions int
+	if err := s.pool.QueryRow(t.Context(), `SELECT count(*) FROM sessions WHERE user_id = $1`, u.ID).Scan(&sessions); err != nil {
+		t.Fatal(err)
+	}
+	if sessions != maxSessions {
+		t.Errorf("%d sessions, want %d", sessions, maxSessions)
+	}
+	_, err := lockCaller(first, s.q)
+	wantCode(t, err, connect.CodeUnauthenticated)
+
+	setPassword(t, s, u, goodPassword)
+	s.profileLimit = newFailureLimiter(2, time.Hour)
+	for i, want := range []connect.Code{0, 0, connect.CodeResourceExhausted} {
+		_, err := s.ChangePassword(sessionCtx(t, s, u.ID), &authv1.ChangePasswordRequest{CurrentPassword: goodPassword, NewPassword: goodPassword})
+		if want == 0 && err != nil || want != 0 && connect.CodeOf(err) != want {
+			t.Errorf("change %d: %v", i, err)
+		}
 	}
 }

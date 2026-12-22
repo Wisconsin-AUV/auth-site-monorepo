@@ -136,6 +136,11 @@ func (s *Slack) signInError(w http.ResponseWriter, r *http.Request, reason userE
 func (s *Slack) Login(w http.ResponseWriter, r *http.Request) {
 	cfg := s.cfg()
 	next := waitingApp(r.URL.Query().Get("next"))
+	if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+		// Slack may not ask, so another site could sign someone in unseen.
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
 	if cfg.ClientID == "" {
 		s.signInError(w, r, errSlackOff, next)
 		return

@@ -222,7 +222,7 @@ func receiveRoles(ctx context.Context, pool *pgxpool.Pool, id uuid.UUID, roles [
 	if err != nil {
 		return fmt.Errorf("lock app: %w", err)
 	}
-	if err := setRoles(ctx, q, a, roles, a.Name); err != nil {
+	if err := setRoles(ctx, q, a, roles, a.Name+" (app)"); err != nil {
 		return err
 	}
 	if err := q.MarkAppRolesSent(ctx, a.ID); err != nil {

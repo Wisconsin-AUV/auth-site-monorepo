@@ -247,7 +247,11 @@ func TestAdminRoleOnlyWorksOnTheAccountSite(t *testing.T) {
 
 func (f fixture) ageSessions(t *testing.T) {
 	t.Helper()
-	if _, err := f.pool.Exec(t.Context(), `UPDATE sessions SET signed_in_at = now() - interval '1 hour' WHERE user_id = $1`, f.user.ID); err != nil {
+	if _, err := f.pool.Exec(t.Context(), `
+		WITH aged AS (
+			UPDATE sessions SET signed_in_at = signed_in_at - interval '1 hour' WHERE user_id = $1 RETURNING id, signed_in_at
+		)
+		UPDATE id_sessions i SET signed_in_at = aged.signed_in_at FROM aged WHERE i.session_id = aged.id`, f.user.ID); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -286,11 +290,15 @@ func TestConfirmingOnlyCountsInThatBrowser(t *testing.T) {
 	if err := laptop.changeEmail(f.user, "2-"+f.user.Email); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("after a wrong password: err = %v", err)
 	}
+	copied := laptop.thief()
 	if err := confirm(accountURL, password); err != nil {
 		t.Fatal(err)
 	}
 	if err := laptop.changeEmail(f.user, "2-"+f.user.Email); err != nil {
 		t.Errorf("after confirming: %v", err)
+	}
+	if copied.user(accountURL) != nil {
+		t.Error("a copy of the cookie from before is confirmed too")
 	}
 	if err := phone.changeEmail(f.user, "3-"+f.user.Email); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("in the other browser: err = %v", err)
@@ -338,6 +346,33 @@ func TestSigningInAgainConfirms(t *testing.T) {
 	}
 }
 
+// callbackFrom follows redirects from to until the one that finishes signing in
+// to the account site, and returns it without opening it.
+func (b *browser) callbackFrom(to string) string {
+	b.t.Helper()
+	for range 5 {
+		r, err := http.NewRequestWithContext(b.t.Context(), http.MethodGet, to, nil)
+		if err != nil {
+			b.t.Fatal(err)
+		}
+		if r.URL.Path == callbackPath {
+			return to
+		}
+		res, err := b.RoundTrip(r)
+		if err != nil {
+			b.t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		next, err := r.URL.Parse(res.Header.Get("Location"))
+		if err != nil {
+			b.t.Fatal(err)
+		}
+		to = next.String()
+	}
+	b.t.Fatalf("never got to the callback from %s", to)
+	return ""
+}
+
 // thief is a browser with a copy of every cookie b has.
 func (b *browser) thief() *browser {
 	out := &browser{t: b.t, sites: b.sites, cookies: map[string]map[string]string{}}
@@ -380,15 +415,19 @@ func TestSigningInAgainEndsCopiedAccountSessions(t *testing.T) {
 	f := newFixture(t)
 	b := f.browser(t)
 	f.signIn(b, "/")
-	copied, own := b.thief(), b.thief()
+	copied, own, late := b.thief(), b.thief(), b.thief()
 	delete(own.cookies, "id.example.com")
 	own.open(accountURL + "/sign-in")
 	f.ageSessions(t)
+	held := late.callbackFrom(accountURL + "/sign-in")
 
 	if _, err := b.auth(signInURL).Login(t.Context(), &authv1.LoginRequest{Login: f.user.Email, Password: password}); err != nil {
 		t.Fatal(err)
 	}
-	for name, thief := range map[string]*browser{"same session": copied, "its own": own} {
+	for name, thief := range map[string]*browser{"same session": copied, "its own": own, "a code from before": late} {
+		if thief == late {
+			late.open(held)
+		}
 		if thief.user(accountURL) != nil {
 			t.Errorf("%s: still signed in", name)
 		}
