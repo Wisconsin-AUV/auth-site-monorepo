@@ -45,6 +45,20 @@ type Code struct {
 	Username string
 }
 
+// CodeChar is a character of a code, which the HTML templates color if it is a digit.
+type CodeChar struct {
+	Text  string
+	Digit bool
+}
+
+func (c Code) Chars() []CodeChar {
+	chars := make([]CodeChar, 0, len(c.Code))
+	for _, r := range c.Code {
+		chars = append(chars, CodeChar{Text: string(r), Digit: r >= '0' && r <= '9'})
+	}
+	return chars
+}
+
 func VerifyEmail(to string, c Code) (Message, error) {
 	return render(to, c.Code+" is your Wisconsin AUV verification code", "verify-email", c)
 }

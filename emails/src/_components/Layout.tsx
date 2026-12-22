@@ -81,10 +81,26 @@ export function Strong({ children }: { children: ReactNode }) {
   return <strong className="font-semibold text-zinc-950">{children}</strong>
 }
 
+// Digits are colored so they're easy to tell from letters.
 export function Code({ code }: { code: string }) {
   return (
-    <Text className="mt-6 mb-0 text-4xl/10 font-semibold tracking-wide text-zinc-950">{code}</Text>
+    <Text className="mt-6 mb-0 text-4xl/10 font-semibold tracking-wide text-zinc-950">
+      {code === '{{.Code}}' ? (
+        // The API only has the code when it sends the email, so Go colors it.
+        <>
+          {'{{range .Chars}}{{if .Digit}}'}
+          <Digit>{'{{.Text}}'}</Digit>
+          {'{{else}}{{.Text}}{{end}}{{end}}'}
+        </>
+      ) : (
+        [...code].map((char, i) => (/\d/.test(char) ? <Digit key={i}>{char}</Digit> : char))
+      )}
+    </Text>
   )
+}
+
+function Digit({ children }: { children: string }) {
+  return <span className="text-blue-300">{children}</span>
 }
 
 export function Subheading({ children }: { children: ReactNode }) {

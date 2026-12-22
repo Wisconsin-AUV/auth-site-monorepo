@@ -33,7 +33,7 @@ func (b inbox) code(t *testing.T, to string) string {
 		if m.To != to {
 			t.Fatalf("email went to %s, want %s", m.To, to)
 		}
-		return m.Subject[:codeLength]
+		return strings.Fields(m.Subject)[0]
 	case <-time.After(5 * time.Second):
 		t.Fatal("no email sent")
 		return ""

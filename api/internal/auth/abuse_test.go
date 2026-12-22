@@ -45,7 +45,7 @@ func (m *mailbox) count(to string) int {
 func (m *mailbox) last(to string) string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.got[to][len(m.got[to])-1].Subject[:codeLength]
+	return strings.Fields(m.got[to][len(m.got[to])-1].Subject)[0]
 }
 
 func from(t *testing.T, s *Service, ip string) authv1connect.AuthServiceClient {

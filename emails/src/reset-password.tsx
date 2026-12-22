@@ -65,7 +65,7 @@ This code was requested from ${origin.ip} (${origin.device}) at ${origin.time}. 
 
 ResetPassword.PreviewProps = {
   username: 'wemby',
-  code: '9BQ5N7VE',
+  code: '9BQ5-N7VE',
   minutes: '10',
   origin: { ip: '128.104.24.71', device: 'Firefox on macOS', time: '14 October 2026, 05:04 UTC' },
   team: 'Wisconsin Autonomous Underwater Vehicles',

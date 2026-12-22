@@ -12,7 +12,7 @@ import (
 
 func TestTemplatesFillEveryField(t *testing.T) {
 	c := Code{
-		Code: "042137", Minutes: 10, IP: "128.104.24.71", Device: "Firefox on macOS",
+		Code: "H3-W", Minutes: 10, IP: "128.104.24.71", Device: "Firefox on macOS",
 		Time: "14 October 2026, 05:04 UTC", Team: "<b>Team</b>", Year: 2026,
 		Email: "wemby@wisc.edu", Username: "wemby",
 	}
@@ -37,6 +37,9 @@ func TestTemplatesFillEveryField(t *testing.T) {
 		}
 		if strings.Contains(m.HTML, "<b>Team</b>") || !strings.Contains(m.HTML, "&lt;b&gt;Team&lt;/b&gt;") {
 			t.Errorf("%s: team name not escaped in HTML", name)
+		}
+		if _, code, _ := strings.Cut(m.HTML, ">H<span"); !strings.Contains(code, ">3</span>-W</p>") {
+			t.Errorf("%s: only the digit should be colored", name)
 		}
 		if !strings.HasPrefix(m.Subject, c.Code) {
 			t.Errorf("%s: subject %q doesn't lead with the code", name, m.Subject)

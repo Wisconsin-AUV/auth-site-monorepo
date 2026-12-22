@@ -1,6 +1,6 @@
 import * as Headless from '@headlessui/react'
 import { clsx } from 'clsx'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useShake } from '@/components/useShake'
 
 export const CODE_LENGTH = 8
@@ -48,7 +48,11 @@ export function CodeInput({
   }
 
   return (
-    <div ref={scope} data-slot="control" className="relative grid w-full grid-cols-8 gap-1.5">
+    <div
+      ref={scope}
+      data-slot="control"
+      className="relative grid w-full grid-cols-[repeat(4,minmax(0,1fr))_auto_repeat(4,minmax(0,1fr))] items-center gap-1.5"
+    >
       <Headless.Input
         ref={inputRef}
         name="code"
@@ -70,23 +74,29 @@ export function CodeInput({
       {Array.from({ length: CODE_LENGTH }, (_, i) => {
         const current = focused && i === active
         return (
-          <div
-            key={i}
-            aria-hidden
-            className={clsx(
-              'flex aspect-square items-center justify-center rounded-lg border bg-white text-xl font-semibold text-zinc-950 tabular-nums shadow-sm dark:bg-white/5 dark:text-white',
-              shaking
-                ? 'border-red-500 ring-1 ring-red-500'
-                : current
-                  ? 'border-blue-500 ring-1 ring-blue-500'
-                  : 'border-zinc-950/10 dark:border-white/10',
+          <Fragment key={i}>
+            {i === CODE_LENGTH / 2 && (
+              <span aria-hidden className="text-xl font-semibold text-zinc-400 dark:text-zinc-500">
+                -
+              </span>
             )}
-          >
-            {value[i] ??
-              (current && (
-                <span className="animate-caret-blink h-6 w-px bg-zinc-950 dark:bg-white" />
-              ))}
-          </div>
+            <div
+              aria-hidden
+              className={clsx(
+                'flex aspect-square items-center justify-center rounded-lg border bg-white text-xl font-semibold text-zinc-950 tabular-nums shadow-sm dark:bg-white/5 dark:text-white',
+                shaking
+                  ? 'border-red-500 ring-1 ring-red-500'
+                  : current
+                    ? 'border-blue-500 ring-1 ring-blue-500'
+                    : 'border-zinc-950/10 dark:border-white/10',
+              )}
+            >
+              {value[i] ??
+                (current && (
+                  <span className="animate-caret-blink h-6 w-px bg-zinc-950 dark:bg-white" />
+                ))}
+            </div>
+          </Fragment>
         )
       })}
     </div>

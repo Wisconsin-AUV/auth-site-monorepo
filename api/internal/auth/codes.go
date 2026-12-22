@@ -150,7 +150,7 @@ func (s *Service) issueCode(ctx context.Context, q *db.Queries, u db.User, to, p
 	}
 
 	data := email.Code{
-		Code:     code,
+		Code:     code[:codeLength/2] + "-" + code[codeLength/2:],
 		Minutes:  int(codeTTL.Minutes()),
 		Device:   from.device,
 		IP:       from.ip,

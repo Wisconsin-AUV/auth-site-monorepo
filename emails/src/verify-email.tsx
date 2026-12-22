@@ -57,7 +57,7 @@ This code was requested from ${origin.ip} (${origin.device}) at ${origin.time}. 
 
 VerifyEmail.PreviewProps = {
   email: 'wemby@wisc.edu',
-  code: '4F9XT61C',
+  code: '4F9X-T61C',
   minutes: '10',
   origin: { ip: '128.104.24.71', device: 'Firefox on macOS', time: '14 October 2026, 05:04 UTC' },
   team: 'Wisconsin Autonomous Underwater Vehicles',
