@@ -112,7 +112,7 @@ export function PasskeyHero({
           key={color}
           aria-hidden
           className={clsx(
-            'pointer-events-none absolute -inset-x-2 -top-2 h-72 transition-opacity duration-500 lg:inset-x-0 lg:top-0 lg:rounded-t-lg',
+            'pointer-events-none absolute -inset-x-2 -top-2 h-72 transition-opacity duration-350 ease-out lg:inset-x-0 lg:top-0 lg:rounded-t-lg starting:opacity-0',
             color === 'sky'
               ? 'bg-radial-[at_50%_0%] from-sky-500/15 to-transparent to-70% dark:from-sky-500/20'
               : 'bg-radial-[at_50%_0%] from-emerald-500/15 to-transparent to-70% dark:from-emerald-500/20',
