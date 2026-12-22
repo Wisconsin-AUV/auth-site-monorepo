@@ -23,10 +23,27 @@
   --font-sans--font-feature-settings: 'cv11';
 
   --animate-appear: appear 150ms 250ms backwards;
+  --animate-scan: scan 1.8s cubic-bezier(0.77, 0, 0.175, 1) infinite;
   --animate-caret-blink: caret-blink 1.1s step-end infinite;
 
   @keyframes appear {
     from {
+      opacity: 0;
+    }
+  }
+
+  /* Fills an icon from the bottom, like a finger being read. */
+  @keyframes scan {
+    from {
+      clip-path: inset(100% 0 0);
+    }
+    65%,
+    80% {
+      clip-path: inset(0);
+      opacity: 1;
+    }
+    to {
+      clip-path: inset(0);
       opacity: 0;
     }
   }

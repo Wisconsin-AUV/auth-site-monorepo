@@ -174,8 +174,8 @@ describe('adding a passkey', () => {
     [{}, 'Set up Touch ID', 'platform'],
     [{ userAgent: WINDOWS }, 'Set up Windows Hello', 'platform'],
     // The manager leaves the browser to it if the site asks for this device.
-    [{ manager: true }, 'Create passkey', undefined],
-    [{ unlock: false }, 'Create passkey', 'cross-platform'],
+    [{ manager: true }, 'Save a passkey', undefined],
+    [{ unlock: false }, 'Use a phone or security key', 'cross-platform'],
   ])('fits the button and request to the device: %o', async (device, name, attachment) => {
     browser(device)
     await router.navigate('/passkey?add=1&next=/account')
@@ -223,6 +223,23 @@ describe('adding a passkey', () => {
     const params = new URLSearchParams(router.state.location.search)
     expect(params.get('again')).toBe('1')
     expect(params.get('next')).toBe('/passkey?add=1&next=/account')
+  })
+
+  it('can be cancelled even if the password manager doesn’t answer', async () => {
+    browser({ manager: true })
+    vi.mocked(startRegistration).mockReturnValueOnce(new Promise(() => {}))
+    await router.navigate('/passkey')
+    render(<App transport={setup().transport} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Save a passkey' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Check your password manager' }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Use a phone or security key' }))
+    expect(await screen.findByRole('heading', { name: 'Passkey added' })).toBeInTheDocument()
+    const { optionsJSON } = vi.mocked(startRegistration).mock.lastCall![0]
+    expect(optionsJSON.authenticatorSelection?.authenticatorAttachment).toBe('cross-platform')
   })
 
   it('can be tried again after it’s cancelled', async () => {

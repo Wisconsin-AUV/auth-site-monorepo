@@ -1,14 +1,8 @@
 import { useMutation } from '@connectrpc/connect-query'
-import {
-  CheckIcon,
-  DevicePhoneMobileIcon,
-  FaceSmileIcon,
-  FingerPrintIcon,
-  LockClosedIcon,
-} from '@heroicons/react/24/outline'
-import { clsx } from 'clsx'
+import { DevicePhoneMobileIcon } from '@heroicons/react/24/outline'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { type Mark, PasskeyMark } from '@/components/auth/PasskeyMark'
 import { Swap } from '@/components/auth/Swap'
 import { usePasskeySupport } from '@/components/usePasskeySupport'
 import { Button } from '@/components/ui/Button'
@@ -31,89 +25,83 @@ import {
   wasReplaced,
 } from '@/lib/passkeys'
 
-type Icon = typeof FingerPrintIcon
-
 interface Way {
-  icon: Icon
+  mark: Mark
   title: string
   about: string
-  note?: string
   action: string
-  waiting: string
+  // While the device or password manager has its own prompt open.
+  prompt: { title: string; about: string }
 }
 
 const unlocks: Record<Unlock, Way> = {
   'touch-id': {
-    icon: FingerPrintIcon,
-    title: 'Sign in with Touch ID',
-    about: 'Touch the sensor on your Mac instead of typing a password.',
-    note: 'No Touch ID on this Mac? You can use its password. Your fingerprint never leaves it.',
+    mark: 'fingerprint',
+    title: 'Use Touch ID next time',
+    about: 'Sign in with a touch instead of a password. Your fingerprint stays on your Mac.',
     action: 'Set up Touch ID',
-    waiting: 'Touch the sensor…',
+    prompt: {
+      title: 'Touch the sensor',
+      about: 'You can also use your Mac’s password if it asks for it.',
+    },
   },
   'face-id': {
-    icon: FaceSmileIcon,
-    title: 'Sign in with Face\u00a0ID or Touch\u00a0ID',
-    about: 'Unlock your account the way you unlock this device.',
-    note: 'Your face and fingerprint never leave your device.',
+    mark: 'face',
+    title: 'Use Face\u00a0ID or Touch\u00a0ID next time',
+    about: 'Sign in the way you unlock this device. Your face and fingerprint stay on it.',
     action: 'Set it up',
-    waiting: 'Waiting for your device…',
+    prompt: {
+      title: 'Confirm it’s you',
+      about: 'Your device will ask for your face, fingerprint, or passcode.',
+    },
   },
   'windows-hello': {
-    icon: FaceSmileIcon,
-    title: 'Sign in with Windows Hello',
-    about: 'Use your face, fingerprint, or PIN instead of typing a password.',
-    note: 'Your face and fingerprint never leave this PC.',
+    mark: 'face',
+    title: 'Use Windows Hello next time',
+    about: 'Sign in with your face, fingerprint, or PIN. They stay on this PC.',
     action: 'Set up Windows Hello',
-    waiting: 'Waiting for Windows Hello…',
+    prompt: {
+      title: 'Confirm it’s you',
+      about: 'Windows will ask for your face, fingerprint, or PIN.',
+    },
   },
   'screen-lock': {
-    icon: FingerPrintIcon,
-    title: 'Sign in with your screen lock',
-    about: 'Use the fingerprint, face, or PIN that unlocks this device.',
-    note: 'Your face and fingerprint never leave your device.',
+    mark: 'fingerprint',
+    title: 'Use your screen lock next time',
+    about: 'Sign in the way you unlock this device. Your face and fingerprint stay on it.',
     action: 'Set it up',
-    waiting: 'Waiting for your device…',
+    prompt: {
+      title: 'Confirm it’s you',
+      about: 'Your device will ask for your fingerprint, face, or PIN.',
+    },
   },
 }
 
 const manager: Way = {
-  icon: LockClosedIcon,
-  title: 'Save a passkey',
-  about: 'Your password manager can sign you in without a password, wherever you use it.',
-  note: 'Its pop-up can also hand over to your browser, if you’d rather keep the passkey there.',
-  action: 'Create passkey',
-  waiting: 'Waiting for your password manager…',
+  mark: 'key',
+  title: 'Skip the password next time',
+  about: 'Save a passkey in your password manager, and it can sign you in anywhere you use it.',
+  action: 'Save a passkey',
+  prompt: {
+    title: 'Check your password manager',
+    about: 'Save the passkey in its pop-up, or have it use your browser instead.',
+  },
 }
 
 const elsewhere: Way = {
-  icon: DevicePhoneMobileIcon,
-  title: 'Use a phone or security key',
-  about: 'Scan a code with your phone, or plug in a key, to sign in without a password.',
-  action: 'Create passkey',
-  waiting: 'Follow your browser’s steps…',
+  mark: 'phone',
+  title: 'Skip the password next time',
+  about: 'Sign in by scanning a code with your phone, or with a security key.',
+  action: 'Use a phone or security key',
+  prompt: {
+    title: 'Follow your browser’s steps',
+    about: 'Scan the code with your phone, or plug in your security key.',
+  },
 }
 
 function wayFor({ manager: hasManager, unlock }: PasskeySupport): Way {
   if (hasManager) return manager
   return unlock ? unlocks[unlock] : elsewhere
-}
-
-function BigIcon({ icon: Icon, busy, done }: { icon: Icon; busy?: boolean; done?: boolean }) {
-  return (
-    <div
-      aria-hidden
-      className={clsx(
-        'mx-auto flex size-16 items-center justify-center rounded-full',
-        done
-          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-          : 'bg-zinc-950/5 text-zinc-700 dark:bg-white/5 dark:text-zinc-300',
-        busy && 'motion-safe:animate-pulse',
-      )}
-    >
-      <Icon className="size-8" />
-    </div>
-  )
 }
 
 function useNext(): string {
@@ -124,61 +112,53 @@ function useNext(): string {
 
 export function AddPasskeyPage() {
   const support = usePasskeySupport()
-  const [added, setAdded] = useState<Passkey>()
   const [leaving, setLeaving] = useState(false)
   const next = useNext()
 
-  function leave() {
-    rememberOffered()
-    setLeaving(true)
-  }
   if (leaving) return <Leave to={next} />
   if (!support) return <LoadingSpinner />
   return (
-    <Swap step={added ? 'added' : 'add'}>
-      <PageContentBlock title="Add a passkey · Wisconsin AUV Auth" width="w-full max-w-sm">
-        {added ? (
-          <Added passkey={added} onDone={leave} />
-        ) : (
-          <Add support={support} onAdded={setAdded} onSkip={leave} />
-        )}
-      </PageContentBlock>
-    </Swap>
+    <PageContentBlock title="Add a passkey · Wisconsin AUV Auth" width="w-full max-w-sm">
+      <AddPasskey
+        support={support}
+        onLeave={() => {
+          rememberOffered()
+          setLeaving(true)
+        }}
+      />
+    </PageContentBlock>
   )
 }
 
-function Add({
-  support,
-  onAdded,
-  onSkip,
-}: {
-  support: PasskeySupport
-  onAdded: (p: Passkey | undefined) => void
-  onSkip: () => void
-}) {
+function AddPasskey({ support, onLeave }: { support: PasskeySupport; onLeave: () => void }) {
   // Without add, they're here because they just signed in.
   const asked = useSearchParams()[0].has('add')
-  const [other, setOther] = useState(false)
-  const [waiting, setWaiting] = useState(false)
+  const main = wayFor(support)
+  const [way, setWay] = useState(main)
+  const [state, setState] = useState<'ready' | 'waiting' | 'saving' | 'done'>('ready')
+  const [added, setAdded] = useState<Passkey>()
   const [error, setError] = useState<string | null>(null)
+  const attempt = useRef(0)
   const { mutateAsync: start } = useMutation(PasskeyService.method.startPasskeySetup)
   const { mutateAsync: finish } = useMutation(PasskeyService.method.finishPasskeySetup)
-  const main = wayFor(support)
-  const way = other ? elsewhere : main
 
-  async function add() {
+  async function add(chosen: Way) {
+    const mine = ++attempt.current
+    const cancelled = () => mine !== attempt.current
     setError(null)
-    setWaiting(true)
+    setWay(chosen)
+    setState('waiting')
     try {
       const [{ startRegistration }, { requestId, options }] = await Promise.all([
         import('@simplewebauthn/browser'),
         start({}),
       ])
+      if (cancelled()) return
       const optionsJSON = JSON.parse(options)
       // A password manager shows its own choices, and only gets asked if it isn't ruled out.
-      if (way === elsewhere || !support.manager) {
+      if (chosen !== manager) {
         const { authenticatorAttachment, hints } = onlyOffer(
-          way === elsewhere ? 'elsewhere' : 'device',
+          chosen === elsewhere ? 'elsewhere' : 'device',
         )
         optionsJSON.authenticatorSelection = {
           ...optionsJSON.authenticatorSelection,
@@ -187,69 +167,104 @@ function Add({
         optionsJSON.hints = hints
       }
       const credential = await startRegistration({ optionsJSON })
+      if (cancelled()) return
+      setState('saving')
       const { passkey } = await finish({ requestId, credential: JSON.stringify(credential) })
       rememberPasskey(passkey, credential.authenticatorAttachment)
-      onAdded(passkey)
+      setAdded(passkey)
+      setState('done')
     } catch (err) {
+      if (cancelled()) return
       if (!wasReplaced(err)) setError(passkeyError(err))
-      setWaiting(false)
+      setWay(main)
+      setState('ready')
     }
   }
 
+  function cancel() {
+    // Not every password manager closes its prompt when asked, so this doesn't wait for it.
+    attempt.current++
+    void import('@simplewebauthn/browser').then((h) => h.WebAuthnAbortService.cancelCeremony())
+    setWay(main)
+    setState('ready')
+  }
+
+  const onPhone = support.unlock === 'face-id' || support.unlock === 'screen-lock'
+  const step = state === 'saving' ? 'waiting' : state
   return (
-    <div className="grid grid-cols-1 gap-6">
-      <BigIcon icon={way.icon} busy={waiting} />
-      <div className="space-y-2 text-center">
-        <Heading className="text-balance">{way.title}</Heading>
-        <Text className="text-pretty">{way.about}</Text>
-      </div>
-      <FormError title="We couldn’t add a passkey" error={error} />
-      <div className="grid grid-cols-1 gap-3">
-        <Button onClick={() => void add()} disabled={waiting} className="w-full">
-          {waiting ? (
-            <>
-              <LoadingSpinner className="my-1 size-4 shrink-0 self-center" />
-              {way.waiting}
-            </>
-          ) : (
-            way.action
+    <div className="grid grid-cols-1 gap-8">
+      <PasskeyMark mark={way.mark} state={state} />
+      {/* As tall as the first step, so the mark stays put after it. */}
+      <div className="min-h-76 sm:min-h-63">
+        <Swap step={step}>
+          {step === 'ready' && (
+            <Step title={main.title} about={main.about}>
+              <FormError title="We couldn’t add a passkey" error={error} />
+              <div className="grid grid-cols-1 gap-3">
+                <Button onClick={() => void add(main)} className="w-full">
+                  {main.action}
+                </Button>
+                {main !== elsewhere && (
+                  <Button outline onClick={() => void add(elsewhere)} className="w-full">
+                    <DevicePhoneMobileIcon data-slot="icon" />
+                    {onPhone ? 'Use another device' : elsewhere.action}
+                  </Button>
+                )}
+              </div>
+              <TextButton onClick={onLeave} className="justify-self-center">
+                {asked ? 'Cancel' : 'Not now'}
+              </TextButton>
+            </Step>
           )}
-        </Button>
-        <Button plain onClick={onSkip} disabled={waiting} className="w-full">
-          {asked ? 'Cancel' : 'Not now'}
-        </Button>
+          {step === 'waiting' && (
+            <Step {...way.prompt} focus>
+              <Button outline onClick={cancel} disabled={state === 'saving'} className="w-full">
+                Cancel
+              </Button>
+            </Step>
+          )}
+          {step === 'done' && (
+            <Step title="Passkey added" about={nextTime(added)} focus>
+              <Button onClick={onLeave} className="w-full">
+                {asked ? 'Back to your account' : 'Continue'}
+              </Button>
+            </Step>
+          )}
+        </Swap>
       </div>
-      {way.note && <Text className="text-center text-pretty">{way.note}</Text>}
-      {main !== elsewhere && (
-        <div className="text-center">
-          <TextButton onClick={() => setOther(!other)} disabled={waiting}>
-            {other ? 'Go back' : 'Use another device or security key instead'}
-          </TextButton>
-        </div>
-      )}
     </div>
   )
 }
 
-function Added({ passkey, onDone }: { passkey: Passkey; onDone: () => void }) {
-  const asked = useSearchParams()[0].has('add')
-  const doneRef = useRef<HTMLButtonElement>(null)
-  // The button they pressed to get here is gone.
-  useEffect(() => doneRef.current?.focus(), [])
-  const where = passkey.kind === PasskeyKind.SECURITY_KEY ? 'your security key' : passkey.provider
+function nextTime(passkey: Passkey | undefined): string {
+  const where = passkey?.kind === PasskeyKind.SECURITY_KEY ? 'your security key' : passkey?.provider
+  const saved = where ? `It’s saved in ${where}.\n` : ''
+  return `${saved}Next time, choose “Sign in with ${usedPasskeyName() ?? 'a passkey'}”.`
+}
+
+function Step({
+  title,
+  about,
+  focus = false,
+  children,
+}: {
+  title: string
+  about: string
+  focus?: boolean
+  children: React.ReactNode
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  // The button they pressed to get here is gone. This also has screen readers say what's next.
+  useEffect(() => {
+    if (focus) ref.current?.focus()
+  }, [focus])
   return (
     <div className="grid grid-cols-1 gap-6">
-      <BigIcon icon={CheckIcon} done />
-      <output className="block space-y-2 text-center">
-        <Heading>Passkey added</Heading>
-        <Text className="text-pretty">
-          {where ? `It’s saved in ${where}. ` : ''}Next time, choose “Sign in with{' '}
-          {usedPasskeyName() ?? 'a passkey'}”.
-        </Text>
-      </output>
-      <Button ref={doneRef} onClick={onDone} className="w-full">
-        {asked ? 'Back to your account' : 'Continue'}
-      </Button>
+      <div ref={ref} tabIndex={-1} className="mb-2 space-y-2 text-center outline-hidden">
+        <Heading className="text-balance">{title}</Heading>
+        <Text className="text-balance whitespace-pre-line">{about}</Text>
+      </div>
+      {children}
     </div>
   )
 }
