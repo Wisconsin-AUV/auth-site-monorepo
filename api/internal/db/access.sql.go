@@ -224,7 +224,7 @@ func (q *Queries) ListGrants(ctx context.Context, arg ListGrantsParams) ([]ListG
 }
 
 const listGroupAccess = `-- name: ListGroupAccess :many
-SELECT ga.app_id, ga.group_id, ga.role, a.id, a.name, a.require_pkce, a.created_at, a.icon, a.url, a.open, a.default_role, a.roles_sent_at, a.internal, g.name AS group_name,
+SELECT ga.app_id, ga.group_id, ga.role, a.id, a.name, a.require_pkce, a.created_at, a.icon, a.url, a.open, a.default_role, a.roles_sent_at, a.internal, a.backchannel_logout_uri, g.name AS group_name,
     (SELECT count(*) FROM group_members m WHERE m.group_id = g.id)::int AS member_count
 FROM app_group_access ga
 JOIN apps a ON a.id = ga.app_id
@@ -270,6 +270,7 @@ func (q *Queries) ListGroupAccess(ctx context.Context, arg ListGroupAccessParams
 			&i.App.DefaultRole,
 			&i.App.RolesSentAt,
 			&i.App.Internal,
+			&i.App.BackchannelLogoutUri,
 			&i.GroupName,
 			&i.MemberCount,
 		); err != nil {
@@ -284,7 +285,7 @@ func (q *Queries) ListGroupAccess(ctx context.Context, arg ListGroupAccessParams
 }
 
 const listUserAccess = `-- name: ListUserAccess :many
-SELECT a.id, a.name, a.require_pkce, a.created_at, a.icon, a.url, a.open, a.default_role, a.roles_sent_at, a.internal, x.app_id, x.user_id, x.source, x.allowed, x.roles FROM app_access x
+SELECT a.id, a.name, a.require_pkce, a.created_at, a.icon, a.url, a.open, a.default_role, a.roles_sent_at, a.internal, a.backchannel_logout_uri, x.app_id, x.user_id, x.source, x.allowed, x.roles FROM app_access x
 JOIN apps a ON a.id = x.app_id
 WHERE x.user_id = $1
 ORDER BY a.internal, lower(a.name), a.id
@@ -315,6 +316,7 @@ func (q *Queries) ListUserAccess(ctx context.Context, userID uuid.UUID) ([]ListU
 			&i.App.DefaultRole,
 			&i.App.RolesSentAt,
 			&i.App.Internal,
+			&i.App.BackchannelLogoutUri,
 			&i.AppAccess.AppID,
 			&i.AppAccess.UserID,
 			&i.AppAccess.Source,

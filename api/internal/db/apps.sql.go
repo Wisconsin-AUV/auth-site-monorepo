@@ -49,15 +49,17 @@ func (q *Queries) AddAppSecret(ctx context.Context, arg AddAppSecretParams) (Add
 }
 
 const createApp = `-- name: CreateApp :one
-INSERT INTO apps (name, url, icon, require_pkce, open) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, require_pkce, created_at, icon, url, open, default_role, roles_sent_at, internal
+INSERT INTO apps (name, url, icon, require_pkce, backchannel_logout_uri, open)
+VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, name, require_pkce, created_at, icon, url, open, default_role, roles_sent_at, internal, backchannel_logout_uri
 `
 
 type CreateAppParams struct {
-	Name        string `json:"name"`
-	Url         string `json:"url"`
-	Icon        string `json:"icon"`
-	RequirePkce bool   `json:"require_pkce"`
-	Open        bool   `json:"open"`
+	Name                 string `json:"name"`
+	Url                  string `json:"url"`
+	Icon                 string `json:"icon"`
+	RequirePkce          bool   `json:"require_pkce"`
+	BackchannelLogoutUri string `json:"backchannel_logout_uri"`
+	Open                 bool   `json:"open"`
 }
 
 func (q *Queries) CreateApp(ctx context.Context, arg CreateAppParams) (App, error) {
@@ -66,6 +68,7 @@ func (q *Queries) CreateApp(ctx context.Context, arg CreateAppParams) (App, erro
 		arg.Url,
 		arg.Icon,
 		arg.RequirePkce,
+		arg.BackchannelLogoutUri,
 		arg.Open,
 	)
 	var i App
@@ -80,6 +83,7 @@ func (q *Queries) CreateApp(ctx context.Context, arg CreateAppParams) (App, erro
 		&i.DefaultRole,
 		&i.RolesSentAt,
 		&i.Internal,
+		&i.BackchannelLogoutUri,
 	)
 	return i, err
 }
@@ -129,7 +133,7 @@ func (q *Queries) DeleteAppSecrets(ctx context.Context, appID uuid.UUID) error {
 }
 
 const getApp = `-- name: GetApp :one
-SELECT a.id, a.name, a.require_pkce, a.created_at, a.icon, a.url, a.open, a.default_role, a.roles_sent_at, a.internal,
+SELECT a.id, a.name, a.require_pkce, a.created_at, a.icon, a.url, a.open, a.default_role, a.roles_sent_at, a.internal, a.backchannel_logout_uri,
     ARRAY(SELECT uri FROM app_redirect_uris WHERE app_id = a.id AND kind = 'sign_in' ORDER BY uri)::text[] AS sign_in_uris,
     ARRAY(SELECT uri FROM app_redirect_uris WHERE app_id = a.id AND kind = 'sign_out' ORDER BY uri)::text[] AS sign_out_uris
 FROM apps a
@@ -156,6 +160,7 @@ func (q *Queries) GetApp(ctx context.Context, id uuid.UUID) (GetAppRow, error) {
 		&i.App.DefaultRole,
 		&i.App.RolesSentAt,
 		&i.App.Internal,
+		&i.App.BackchannelLogoutUri,
 		&i.SignInUris,
 		&i.SignOutUris,
 	)
@@ -254,7 +259,7 @@ func (q *Queries) ListAppSecrets(ctx context.Context, appID uuid.UUID) ([]ListAp
 }
 
 const listApps = `-- name: ListApps :many
-SELECT a.id, a.name, a.require_pkce, a.created_at, a.icon, a.url, a.open, a.default_role, a.roles_sent_at, a.internal,
+SELECT a.id, a.name, a.require_pkce, a.created_at, a.icon, a.url, a.open, a.default_role, a.roles_sent_at, a.internal, a.backchannel_logout_uri,
     (SELECT count(*) FROM app_access x WHERE x.app_id = a.id AND x.allowed)::int AS user_count,
     (SELECT count(*) FROM app_roles r WHERE r.app_id = a.id AND r.removed_at IS NULL)::int AS role_count
 FROM apps a
@@ -287,6 +292,7 @@ func (q *Queries) ListApps(ctx context.Context) ([]ListAppsRow, error) {
 			&i.App.DefaultRole,
 			&i.App.RolesSentAt,
 			&i.App.Internal,
+			&i.App.BackchannelLogoutUri,
 			&i.UserCount,
 			&i.RoleCount,
 		); err != nil {
@@ -301,7 +307,7 @@ func (q *Queries) ListApps(ctx context.Context) ([]ListAppsRow, error) {
 }
 
 const lockApp = `-- name: LockApp :one
-SELECT id, name, require_pkce, created_at, icon, url, open, default_role, roles_sent_at, internal FROM apps WHERE id = $1 FOR NO KEY UPDATE
+SELECT id, name, require_pkce, created_at, icon, url, open, default_role, roles_sent_at, internal, backchannel_logout_uri FROM apps WHERE id = $1 FOR NO KEY UPDATE
 `
 
 // Changes to an app's roles and to who has them take this first, so a role
@@ -320,12 +326,13 @@ func (q *Queries) LockApp(ctx context.Context, id uuid.UUID) (App, error) {
 		&i.DefaultRole,
 		&i.RolesSentAt,
 		&i.Internal,
+		&i.BackchannelLogoutUri,
 	)
 	return i, err
 }
 
 const lockInternalApp = `-- name: LockInternalApp :one
-SELECT id, name, require_pkce, created_at, icon, url, open, default_role, roles_sent_at, internal FROM apps WHERE internal FOR NO KEY UPDATE
+SELECT id, name, require_pkce, created_at, icon, url, open, default_role, roles_sent_at, internal, backchannel_logout_uri FROM apps WHERE internal FOR NO KEY UPDATE
 `
 
 func (q *Queries) LockInternalApp(ctx context.Context) (App, error) {
@@ -342,6 +349,7 @@ func (q *Queries) LockInternalApp(ctx context.Context) (App, error) {
 		&i.DefaultRole,
 		&i.RolesSentAt,
 		&i.Internal,
+		&i.BackchannelLogoutUri,
 	)
 	return i, err
 }
@@ -412,15 +420,17 @@ func (q *Queries) SetAppOpen(ctx context.Context, arg SetAppOpenParams) error {
 }
 
 const updateApp = `-- name: UpdateApp :one
-UPDATE apps SET name = $2, url = $3, icon = $4, require_pkce = $5 WHERE id = $1 RETURNING id, name, require_pkce, created_at, icon, url, open, default_role, roles_sent_at, internal
+UPDATE apps SET name = $2, url = $3, icon = $4, require_pkce = $5, backchannel_logout_uri = $6
+WHERE id = $1 RETURNING id, name, require_pkce, created_at, icon, url, open, default_role, roles_sent_at, internal, backchannel_logout_uri
 `
 
 type UpdateAppParams struct {
-	ID          uuid.UUID `json:"id"`
-	Name        string    `json:"name"`
-	Url         string    `json:"url"`
-	Icon        string    `json:"icon"`
-	RequirePkce bool      `json:"require_pkce"`
+	ID                   uuid.UUID `json:"id"`
+	Name                 string    `json:"name"`
+	Url                  string    `json:"url"`
+	Icon                 string    `json:"icon"`
+	RequirePkce          bool      `json:"require_pkce"`
+	BackchannelLogoutUri string    `json:"backchannel_logout_uri"`
 }
 
 func (q *Queries) UpdateApp(ctx context.Context, arg UpdateAppParams) (App, error) {
@@ -430,6 +440,7 @@ func (q *Queries) UpdateApp(ctx context.Context, arg UpdateAppParams) (App, erro
 		arg.Url,
 		arg.Icon,
 		arg.RequirePkce,
+		arg.BackchannelLogoutUri,
 	)
 	var i App
 	err := row.Scan(
@@ -443,6 +454,7 @@ func (q *Queries) UpdateApp(ctx context.Context, arg UpdateAppParams) (App, erro
 		&i.DefaultRole,
 		&i.RolesSentAt,
 		&i.Internal,
+		&i.BackchannelLogoutUri,
 	)
 	return i, err
 }

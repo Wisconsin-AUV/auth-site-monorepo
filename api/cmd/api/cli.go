@@ -27,9 +27,10 @@ const usage = `usage:
   auth user create <email> --name <name> --username <username> [--admin]
                                              make an account, asking for its password
   auth user role <email or username> <role>  set a user's role here: user or admin
-  auth app create <name> --redirect-uri <url> [--logout-uri <url>] [--no-pkce] [--open] [--json]
-                                             connect an app; repeat a URL flag to add more,
-                                             and add --open to let everyone use it`
+  auth app create <name> --redirect-uri <url> [--logout-uri <url>] [--backchannel-logout-uri <url>]
+                         [--no-pkce] [--open] [--json]
+                                             connect an app; repeat a redirect or logout URL
+                                             to add more, and add --open to let everyone use it`
 
 // runCommand runs a command typed on the server. This is how the first admin
 // is made, since sign-up only makes one through an invite's groups.

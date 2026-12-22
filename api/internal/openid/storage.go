@@ -39,7 +39,7 @@ const (
 type storage struct {
 	pool *pgxpool.Pool
 	q    *db.Queries
-	keys []signingKey
+	keys *keyring
 }
 
 var (
@@ -345,7 +345,7 @@ func (s *storage) RevokeToken(ctx context.Context, tokenOrID, userID, clientID s
 }
 
 func (s *storage) SigningKey(context.Context) (op.SigningKey, error) {
-	return s.keys[0], nil
+	return s.keys.current(), nil
 }
 
 func (s *storage) SignatureAlgorithms(context.Context) ([]jose.SignatureAlgorithm, error) {
@@ -353,8 +353,9 @@ func (s *storage) SignatureAlgorithms(context.Context) ([]jose.SignatureAlgorith
 }
 
 func (s *storage) KeySet(context.Context) ([]op.Key, error) {
-	out := make([]op.Key, len(s.keys))
-	for i, k := range s.keys {
+	keys := s.keys.all()
+	out := make([]op.Key, len(keys))
+	for i, k := range keys {
 		out[i] = publicKey{k}
 	}
 	return out, nil

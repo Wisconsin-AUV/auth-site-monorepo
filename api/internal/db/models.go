@@ -17,16 +17,17 @@ type AccessToken struct {
 }
 
 type App struct {
-	ID          uuid.UUID          `json:"id"`
-	Name        string             `json:"name"`
-	RequirePkce bool               `json:"require_pkce"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	Icon        string             `json:"icon"`
-	Url         string             `json:"url"`
-	Open        bool               `json:"open"`
-	DefaultRole pgtype.Text        `json:"default_role"`
-	RolesSentAt pgtype.Timestamptz `json:"roles_sent_at"`
-	Internal    bool               `json:"internal"`
+	ID                   uuid.UUID          `json:"id"`
+	Name                 string             `json:"name"`
+	RequirePkce          bool               `json:"require_pkce"`
+	CreatedAt            pgtype.Timestamptz `json:"created_at"`
+	Icon                 string             `json:"icon"`
+	Url                  string             `json:"url"`
+	Open                 bool               `json:"open"`
+	DefaultRole          pgtype.Text        `json:"default_role"`
+	RolesSentAt          pgtype.Timestamptz `json:"roles_sent_at"`
+	Internal             bool               `json:"internal"`
+	BackchannelLogoutUri string             `json:"backchannel_logout_uri"`
 }
 
 type AppAccess struct {
@@ -235,10 +236,18 @@ type Setting struct {
 	UpdatedBy pgtype.UUID        `json:"updated_by"`
 }
 
+type SignOut struct {
+	ID        int64     `json:"id"`
+	AppID     uuid.UUID `json:"app_id"`
+	UserID    uuid.UUID `json:"user_id"`
+	SessionID uuid.UUID `json:"session_id"`
+}
+
 type SigningKey struct {
 	ID         uuid.UUID          `json:"id"`
 	PrivateKey []byte             `json:"private_key"`
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	ActiveAt   pgtype.Timestamptz `json:"active_at"`
 }
 
 type User struct {

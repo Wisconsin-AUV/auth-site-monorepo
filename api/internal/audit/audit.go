@@ -38,6 +38,8 @@ const (
 	InviteRevoke        = "invite.revoke"
 	SessionRevoke       = "session.revoke"
 	SettingUpdate       = "setting.update"
+	SigningKeyAdd       = "signing_key.add"
+	SigningKeyReplace   = "signing_key.replace"
 	UserAccess          = "user.access"
 	UserCreate          = "user.create"
 	UserDelete          = "user.delete"
@@ -56,6 +58,7 @@ const (
 	TargetGroup         = "group"
 	TargetInvite        = "invite"
 	TargetSetting       = "setting"
+	TargetSigningKey    = "signing_key"
 	TargetUser          = "user"
 )
 

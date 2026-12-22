@@ -305,6 +305,9 @@ func (s *Service) inTx(ctx context.Context, rawID string, fn func(q *db.Queries,
 		if err := fn(q, g); err != nil {
 			return err
 		}
+		if err := q.EndLostAppSessions(ctx); err != nil {
+			return rpc.Internal(err, "sign people out")
+		}
 		return access.KeepAdmin(ctx, q)
 	})
 }

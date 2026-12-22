@@ -234,6 +234,9 @@ func (s *Service) change(ctx context.Context, appID string, fn func(q *db.Querie
 		if err := fn(q, app); err != nil {
 			return err
 		}
+		if err := q.EndLostAppSessions(ctx); err != nil {
+			return rpc.Internal(err, "sign people out")
+		}
 		return KeepAdmin(ctx, q)
 	})
 }

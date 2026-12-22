@@ -43,6 +43,8 @@ func settingsFrom(s *authv1.AppSettings) (Settings, error) {
 		SignInURIs:  s.GetSignInUris(),
 		SignOutURIs: s.GetSignOutUris(),
 		RequirePKCE: !s.GetAllowWithoutPkce(),
+
+		BackchannelLogoutURI: s.GetBackchannelLogoutUri(),
 	}.clean()
 	if err != nil {
 		return out, rpc.Invalid("%s", err)
@@ -125,6 +127,8 @@ func (s *Service) GetApp(ctx context.Context, req *authv1.GetAppRequest) (*authv
 			SignInUris:       row.SignInUris,
 			SignOutUris:      row.SignOutUris,
 			AllowWithoutPkce: !a.RequirePkce,
+
+			BackchannelLogoutUri: a.BackchannelLogoutUri,
 		},
 		Issuer:         s.issuer,
 		Open:           a.Open,
@@ -193,11 +197,15 @@ func (s *Service) UpdateApp(ctx context.Context, req *authv1.UpdateAppRequest) (
 		if !slices.Equal(slices.Sorted(slices.Values(before.SignOutUris)), settings.SignOutURIs) {
 			details["sign_out_uris"] = settings.SignOutURIs
 		}
+		if a.BackchannelLogoutUri != settings.BackchannelLogoutURI {
+			details["backchannel_logout_uri"] = settings.BackchannelLogoutURI
+		}
 		if len(details) == 0 {
 			return nil
 		}
 		a, err = q.UpdateApp(ctx, db.UpdateAppParams{
 			ID: a.ID, Name: settings.Name, Url: settings.URL, Icon: settings.Icon, RequirePkce: settings.RequirePKCE,
+			BackchannelLogoutUri: settings.BackchannelLogoutURI,
 		})
 		if err != nil {
 			return rpc.Internal(err, "update app")
@@ -258,6 +266,9 @@ func (s *Service) SetAppOpen(ctx context.Context, req *authv1.SetAppOpenRequest)
 			ID: a.ID, Open: open, DefaultRole: pgtype.Text{String: role, Valid: role != ""},
 		}); err != nil {
 			return rpc.Internal(err, "update app")
+		}
+		if err := q.EndLostAppSessions(ctx); err != nil {
+			return rpc.Internal(err, "sign people out")
 		}
 		return recorded(record(ctx, q, audit.AppOpen, a,
 			audit.Change(describeOpen(a.Open, a.DefaultRole.String), describeOpen(open, role))))

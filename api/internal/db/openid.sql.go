@@ -145,18 +145,28 @@ func (q *Queries) CreateRefreshToken(ctx context.Context, arg CreateRefreshToken
 	return err
 }
 
-const createSigningKey = `-- name: CreateSigningKey :exec
-INSERT INTO signing_keys (id, private_key) VALUES ($1, $2)
+const createSigningKey = `-- name: CreateSigningKey :one
+INSERT INTO signing_keys (id, private_key, active_at)
+VALUES ($1, $2, now() + make_interval(secs => $3::float8))
+RETURNING id, private_key, created_at, active_at
 `
 
 type CreateSigningKeyParams struct {
-	ID         uuid.UUID `json:"id"`
-	PrivateKey []byte    `json:"private_key"`
+	ID          uuid.UUID `json:"id"`
+	PrivateKey  []byte    `json:"private_key"`
+	WaitSeconds float64   `json:"wait_seconds"`
 }
 
-func (q *Queries) CreateSigningKey(ctx context.Context, arg CreateSigningKeyParams) error {
-	_, err := q.db.Exec(ctx, createSigningKey, arg.ID, arg.PrivateKey)
-	return err
+func (q *Queries) CreateSigningKey(ctx context.Context, arg CreateSigningKeyParams) (SigningKey, error) {
+	row := q.db.QueryRow(ctx, createSigningKey, arg.ID, arg.PrivateKey, arg.WaitSeconds)
+	var i SigningKey
+	err := row.Scan(
+		&i.ID,
+		&i.PrivateKey,
+		&i.CreatedAt,
+		&i.ActiveAt,
+	)
+	return i, err
 }
 
 const deleteAppAccessToken = `-- name: DeleteAppAccessToken :exec
@@ -215,6 +225,27 @@ func (q *Queries) DeleteOldAuthRequests(ctx context.Context) error {
 	return err
 }
 
+const deleteSigningKey = `-- name: DeleteSigningKey :exec
+DELETE FROM signing_keys WHERE id = $1
+`
+
+func (q *Queries) DeleteSigningKey(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteSigningKey, id)
+	return err
+}
+
+const deleteSigningKeys = `-- name: DeleteSigningKeys :execrows
+DELETE FROM signing_keys
+`
+
+func (q *Queries) DeleteSigningKeys(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteSigningKeys)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const dropUnusedRefreshTokens = `-- name: DropUnusedRefreshTokens :execrows
 UPDATE refresh_tokens SET replaced_at = '-infinity' WHERE parent_hash = $1 AND replaced_at IS NULL
 `
@@ -227,6 +258,27 @@ func (q *Queries) DropUnusedRefreshTokens(ctx context.Context, parentHash []byte
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const endLostAppSessions = `-- name: EndLostAppSessions :exec
+WITH lost AS (
+    SELECT a.id, a.app_id, a.session_id, s.user_id FROM app_sessions a
+    JOIN sessions s ON s.id = a.session_id
+    JOIN app_access x ON x.app_id = a.app_id AND x.user_id = s.user_id
+    WHERE NOT x.allowed
+), ended AS (
+    DELETE FROM app_sessions WHERE id IN (SELECT id FROM lost)
+)
+INSERT INTO sign_outs (app_id, user_id, session_id)
+SELECT DISTINCT l.app_id, l.user_id, l.session_id
+FROM lost l JOIN apps ON apps.id = l.app_id
+WHERE apps.backchannel_logout_uri <> ''
+`
+
+// Signs people out of the apps they can no longer use, and has the apps told.
+func (q *Queries) EndLostAppSessions(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, endLostAppSessions)
+	return err
 }
 
 const endReusedCodeSignIn = `-- name: EndReusedCodeSignIn :execrows
@@ -382,7 +434,7 @@ func (q *Queries) GetRefreshTokenAppSession(ctx context.Context, tokenHash []byt
 }
 
 const getWaitingApp = `-- name: GetWaitingApp :one
-SELECT a.id, a.name, a.require_pkce, a.created_at, a.icon, a.url, a.open, a.default_role, a.roles_sent_at, a.internal FROM auth_requests r JOIN apps a ON a.id = r.app_id
+SELECT a.id, a.name, a.require_pkce, a.created_at, a.icon, a.url, a.open, a.default_role, a.roles_sent_at, a.internal, a.backchannel_logout_uri FROM auth_requests r JOIN apps a ON a.id = r.app_id
 WHERE r.id = $1 AND r.app_session_id IS NULL AND r.expires_at > now()
 `
 
@@ -400,12 +452,13 @@ func (q *Queries) GetWaitingApp(ctx context.Context, id uuid.UUID) (App, error) 
 		&i.DefaultRole,
 		&i.RolesSentAt,
 		&i.Internal,
+		&i.BackchannelLogoutUri,
 	)
 	return i, err
 }
 
 const listSigningKeys = `-- name: ListSigningKeys :many
-SELECT id, private_key, created_at FROM signing_keys ORDER BY created_at DESC, id
+SELECT id, private_key, created_at, active_at FROM signing_keys ORDER BY active_at DESC, id
 `
 
 func (q *Queries) ListSigningKeys(ctx context.Context) ([]SigningKey, error) {
@@ -417,7 +470,12 @@ func (q *Queries) ListSigningKeys(ctx context.Context) ([]SigningKey, error) {
 	var items []SigningKey
 	for rows.Next() {
 		var i SigningKey
-		if err := rows.Scan(&i.ID, &i.PrivateKey, &i.CreatedAt); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.PrivateKey,
+			&i.CreatedAt,
+			&i.ActiveAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -466,6 +524,16 @@ func (q *Queries) LockRefreshToken(ctx context.Context, arg LockRefreshTokenPara
 	return i, err
 }
 
+const lockSigningKeys = `-- name: LockSigningKeys :exec
+LOCK TABLE signing_keys IN EXCLUSIVE MODE
+`
+
+// Held while deciding whether a new key is due, so only one is made.
+func (q *Queries) LockSigningKeys(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockSigningKeys)
+	return err
+}
+
 const replaceRefreshToken = `-- name: ReplaceRefreshToken :exec
 UPDATE refresh_tokens SET replaced_at = now() WHERE token_hash = $1
 `
@@ -493,6 +561,36 @@ func (q *Queries) SaveAuthCode(ctx context.Context, arg SaveAuthCodeParams) (int
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const takeSignOuts = `-- name: TakeSignOuts :many
+DELETE FROM sign_outs RETURNING app_id, user_id, session_id
+`
+
+type TakeSignOutsRow struct {
+	AppID     uuid.UUID `json:"app_id"`
+	UserID    uuid.UUID `json:"user_id"`
+	SessionID uuid.UUID `json:"session_id"`
+}
+
+func (q *Queries) TakeSignOuts(ctx context.Context) ([]TakeSignOutsRow, error) {
+	rows, err := q.db.Query(ctx, takeSignOuts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TakeSignOutsRow
+	for rows.Next() {
+		var i TakeSignOutsRow
+		if err := rows.Scan(&i.AppID, &i.UserID, &i.SessionID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const useAuthCode = `-- name: UseAuthCode :one

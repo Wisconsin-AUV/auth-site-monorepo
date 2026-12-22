@@ -35,7 +35,7 @@ type Querier interface {
 	CreateInvite(ctx context.Context, arg CreateInviteParams) (Invite, error)
 	CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) error
 	CreateSession(ctx context.Context, arg CreateSessionParams) error
-	CreateSigningKey(ctx context.Context, arg CreateSigningKeyParams) error
+	CreateSigningKey(ctx context.Context, arg CreateSigningKeyParams) (SigningKey, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	DatabaseSize(ctx context.Context) (int64, error)
 	DeleteApp(ctx context.Context, id uuid.UUID) error
@@ -59,6 +59,8 @@ type Querier interface {
 	DeleteSession(ctx context.Context, id uuid.UUID) error
 	DeleteSessionByID(ctx context.Context, arg DeleteSessionByIDParams) (DeleteSessionByIDRow, error)
 	DeleteSetting(ctx context.Context, key string) error
+	DeleteSigningKey(ctx context.Context, id uuid.UUID) error
+	DeleteSigningKeys(ctx context.Context) (int64, error)
 	DeleteUser(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteUserAccess(ctx context.Context, arg DeleteUserAccessParams) error
 	DeleteUserEmailCodes(ctx context.Context, userID uuid.UUID) error
@@ -67,6 +69,8 @@ type Querier interface {
 	// after this counts as reuse.
 	DropUnusedRefreshTokens(ctx context.Context, parentHash []byte) (int64, error)
 	EmailInUse(ctx context.Context, arg EmailInUseParams) (bool, error)
+	// Signs people out of the apps they can no longer use, and has the apps told.
+	EndLostAppSessions(ctx context.Context) error
 	EndReusedCodeSignIn(ctx context.Context, arg EndReusedCodeSignInParams) (int64, error)
 	EndUserSessions(ctx context.Context, userID uuid.UUID) (int64, error)
 	FailBackup(ctx context.Context, arg FailBackupParams) error
@@ -140,6 +144,8 @@ type Querier interface {
 	LockEmailCode(ctx context.Context, arg LockEmailCodeParams) (LockEmailCodeRow, error)
 	LockInternalApp(ctx context.Context) (App, error)
 	LockRefreshToken(ctx context.Context, arg LockRefreshTokenParams) (LockRefreshTokenRow, error)
+	// Held while deciding whether a new key is due, so only one is made.
+	LockSigningKeys(ctx context.Context) error
 	// Returns the session behind a sign-in to the account pages, unless the person
 	// can't use them. It is marked seen like in LookupSession.
 	LookupIDSession(ctx context.Context, arg LookupIDSessionParams) (LookupIDSessionRow, error)
@@ -166,6 +172,7 @@ type Querier interface {
 	SetPendingEmail(ctx context.Context, arg SetPendingEmailParams) (User, error)
 	SetUserDisabled(ctx context.Context, arg SetUserDisabledParams) (User, error)
 	StartBackup(ctx context.Context, id int64) (int64, error)
+	TakeSignOuts(ctx context.Context) ([]TakeSignOutsRow, error)
 	TouchLogin(ctx context.Context, id uuid.UUID) error
 	UpdateApp(ctx context.Context, arg UpdateAppParams) (App, error)
 	UpdateGroup(ctx context.Context, arg UpdateGroupParams) (Group, error)

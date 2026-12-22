@@ -72,11 +72,12 @@ type Provider struct {
 	pool    *pgxpool.Pool
 	q       *db.Queries
 	storage *storage
+	keys    *keyring
 }
 
 func New(ctx context.Context, pool *pgxpool.Pool, opts Options) (*Provider, error) {
 	q := db.New(pool)
-	keys, err := loadKeys(ctx, q, opts.EncryptionKey)
+	keys, err := openKeyring(ctx, pool, opts.EncryptionKey)
 	if err != nil {
 		return nil, err
 	}
@@ -96,11 +97,13 @@ func New(ctx context.Context, pool *pgxpool.Pool, opts Options) (*Provider, erro
 		DefaultLogoutRedirectURI: signedOutPage,
 		// Lets an app connected to several providers tell whose answer it got.
 		AuthorizationResponseIssParameterSupported: true,
+		BackChannelLogoutSupported:                 true,
+		BackChannelLogoutSessionSupported:          true,
 	}, store, op.StaticIssuer(opts.Issuer), options...)
 	if err != nil {
 		return nil, fmt.Errorf("create openid provider: %w", err)
 	}
-	return &Provider{Provider: p, opts: opts, pool: pool, q: q, storage: store}, nil
+	return &Provider{Provider: p, opts: opts, pool: pool, q: q, storage: store, keys: keys}, nil
 }
 
 // GrantTypeJWTAuthorizationSupported turns off a grant the library otherwise
@@ -470,6 +473,15 @@ func (p *Provider) endSession(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		fail(err)
 		return
+	}
+	if parsed.IdTokenHint != "" {
+		// A token we can't check proves nothing. That can be an honest one, if its
+		// key has been replaced since.
+		_, err := op.VerifyIDTokenHint[*oidc.IDTokenClaims](ctx, parsed.IdTokenHint, p.IDTokenHintVerifier(ctx))
+		if err != nil && !errors.As(err, &op.IDTokenHintExpiredError{}) {
+			slog.WarnContext(ctx, "end session: ignored the ID token", "err", err)
+			parsed.IdTokenHint = ""
+		}
 	}
 	req, err := op.ValidateEndSessionRequest(ctx, parsed, p)
 	if err != nil {

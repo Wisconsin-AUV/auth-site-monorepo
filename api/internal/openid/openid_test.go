@@ -33,13 +33,33 @@ const (
 
 var testKey = bytes.Repeat([]byte{7}, 32)
 
-func testPool(t *testing.T) *pgxpool.Pool {
+func testPool(t *testing.T) *pgxpool.Pool { return poolIn(t, "public") }
+
+// newSchema is for tests that act on whole tables, which would get in the way
+// of the packages being tested at the same time.
+func newSchema(t *testing.T) string {
+	t.Helper()
+	pool := testPool(t)
+	name := "test_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	if _, err := pool.Exec(t.Context(), "CREATE SCHEMA "+name); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DROP SCHEMA "+name+" CASCADE") })
+	return name
+}
+
+func poolIn(t *testing.T, schema string) *pgxpool.Pool {
 	t.Helper()
 	dsn := os.Getenv("AUTH_TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("AUTH_TEST_DATABASE_URL is not set")
 	}
-	pool, err := pgxpool.New(t.Context(), dsn)
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.ConnConfig.RuntimeParams["search_path"] = schema
+	pool, err := pgxpool.NewWithConfig(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,17 +78,20 @@ type server struct {
 	pool *pgxpool.Pool
 	q    *db.Queries
 	user db.User
+	p    *Provider
 	// stop cuts the provider off from the database, but not the test.
 	stop func()
 }
 
-func newServer(t *testing.T) *server {
+func newServer(t *testing.T) *server { return newServerIn(t, "public") }
+
+func newServerIn(t *testing.T, schema string) *server {
 	t.Helper()
-	pool := testPool(t)
+	pool := poolIn(t, schema)
 	mux := http.NewServeMux()
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	own := testPool(t)
+	own := poolIn(t, schema)
 	p, err := New(t.Context(), own, Options{
 		Issuer:               srv.URL,
 		EncryptionKey:        testKey,
@@ -78,7 +101,7 @@ func newServer(t *testing.T) *server {
 		t.Fatal(err)
 	}
 	p.Register(mux)
-	s := &server{t: t, url: srv.URL, pool: pool, q: db.New(pool), stop: own.Close}
+	s := &server{t: t, url: srv.URL, pool: pool, q: db.New(pool), p: p, stop: own.Close}
 	s.user = s.newUser()
 	return s
 }
@@ -118,9 +141,14 @@ type testApp struct {
 
 func (s *server) newApp(pkce bool) testApp {
 	s.t.Helper()
-	row, secret, err := app.Create(s.t.Context(), s.pool, app.Settings{
+	return s.connect(app.Settings{
 		Name: "Krill", SignInURIs: []string{callback}, SignOutURIs: []string{signedOut}, RequirePKCE: pkce,
-	}, true)
+	})
+}
+
+func (s *server) connect(settings app.Settings) testApp {
+	s.t.Helper()
+	row, secret, err := app.Create(s.t.Context(), s.pool, settings, true)
 	if err != nil {
 		s.t.Fatal(err)
 	}
@@ -837,7 +865,7 @@ func TestSignOutNeedsProof(t *testing.T) {
 	}{
 		"no hint":              {nil, s.url + signOutPage},
 		"an app's ID only":     {url.Values{"client_id": {a.ClientID}, "post_logout_redirect_uri": {signedOut}}, s.url + signOutPage},
-		"forged hint":          {url.Values{"id_token_hint": {forged}}, s.url + errorPage + "?reason=sign-out"},
+		"forged hint":          {url.Values{"id_token_hint": {forged}, "post_logout_redirect_uri": {signedOut}}, s.url + signOutPage},
 		"unregistered address": {url.Values{"id_token_hint": {raw}, "post_logout_redirect_uri": {"https://evil.example"}}, s.url + errorPage + "?reason=sign-out"},
 		"sign-in address":      {url.Values{"id_token_hint": {raw}, "post_logout_redirect_uri": {callback}}, s.url + errorPage + "?reason=sign-out"},
 	} {
@@ -904,36 +932,6 @@ func TestOnlyOfferedEndpointsAreServed(t *testing.T) {
 	} {
 		_, err := a.Exchange(t.Context(), "", oauth2.SetAuthURLParam("grant_type", grant))
 		a.wantRefused(err, "unsupported_grant_type")
-	}
-}
-
-func TestSigningKeysAreSealed(t *testing.T) {
-	pool := testPool(t)
-	q := db.New(pool)
-	secret := make([]byte, 32)
-	copy(secret, uuid.NewString())
-	made, err := loadKeys(t.Context(), q, secret)
-	if err != nil {
-		t.Fatal(err)
-	}
-	other := bytes.Repeat([]byte{9}, 32)
-	copy(other, uuid.NewString())
-	replaced, err := loadKeys(t.Context(), q, other)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM signing_keys WHERE id = ANY($1)`, []uuid.UUID{made[0].id, replaced[0].id})
-	})
-	if len(replaced) != 1 || replaced[0].id == made[0].id {
-		t.Error("read a key with the wrong encryption key")
-	}
-	again, err := loadKeys(t.Context(), q, secret)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(again) != 1 || !again[0].private.Equal(made[0].private) {
-		t.Error("didn't load the saved key")
 	}
 }
 

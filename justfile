@@ -33,7 +33,7 @@ auth *args:
 
 # run an app on :3002 to try signing in to
 testapp:
-    [ -s .testapp.json ] || just auth app create "Test app" --redirect-uri http://localhost:3002/callback --logout-uri http://localhost:3002/ --open --json > .testapp.json
+    [ -s .testapp.json ] || just auth app create "Test app" --redirect-uri http://localhost:3002/callback --logout-uri http://localhost:3002/ --backchannel-logout-uri http://localhost:3002/backchannel-logout --open --json > .testapp.json
     cd api && go run ./cmd/testapp ../.testapp.json
 
 # run the OpenID conformance suite in Docker, or only modules named like the arguments

@@ -155,17 +155,36 @@ func run() error {
 		}
 	}
 
+	provider, err := openid.New(ctx, pool, openid.Options{
+		Issuer:               cfg.PublicURL,
+		EncryptionKey:        cfg.EncryptionKey,
+		Cookies:              cookies,
+		RequireVerifiedEmail: func() bool { return live.Load().auth.RequireVerifiedEmail },
+	})
+	if err != nil {
+		return err
+	}
+
 	liveConfig := func() config.Config { return live.Load().cfg }
 	workers := river.NewWorkers()
 	river.AddWorker(workers, backup.NewWorker(pool, store, databaseURL, liveConfig))
 	river.AddWorker(workers, backup.NewScheduleWorker(pool, store, liveConfig))
+	river.AddWorker(workers, openid.NewSignOutWorker(provider))
+	river.AddWorker(workers, openid.NewUpkeepWorker(provider))
 	jobs, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
-		Logger:  slog.Default(),
-		Queues:  map[string]river.QueueConfig{backup.Queue: {MaxWorkers: 1}},
+		Logger: slog.Default(),
+		Queues: map[string]river.QueueConfig{
+			river.QueueDefault:  {MaxWorkers: 1},
+			backup.Queue:        {MaxWorkers: 1},
+			openid.SignOutQueue: {MaxWorkers: 20},
+		},
 		Workers: workers,
 		PeriodicJobs: []*river.PeriodicJob{
 			river.NewPeriodicJob(river.PeriodicInterval(backup.ScheduleInterval), func() (river.JobArgs, *river.InsertOpts) {
 				return backup.ScheduleArgs{}, nil
+			}, &river.PeriodicJobOpts{RunOnStart: true}),
+			river.NewPeriodicJob(river.PeriodicInterval(openid.UpkeepInterval), func() (river.JobArgs, *river.InsertOpts) {
+				return openid.UpkeepArgs{}, nil
 			}, &river.PeriodicJobOpts{RunOnStart: true}),
 		},
 	})
@@ -175,6 +194,7 @@ func run() error {
 	if err := jobs.Start(ctx); err != nil {
 		return fmt.Errorf("start jobs: %w", err)
 	}
+	go provider.RelaySignOuts(ctx, jobs)
 
 	rpcOpts := connect.WithInterceptors(
 		rpc.ErrorInterceptor{},
@@ -195,15 +215,6 @@ func run() error {
 	signInMux.HandleFunc("GET /auth/slack/login", slack.Login)
 	signInMux.HandleFunc("GET /auth/slack/callback", slack.Callback)
 	signInMux.HandleFunc("PUT /api/app/roles", app.RolesHandler(pool))
-	provider, err := openid.New(ctx, pool, openid.Options{
-		Issuer:               cfg.PublicURL,
-		EncryptionKey:        cfg.EncryptionKey,
-		Cookies:              cookies,
-		RequireVerifiedEmail: func() bool { return live.Load().auth.RequireVerifiedEmail },
-	})
-	if err != nil {
-		return err
-	}
 	provider.Register(signInMux)
 	accounts, err := idsite.New(ctx, pool, idsite.Options{
 		SignInURL: cfg.PublicURL, AccountURL: cfg.IDURL, Cookies: cookies, SignIn: signInMux,
@@ -225,6 +236,7 @@ func run() error {
 	handle(authv1connect.NewAuditServiceHandler(audit.NewService(pool), rpcOpts))
 	handle(authv1connect.NewAdminServiceHandler(admin.NewService(settingsStore, mailer), rpcOpts))
 	handle(authv1connect.NewSettingsCheckServiceHandler(admin.NewSettingsCheck(slack, settingsStore, mailer), rpcOpts))
+	handle(authv1connect.NewSigningKeyServiceHandler(openid.NewKeyService(provider), rpcOpts))
 	handle(authv1connect.NewDatabaseServiceHandler(backup.NewService(pool, store, jobs, liveConfig), rpcOpts))
 	if cfg.WebDir != "" {
 		// No method in the pattern: "GET /" would conflict with the RPC routes.

@@ -107,6 +107,9 @@ var policies = map[Site]map[string]access{
 		authv1connect.SettingsCheckServiceListEmailPreviewsProcedure:     admin,
 		authv1connect.SettingsCheckServiceSendEmailPreviewProcedure:      admin,
 
+		authv1connect.SigningKeyServiceListSigningKeysProcedure:    admin,
+		authv1connect.SigningKeyServiceReplaceSigningKeysProcedure: admin,
+
 		authv1connect.DatabaseServiceGetDatabaseProcedure:       admin,
 		authv1connect.DatabaseServiceListBackupsProcedure:       admin,
 		authv1connect.DatabaseServiceCreateBackupProcedure:      admin,

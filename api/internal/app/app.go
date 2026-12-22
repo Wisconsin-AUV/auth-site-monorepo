@@ -41,7 +41,10 @@ type Settings struct {
 	// SignInURIs and SignOutURIs are where the app may have people sent back to.
 	SignInURIs  []string
 	SignOutURIs []string
-	RequirePKCE bool
+	// BackchannelLogoutURI is where the app is told that someone was signed out.
+	// It can be empty.
+	BackchannelLogoutURI string
+	RequirePKCE          bool
 }
 
 // clean tidies s and checks it. Its errors are for the person who filled it in.
@@ -53,6 +56,12 @@ func (s Settings) clean() (Settings, error) {
 	s.URL = strings.TrimSpace(s.URL)
 	if s.URL != "" {
 		if err := checkURL(s.URL); err != nil {
+			return s, err
+		}
+	}
+	s.BackchannelLogoutURI = strings.TrimSpace(s.BackchannelLogoutURI)
+	if s.BackchannelLogoutURI != "" {
+		if err := checkRedirectURI(s.BackchannelLogoutURI); err != nil {
 			return s, err
 		}
 	}
@@ -148,7 +157,8 @@ func Create(ctx context.Context, pool *pgxpool.Pool, s Settings, open bool) (db.
 
 func create(ctx context.Context, q *db.Queries, s Settings, open bool) (db.App, string, error) {
 	a, err := q.CreateApp(ctx, db.CreateAppParams{
-		Name: s.Name, Url: s.URL, Icon: s.Icon, RequirePkce: s.RequirePKCE, Open: open,
+		Name: s.Name, Url: s.URL, Icon: s.Icon, RequirePkce: s.RequirePKCE,
+		BackchannelLogoutUri: s.BackchannelLogoutURI, Open: open,
 	})
 	if err != nil {
 		return db.App{}, "", fmt.Errorf("create app: %w", err)
@@ -161,10 +171,11 @@ func create(ctx context.Context, q *db.Queries, s Settings, open bool) (db.App, 
 		return db.App{}, "", err
 	}
 	err = record(ctx, q, audit.AppCreate, a, map[string]any{
-		"redirect_uris": s.SignInURIs,
-		"sign_out_uris": s.SignOutURIs,
-		"pkce":          s.RequirePKCE,
-		"open":          open,
+		"redirect_uris":          s.SignInURIs,
+		"sign_out_uris":          s.SignOutURIs,
+		"backchannel_logout_uri": s.BackchannelLogoutURI,
+		"pkce":                   s.RequirePKCE,
+		"open":                   open,
 	})
 	return a, secret, err
 }

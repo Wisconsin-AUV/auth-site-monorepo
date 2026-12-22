@@ -113,8 +113,38 @@ UPDATE refresh_tokens SET replaced_at = now() WHERE token_hash = $1;
 -- after this counts as reuse.
 UPDATE refresh_tokens SET replaced_at = '-infinity' WHERE parent_hash = $1 AND replaced_at IS NULL;
 
--- name: ListSigningKeys :many
-SELECT * FROM signing_keys ORDER BY created_at DESC, id;
+-- name: LockSigningKeys :exec
+-- Held while deciding whether a new key is due, so only one is made.
+LOCK TABLE signing_keys IN EXCLUSIVE MODE;
 
--- name: CreateSigningKey :exec
-INSERT INTO signing_keys (id, private_key) VALUES ($1, $2);
+-- name: ListSigningKeys :many
+SELECT * FROM signing_keys ORDER BY active_at DESC, id;
+
+-- name: CreateSigningKey :one
+INSERT INTO signing_keys (id, private_key, active_at)
+VALUES (@id, @private_key, now() + make_interval(secs => @wait_seconds::float8))
+RETURNING *;
+
+-- name: DeleteSigningKey :exec
+DELETE FROM signing_keys WHERE id = $1;
+
+-- name: DeleteSigningKeys :execrows
+DELETE FROM signing_keys;
+
+-- name: EndLostAppSessions :exec
+-- Signs people out of the apps they can no longer use, and has the apps told.
+WITH lost AS (
+    SELECT a.id, a.app_id, a.session_id, s.user_id FROM app_sessions a
+    JOIN sessions s ON s.id = a.session_id
+    JOIN app_access x ON x.app_id = a.app_id AND x.user_id = s.user_id
+    WHERE NOT x.allowed
+), ended AS (
+    DELETE FROM app_sessions WHERE id IN (SELECT id FROM lost)
+)
+INSERT INTO sign_outs (app_id, user_id, session_id)
+SELECT DISTINCT l.app_id, l.user_id, l.session_id
+FROM lost l JOIN apps ON apps.id = l.app_id
+WHERE apps.backchannel_logout_uri <> '';
+
+-- name: TakeSignOuts :many
+DELETE FROM sign_outs RETURNING app_id, user_id, session_id;

@@ -43,6 +43,10 @@ message AppSettings {
   repeated string sign_out_uris = 5;
   // Turned on only for an app that can't do PKCE.
   bool allow_without_pkce = 6;
+  // Where the app is told that someone was signed out, as in OpenID Connect
+  // Back-Channel Logout. Can be empty. Otherwise the app finds out when it next
+  // refreshes.
+  string backchannel_logout_uri = 7;
 }
 
 message AppSecret {

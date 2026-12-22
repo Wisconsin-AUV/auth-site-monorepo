@@ -28,6 +28,7 @@ func parseCreateApp(args []string) (n newApp, err error) {
 	}
 	fs.Func("redirect-uri", "", list(&n.settings.SignInURIs))
 	fs.Func("logout-uri", "", list(&n.settings.SignOutURIs))
+	fs.StringVar(&n.settings.BackchannelLogoutURI, "backchannel-logout-uri", "", "")
 	noPKCE := fs.Bool("no-pkce", false, "")
 	fs.BoolVar(&n.open, "open", false, "")
 	fs.BoolVar(&n.asJSON, "json", false, "")

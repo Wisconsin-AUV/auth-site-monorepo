@@ -95,6 +95,7 @@ func run() error {
 	mux.HandleFunc("GET /callback", a.callback)
 	mux.HandleFunc("POST /refresh", a.refresh)
 	mux.HandleFunc("POST /sign-out", a.signOut)
+	mux.HandleFunc("POST /backchannel-logout", a.backchannelLogout)
 	log.Printf("Open %s", home)
 	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	return srv.ListenAndServe()
@@ -131,6 +132,9 @@ type app struct {
 type visitor struct {
 	state, nonce, verifier string
 
+	// sessionID is the session they signed in from, which every browser signed in
+	// from it shares.
+	sessionID string
 	token     *oauth2.Token
 	idToken   string
 	Roles     []string
@@ -224,12 +228,13 @@ func (a *app) load(ctx context.Context, v *visitor, tok *oauth2.Token) error {
 	}
 	var claims, profile map[string]any
 	var granted struct {
-		Roles []string `json:"roles"`
+		Roles     []string `json:"roles"`
+		SessionID string   `json:"sid"`
 	}
 	if err := errors.Join(id.Claims(&claims), id.Claims(&granted), info.Claims(&profile)); err != nil {
 		return err
 	}
-	v.Roles = granted.Roles
+	v.Roles, v.sessionID = granted.Roles, granted.SessionID
 	v.token, v.idToken, v.Claims, v.Profile = tok, raw, pretty(claims), pretty(profile)
 	return nil
 }
@@ -267,4 +272,24 @@ func (a *app) signOut(w http.ResponseWriter, r *http.Request) {
 	q := url.Values{"id_token_hint": {v.idToken}, "post_logout_redirect_uri": {home}}
 	*v = visitor{Message: "You signed out."}
 	http.Redirect(w, r, a.endSession+"?"+q.Encode(), http.StatusSeeOther)
+}
+
+// backchannelLogout is told by Wisconsin AUV Auth, not a browser, that a session
+// has ended.
+func (a *app) backchannelLogout(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	token, err := a.provider.Verifier(&oidc.Config{ClientID: a.oauth.ClientID}).VerifyLogout(r.Context(), r.PostFormValue("logout_token"))
+	if err != nil {
+		log.Printf("refused a sign-out: %v", err)
+		http.Error(w, "invalid logout_token", http.StatusBadRequest)
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, v := range a.visitors {
+		if v.SignedIn() && v.sessionID == token.SessionID {
+			*v = visitor{Message: "Wisconsin AUV Auth signed you out at " + time.Now().Format(time.TimeOnly) + "."}
+		}
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

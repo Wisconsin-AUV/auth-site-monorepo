@@ -36,8 +36,12 @@ type AppSettings struct {
 	SignOutUris []string `protobuf:"bytes,5,rep,name=sign_out_uris,json=signOutUris,proto3" json:"sign_out_uris,omitempty"`
 	// Turned on only for an app that can't do PKCE.
 	AllowWithoutPkce bool `protobuf:"varint,6,opt,name=allow_without_pkce,json=allowWithoutPkce,proto3" json:"allow_without_pkce,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Where the app is told that someone was signed out, as in OpenID Connect
+	// Back-Channel Logout. Can be empty. Otherwise the app finds out when it next
+	// refreshes.
+	BackchannelLogoutUri string `protobuf:"bytes,7,opt,name=backchannel_logout_uri,json=backchannelLogoutUri,proto3" json:"backchannel_logout_uri,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *AppSettings) Reset() {
@@ -110,6 +114,13 @@ func (x *AppSettings) GetAllowWithoutPkce() bool {
 		return x.AllowWithoutPkce
 	}
 	return false
+}
+
+func (x *AppSettings) GetBackchannelLogoutUri() string {
+	if x != nil {
+		return x.BackchannelLogoutUri
+	}
+	return ""
 }
 
 type AppSecret struct {
@@ -1382,7 +1393,7 @@ var File_wisconsinauv_auth_v1_app_proto protoreflect.FileDescriptor
 
 const file_wisconsinauv_auth_v1_app_proto_rawDesc = "" +
 	"\n" +
-	"\x1ewisconsinauv/auth/v1/app.proto\x12\x14wisconsinauv.auth.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a!wisconsinauv/auth/v1/access.proto\x1a\x1fwisconsinauv/auth/v1/user.proto\"\xbb\x01\n" +
+	"\x1ewisconsinauv/auth/v1/app.proto\x12\x14wisconsinauv.auth.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a!wisconsinauv/auth/v1/access.proto\x1a\x1fwisconsinauv/auth/v1/user.proto\"\xf1\x01\n" +
 	"\vAppSettings\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12\x12\n" +
@@ -1390,7 +1401,8 @@ const file_wisconsinauv_auth_v1_app_proto_rawDesc = "" +
 	"\fsign_in_uris\x18\x04 \x03(\tR\n" +
 	"signInUris\x12\"\n" +
 	"\rsign_out_uris\x18\x05 \x03(\tR\vsignOutUris\x12,\n" +
-	"\x12allow_without_pkce\x18\x06 \x01(\bR\x10allowWithoutPkce\"V\n" +
+	"\x12allow_without_pkce\x18\x06 \x01(\bR\x10allowWithoutPkce\x124\n" +
+	"\x16backchannel_logout_uri\x18\a \x01(\tR\x14backchannelLogoutUri\"V\n" +
 	"\tAppSecret\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x129\n" +
 	"\n" +

@@ -1,8 +1,10 @@
 -- name: CreateApp :one
-INSERT INTO apps (name, url, icon, require_pkce, open) VALUES ($1, $2, $3, $4, $5) RETURNING *;
+INSERT INTO apps (name, url, icon, require_pkce, backchannel_logout_uri, open)
+VALUES ($1, $2, $3, $4, $5, $6) RETURNING *;
 
 -- name: UpdateApp :one
-UPDATE apps SET name = $2, url = $3, icon = $4, require_pkce = $5 WHERE id = $1 RETURNING *;
+UPDATE apps SET name = $2, url = $3, icon = $4, require_pkce = $5, backchannel_logout_uri = $6
+WHERE id = $1 RETURNING *;
 
 -- name: DeleteApp :exec
 DELETE FROM apps WHERE id = $1;
