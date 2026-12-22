@@ -4,14 +4,13 @@ import { looksLikeEmail, parseEmails } from '@/lib/emails'
 export type EmailList = ReturnType<typeof useEmailList>
 
 // The emails in an EmailsField. draft is the one still being typed.
-export function useEmailList(max: number) {
+export function useEmailList(max = Infinity) {
   const [added, setAdded] = useState<string[]>([])
   const [draft, setDraft] = useState('')
   const all = [...new Set([...added, ...parseEmails(draft)])]
-  const isValid = (emails: string[]) => emails.length <= max && emails.every(looksLikeEmail)
 
   return {
-    max,
+    tooMany: all.length > max,
     added,
     draft,
     setDraft,
@@ -34,7 +33,7 @@ export function useEmailList(max: number) {
     submit: () => {
       setAdded(all)
       setDraft('')
-      return isValid(all) ? all : null
+      return all.length <= max && all.every(looksLikeEmail) ? all : null
     },
   }
 }

@@ -1,5 +1,6 @@
 import * as Headless from '@headlessui/react'
 import { useMutation, useQuery } from '@connectrpc/connect-query'
+import { useMutation as useAsyncMutation } from '@tanstack/react-query'
 import { MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/20/solid'
 import { useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
@@ -95,8 +96,8 @@ function Empty({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-// One email is sent per invite, so a longer list would take minutes.
-const maxInvites = 100
+// Resend's free plan sends 100 emails a day. This leaves some for sign-in codes.
+const maxInvites = 50
 
 function CreatedInvites({
   created,
@@ -106,6 +107,9 @@ function CreatedInvites({
   onClose: () => void
 }) {
   const [first] = created
+  const [search, setSearch] = useState('')
+  const query = search.trim().toLowerCase()
+  const shown = created.filter(({ invite }) => invite?.email.includes(query))
   return (
     <>
       <DialogTitle>
@@ -118,17 +122,42 @@ function CreatedInvites({
       <DialogBody>
         {created.length > 1 ? (
           <>
-            <Text>Each link is shown once, in case someone doesn’t get their email.</Text>
-            <ul className="mt-4 divide-y divide-zinc-950/5 dark:divide-white/5">
-              {created.map(({ invite, url }) => (
-                <li key={url} className="flex items-center justify-between gap-4 py-2">
+            <Text>Copy the links now if you need them. They’re only shown once.</Text>
+            <div className="mt-4 flex items-center justify-end gap-3 *:data-[slot=control]:flex-1">
+              {created.length > 10 && (
+                <InputGroup>
+                  <MagnifyingGlassIcon data-slot="icon" />
+                  <Input
+                    type="search"
+                    aria-label="Search sent invites"
+                    placeholder="Search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </InputGroup>
+              )}
+              <div className="shrink-0">
+                <CopyButton
+                  // Tabs and new lines paste into a spreadsheet as two columns.
+                  text={created.map(({ invite, url }) => `${invite?.email}\t${url}`).join('\n')}
+                  label="all"
+                  variant="labeled"
+                />
+              </div>
+            </div>
+            <ul className="mt-3 divide-y divide-zinc-950/5 dark:divide-white/5">
+              {shown.map(({ invite, url }) => (
+                <li key={url} className="flex items-center justify-between gap-4">
                   <span className="min-w-0 truncate text-sm/6 text-zinc-950 dark:text-white">
                     {invite?.email}
                   </span>
-                  <CopyButton text={url} label={`link for ${invite?.email}`} />
+                  <CopyButton text={url} label={`link for ${invite?.email}`} variant="icon" />
                 </li>
               ))}
             </ul>
+            {shown.length === 0 && (
+              <Text className="py-6 text-center">No emails match “{search.trim()}”</Text>
+            )}
           </>
         ) : (
           first && (
@@ -254,6 +283,7 @@ function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void
                 canEmail ? 'Optional. Each person gets their own link.' : 'Email is off.'
               }
               emails={emails}
+              tooMany={`Up to ${maxInvites} at a time. For more, use Approved emails.`}
               disabled={!canEmail || sending !== null}
             />
             {groups.error ? (
@@ -285,7 +315,7 @@ function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void
           <Button plain onClick={close} disabled={sending !== null}>
             Cancel
           </Button>
-          <Button type="submit" disabled={sending !== null}>
+          <Button type="submit" disabled={sending !== null || emails.tooMany}>
             {sending && sending.total > 1
               ? `Sending ${created.length + 1} of ${sending.total}…`
               : emails.all.length > 1
@@ -425,21 +455,26 @@ function InvitesTable({ invites }: { invites: Invite[] }) {
   )
 }
 
-// The server's limit.
-const maxApprovals = 200
+// The most the server takes in one request.
+const approvalBatch = 200
 
 function ApproveForm({ onClose }: { onClose: () => void }) {
-  const emails = useEmailList(maxApprovals)
-  const add = useMutation(InviteService.method.addApprovedEmails, {
-    onSuccess: async (res) => {
-      await invalidateService(InviteService)
-      flash.success(
-        res.approvedEmails.length === 1
-          ? 'Email approved'
-          : `${res.approvedEmails.length} emails approved`,
-      )
+  const emails = useEmailList()
+  const addBatch = useMutation(InviteService.method.addApprovedEmails)
+  const add = useAsyncMutation({
+    mutationFn: async (list: string[]) => {
+      for (let i = 0; i < list.length; i += approvalBatch) {
+        const batch = list.slice(i, i + approvalBatch)
+        await addBatch.mutateAsync({ emails: batch })
+        // If a later batch fails, only what's left stays in the box.
+        emails.remove(batch)
+      }
+    },
+    onSuccess: (_, list) => {
+      flash.success(list.length === 1 ? 'Email approved' : `${list.length} emails approved`)
       onClose()
     },
+    onSettled: () => invalidateService(InviteService),
   })
 
   return (
@@ -447,7 +482,7 @@ function ApproveForm({ onClose }: { onClose: () => void }) {
       onSubmit={(e) => {
         e.preventDefault()
         const list = emails.submit()
-        if (list) add.mutate({ emails: list })
+        if (list) add.mutate(list)
       }}
     >
       <DialogTitle>Approve emails</DialogTitle>
@@ -457,6 +492,7 @@ function ApproveForm({ onClose }: { onClose: () => void }) {
             label="Emails"
             description="Type them, or paste a list from a spreadsheet or your mail app."
             emails={emails}
+            disabled={add.isPending}
             tall
           />
           <FormError error={add.error} />

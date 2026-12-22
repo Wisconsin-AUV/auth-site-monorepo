@@ -7,11 +7,9 @@ import { looksLikeEmail, parseEmails } from '@/lib/emails'
 import { plural } from '@/lib/format'
 import type { EmailList } from './useEmailList'
 
-function problem({ added, max }: EmailList) {
-  const bad = added.filter((e) => !looksLikeEmail(e))
+function problem(bad: string[]) {
   if (bad.length === 1) return `“${bad[0]}” doesn’t look right. Click it to fix it.`
   if (bad.length > 1) return `${bad.length} of these don’t look right. Click one to fix it.`
-  if (added.length > max) return `Remove ${added.length - max}. You can add ${max} at once.`
   return undefined
 }
 
@@ -62,12 +60,15 @@ export function EmailsField({
   label,
   description,
   emails,
+  tooMany,
   disabled,
   tall = false,
 }: {
   label: string
   description?: string
   emails: EmailList
+  // Shown when the list is over its limit.
+  tooMany?: string
   disabled?: boolean
   // For when the emails are the only thing being asked for.
   tall?: boolean
@@ -75,14 +76,17 @@ export function EmailsField({
   const box = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const { added, draft } = emails
+  // Typos go first, where a list long enough to scroll can't hide them.
+  const bad = added.filter((e) => !looksLikeEmail(e))
+  const chips = [...bad, ...added.filter(looksLikeEmail)]
 
-  // Keeps the input in view under a list long enough to scroll.
   useEffect(() => {
-    if (added.length > 0) box.current?.scrollTo?.({ top: box.current.scrollHeight })
-  }, [added.length])
+    if (added.length === 0) return
+    box.current?.scrollTo?.({ top: bad.length > 0 ? 0 : box.current.scrollHeight })
+  }, [added.length, bad.length])
 
   return (
-    <Field disabled={disabled} error={problem(emails)}>
+    <Field disabled={disabled} error={emails.tooMany ? tooMany : problem(bad)}>
       <LabelRow
         action={
           added.length > 1 &&
@@ -127,7 +131,7 @@ export function EmailsField({
         )}
       >
         <ul className="flex flex-wrap gap-1.5">
-          {added.map((email) => (
+          {chips.map((email) => (
             <Chip
               key={email}
               email={email}
@@ -170,7 +174,7 @@ export function EmailsField({
                   e.preventDefault()
                   emails.add(draft)
                 }
-                const last = added.at(-1)
+                const last = chips.at(-1)
                 if (e.key === 'Backspace' && !draft && last) {
                   e.preventDefault()
                   emails.edit(last)

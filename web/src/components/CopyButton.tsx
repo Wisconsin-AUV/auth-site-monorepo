@@ -5,11 +5,21 @@ import { Description, Field, Label } from '@/components/ui/Fieldset'
 import { Input } from '@/components/ui/Input'
 import { flash } from '@/lib/flash'
 
-export function CopyButton({ text, label }: { text: string; label: string }) {
+// label says what is copied. Only the labeled variant shows it on screen.
+export function CopyButton({
+  text,
+  label,
+  variant = 'default',
+}: {
+  text: string
+  label: string
+  // icon is for lists, where a full button on every row would be too much.
+  variant?: 'default' | 'labeled' | 'icon'
+}) {
   const [copied, setCopied] = useState(false)
   return (
     <Button
-      outline
+      {...(variant === 'icon' ? { plain: true } : { outline: true })}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text)
@@ -22,8 +32,9 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
       }}
     >
       {copied ? <CheckIcon data-slot="icon" /> : <ClipboardIcon data-slot="icon" />}
-      <span>
-        {copied ? 'Copied' : 'Copy'} <span className="sr-only">{label}</span>
+      <span className={variant === 'icon' ? 'sr-only' : undefined}>
+        {copied ? 'Copied' : 'Copy'}{' '}
+        <span className={variant === 'labeled' ? undefined : 'sr-only'}>{label}</span>
       </span>
     </Button>
   )

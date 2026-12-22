@@ -317,6 +317,20 @@ describe('admin', () => {
     )
   })
 
+  it('approves a list too long for one request in batches', async () => {
+    await router.navigate('/admin/invites?tab=emails')
+    const { addApprovedEmails } = setup()
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve emails' }))
+    const list = Array.from({ length: 300 }, (_, i) => `player${i}@wisc.edu`)
+    fireEvent.paste(await screen.findByRole('textbox', { name: 'Emails' }), {
+      clipboardData: { getData: () => list.join('\n') },
+    })
+    click('button', 'Approve 300 emails')
+    await waitFor(() =>
+      expect(addApprovedEmails.mock.calls).toEqual([[list.slice(0, 200)], [list.slice(200)]]),
+    )
+  })
+
   it('emails each person their own invite and keeps the unsent ones to retry', async () => {
     await router.navigate('/admin/invites')
     const { sendInvite } = setup()
