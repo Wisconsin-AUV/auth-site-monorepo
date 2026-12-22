@@ -62,6 +62,16 @@ func TestSlackReturnsOnlyToAppSignIns(t *testing.T) {
 	}
 }
 
+func TestSlackErrorShowsWhenSigningInAgain(t *testing.T) {
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/auth/slack/callback?error=access_denied", nil)
+	req.Header.Set("Cookie", CookieName+"=token; "+nextCookie+"="+url.QueryEscape(ContinuePath+"?request=1"))
+	rec := httptest.NewRecorder()
+	testSlack().Callback(rec, req)
+	if loc := rec.Header().Get("Location"); !strings.HasSuffix(loc, "&again=1") {
+		t.Errorf("Location = %s", loc)
+	}
+}
+
 func TestSlackCallbackRejectsBadState(t *testing.T) {
 	for _, cookie := range []string{"", "other"} {
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/auth/slack/callback?code=good-code&state=abc", nil)

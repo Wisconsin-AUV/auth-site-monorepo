@@ -376,6 +376,13 @@ func (s *Service) redeemCode(ctx context.Context, login, rawCode, purpose string
 		return nil, err
 	}
 	q := s.q.WithTx(tx)
+	if !user.EmailVerifiedAt.Valid {
+		// Whoever signed up may not have been the email's owner, so they can't
+		// keep a way in now that the owner is here.
+		if err := dropSignIns(ctx, q, user.ID); err != nil {
+			return nil, rpc.Internal(err, "drop sign-ins")
+		}
+	}
 	if then != nil {
 		if err := then(q, user.ID); err != nil {
 			return nil, rpc.Internal(err, "use code")
@@ -399,6 +406,17 @@ func (s *Service) redeemCode(ctx context.Context, login, rawCode, purpose string
 	s.accountLimit.clear(strings.ToLower(strings.TrimSpace(login)))
 	setCookie(ctx, cookie)
 	return out, nil
+}
+
+// dropSignIns removes an account's password and sessions.
+func dropSignIns(ctx context.Context, q *db.Queries, id uuid.UUID) error {
+	if err := q.DeletePassword(ctx, id); err != nil {
+		return fmt.Errorf("delete password: %w", err)
+	}
+	if err := q.DeleteUserSessions(ctx, id); err != nil {
+		return fmt.Errorf("delete sessions: %w", err)
+	}
+	return nil
 }
 
 // matchCode finds the account a code sent by requestCode belongs to. Every

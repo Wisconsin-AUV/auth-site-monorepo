@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
 	"testing"
@@ -263,6 +264,30 @@ func TestSignInWithCode(t *testing.T) {
 	}
 	_, err = s.SignInWithCode(t.Context(), &authv1.SignInWithCodeRequest{Login: u.Username, Code: code})
 	wantCode(t, err, connect.CodeInvalidArgument)
+}
+
+// Someone can sign up with an email that isn't theirs, then wait for its owner.
+func TestEmailOwnerTakesOverAnUnverifiedAccount(t *testing.T) {
+	s, mail := testService(t)
+	const password = "Correct-Horse-9"
+	u := testUser(t, s, false)
+	setPassword(t, s, u, password)
+	squatter, err := Cookies{}.StartSession(t.Context(), s.q, u.ID, MethodPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.RequestSignInCode(t.Context(), &authv1.RequestSignInCodeRequest{Login: u.Email}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SignInWithCode(t.Context(), &authv1.SignInWithCodeRequest{Login: u.Email, Code: mail.code(t, u.Email)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := RequestSession(t.Context(), s.q, http.Header{"Cookie": {squatter.String()}}); ok || err != nil {
+		t.Errorf("their session still works: %v, %v", ok, err)
+	}
+	_, err = s.Login(t.Context(), &authv1.LoginRequest{Login: u.Email, Password: password})
+	wantCode(t, err, connect.CodeUnauthenticated)
 }
 
 func TestCodesDontRevealAccounts(t *testing.T) {

@@ -94,6 +94,11 @@ func signInError(w http.ResponseWriter, r *http.Request, msg, next string) {
 	to := "/login?error=" + url.QueryEscape(msg)
 	if next != "" {
 		to += "&next=" + url.QueryEscape(next)
+		// Someone already signed in is only here because the app asked for it.
+		// Without this, the page would move on before showing the error.
+		if tokenFromHeader(r.Header) != "" {
+			to += "&again=1"
+		}
 	}
 	http.Redirect(w, r, to, http.StatusFound)
 }
@@ -342,10 +347,7 @@ func (s *Slack) findOrCreate(ctx context.Context, q *db.Queries, id slackIdentit
 				return db.User{}, userError("That email belongs to an account linked to a different Slack user.")
 			}
 			if !user.EmailVerifiedAt.Valid {
-				if err := q.DeletePassword(ctx, user.ID); err != nil {
-					return db.User{}, err
-				}
-				if err := q.DeleteUserSessions(ctx, user.ID); err != nil {
+				if err := dropSignIns(ctx, q, user.ID); err != nil {
 					return db.User{}, err
 				}
 				if user, err = q.MarkEmailVerified(ctx, user.ID); err != nil {
