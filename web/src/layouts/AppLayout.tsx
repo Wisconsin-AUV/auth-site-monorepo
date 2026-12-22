@@ -36,7 +36,7 @@ export function UserMenu({ user, anchor }: { user: User; anchor: 'bottom end' | 
   const logout = useMutation(AuthService.method.logout, {
     onSuccess: () => {
       queryClient.clear()
-      navigate('/login')
+      navigate('/login', { state: { signedOut: true } })
     },
     onError: (err) => flash.error('Could not sign out', err),
   })

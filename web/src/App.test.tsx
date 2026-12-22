@@ -271,12 +271,19 @@ describe('App', () => {
     await router.navigate('/sign-out')
     render(<App transport={transport({ signedIn: true })} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
-    expect(await screen.findByRole('heading', { name: 'You’re signed out' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('You’re signed out')
   })
 
-  it('says when an app sign-in expired', async () => {
-    await router.navigate('/error?reason=expired')
+  it.each([
+    ['/error?reason=expired', 'Your sign-in timed out', 'Go to your account', '/account'],
+    ['/error?reason=app', 'We couldn’t sign you in to that app', 'Go to your account', '/account'],
+    ['/error?reason=sign-out', 'We couldn’t sign you out', 'Sign out here', '/sign-out'],
+    ['/error', 'We couldn’t finish what the app asked for', 'Go to your account', '/account'],
+  ])('explains %s and gives a way out', async (path, heading, link, to) => {
+    await router.navigate(path)
     render(<App transport={transport({ signedIn: true })} />)
-    expect(await screen.findByRole('heading', { name: 'This sign-in expired' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: link })).toHaveAttribute('href', to)
   })
 })

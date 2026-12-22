@@ -17,11 +17,11 @@ export function SignOutPage() {
   const logout = useMutation(AuthService.method.logout, {
     onSuccess: () => {
       queryClient.clear()
-      navigate('/signed-out', { replace: true })
+      navigate('/login', { replace: true, state: { signedOut: true } })
     },
   })
 
-  if (!user) return <Navigate to="/signed-out" replace />
+  if (!user) return <Navigate to="/login" replace state={{ signedOut: true }} />
 
   return (
     <PageContentBlock title="Sign out · Wisconsin AUV Auth" width="w-full max-w-sm">

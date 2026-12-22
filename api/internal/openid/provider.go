@@ -448,7 +448,7 @@ func (p *Provider) endSession(w http.ResponseWriter, r *http.Request) {
 	}
 	fail := func(err error) {
 		slog.WarnContext(ctx, "end session", "err", err)
-		http.Redirect(w, r, errorPage, http.StatusSeeOther)
+		http.Redirect(w, r, errorPage+"?reason=sign-out", http.StatusSeeOther)
 	}
 	parsed, err := op.ParseEndSessionRequest(r, p.Decoder())
 	if err != nil {

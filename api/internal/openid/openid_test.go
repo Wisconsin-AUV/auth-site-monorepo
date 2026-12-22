@@ -835,9 +835,9 @@ func TestSignOutNeedsProof(t *testing.T) {
 	}{
 		"no hint":              {nil, s.url + signOutPage},
 		"an app's ID only":     {url.Values{"client_id": {a.ClientID}, "post_logout_redirect_uri": {signedOut}}, s.url + signOutPage},
-		"forged hint":          {url.Values{"id_token_hint": {forged}}, s.url + errorPage},
-		"unregistered address": {url.Values{"id_token_hint": {raw}, "post_logout_redirect_uri": {"https://evil.example"}}, s.url + errorPage},
-		"sign-in address":      {url.Values{"id_token_hint": {raw}, "post_logout_redirect_uri": {callback}}, s.url + errorPage},
+		"forged hint":          {url.Values{"id_token_hint": {forged}}, s.url + errorPage + "?reason=sign-out"},
+		"unregistered address": {url.Values{"id_token_hint": {raw}, "post_logout_redirect_uri": {"https://evil.example"}}, s.url + errorPage + "?reason=sign-out"},
+		"sign-in address":      {url.Values{"id_token_hint": {raw}, "post_logout_redirect_uri": {callback}}, s.url + errorPage + "?reason=sign-out"},
 	} {
 		if to := endSession(tc.query); to != tc.want {
 			t.Errorf("%s: sent to %s", name, to)

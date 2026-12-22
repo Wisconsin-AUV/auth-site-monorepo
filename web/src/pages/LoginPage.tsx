@@ -2,7 +2,7 @@ import { useMutation } from '@connectrpc/connect-query'
 import { ChevronLeftIcon, EnvelopeIcon } from '@heroicons/react/24/outline'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useLocation, useSearchParams } from 'react-router'
 import { CODE_LENGTH, CodeInput } from '@/components/auth/CodeInput'
 import { useCodeSubmit } from '@/components/auth/useCodeSubmit'
 import { LastUsedBadge } from '@/components/auth/LastUsedBadge'
@@ -16,7 +16,7 @@ import {
 import { SlackButton } from '@/components/auth/SlackButton'
 import { PasswordInput } from '@/components/PasswordInput'
 import { Button } from '@/components/ui/Button'
-import { FormError } from '@/components/ui/Callout'
+import { Callout, FormError } from '@/components/ui/Callout'
 import { Field, Label, LabelRow } from '@/components/ui/Fieldset'
 import { Heading } from '@/components/ui/Heading'
 import { Input } from '@/components/ui/Input'
@@ -31,6 +31,7 @@ import { flash } from '@/lib/flash'
 export function LoginPage() {
   const { data } = useSession()
   const [params, setParams] = useSearchParams()
+  const signedOut = useLocation().state?.signedOut === true
   const [login, setLogin] = useState(params.get('login') ?? '')
   const [password, setPassword] = useState('')
 
@@ -127,6 +128,9 @@ export function LoginPage() {
             {params.has('again') ? 'Sign in again to continue' : 'Use your Wisconsin AUV account'}
           </Text>
         </div>
+        {signedOut && !error && !onPasswordStep && (
+          <Callout type="success">You’re signed out.</Callout>
+        )}
         <FormError error={error} />
         <Field>
           <LabelRow action={onPasswordStep && <TextButton onClick={back}>Change</TextButton>}>

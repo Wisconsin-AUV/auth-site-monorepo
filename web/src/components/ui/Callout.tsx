@@ -1,11 +1,24 @@
-import { ExclamationCircleIcon, ExclamationTriangleIcon } from '@heroicons/react/20/solid'
+import {
+  CheckCircleIcon,
+  ExclamationCircleIcon,
+  ExclamationTriangleIcon,
+} from '@heroicons/react/20/solid'
 import { clsx } from 'clsx'
 import { errorMessage } from '@/lib/errors'
 
 const styles = {
   error: 'bg-red-500/10 text-red-700 dark:bg-red-500/15 dark:text-red-400',
   warning: 'bg-amber-500/10 text-amber-800 dark:bg-amber-400/10 dark:text-amber-200',
+  success: 'bg-green-500/10 text-green-800 dark:bg-green-400/10 dark:text-green-300',
 }
+
+const icons = {
+  error: ExclamationCircleIcon,
+  warning: ExclamationTriangleIcon,
+  success: CheckCircleIcon,
+}
+
+const roles = { error: 'alert', warning: undefined, success: 'status' }
 
 export function Callout({
   type = 'error',
@@ -20,10 +33,10 @@ export function Callout({
   className?: string
   children: React.ReactNode
 }) {
-  const Icon = type === 'error' ? ExclamationCircleIcon : ExclamationTriangleIcon
+  const Icon = icons[type]
   return (
     <div
-      role={type === 'error' ? 'alert' : undefined}
+      role={roles[type]}
       className={clsx(
         className,
         'flex items-start gap-3 rounded-lg px-4 py-3 text-sm/6',

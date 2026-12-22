@@ -11,7 +11,6 @@ import { LoginPage } from '@/pages/LoginPage'
 import { NotFound } from '@/pages/NotFound'
 import { RegisterPage } from '@/pages/RegisterPage'
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage'
-import { SignedOutPage } from '@/pages/SignedOutPage'
 import { SignOutPage } from '@/pages/SignOutPage'
 import { VerifyEmailPage } from '@/pages/VerifyEmailPage'
 
@@ -32,12 +31,16 @@ export const router = createBrowserRouter([
           { path: 'reset-password', element: <ResetPasswordPage /> },
         ],
       },
+      // Where the API sends people after signing them out for an app.
+      {
+        path: 'signed-out',
+        element: <Navigate to="/login" replace state={{ signedOut: true }} />,
+      },
       {
         element: <MessageLayout />,
         children: [
           { path: 'error', element: <ErrorPage /> },
           { path: 'sign-out', element: <SignOutPage /> },
-          { path: 'signed-out', element: <SignedOutPage /> },
         ],
       },
       {
