@@ -1,8 +1,7 @@
 import { useMutation } from '@connectrpc/connect-query'
-import { DevicePhoneMobileIcon } from '@heroicons/react/24/outline'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { type Mark, PasskeyMark } from '@/components/auth/PasskeyMark'
+import { type Mark, PasskeyHero, type SetupState, WaysPreview } from '@/components/auth/PasskeyArt'
 import { Swap } from '@/components/auth/Swap'
 import { usePasskeySupport } from '@/components/usePasskeySupport'
 import { Button } from '@/components/ui/Button'
@@ -29,6 +28,9 @@ interface Way {
   mark: Mark
   title: string
   about: string
+  // What it's called in the list of ways to sign in, and what it takes.
+  label: string
+  takes: string
   action: string
   // While the device or password manager has its own prompt open.
   prompt: { title: string; about: string }
@@ -39,6 +41,8 @@ const unlocks: Record<Unlock, Way> = {
     mark: 'fingerprint',
     title: 'Use Touch ID next time',
     about: 'Sign in with a touch instead of a password. Your fingerprint stays on your Mac.',
+    label: 'Touch ID',
+    takes: 'One touch',
     action: 'Set up Touch ID',
     prompt: {
       title: 'Touch the sensor',
@@ -49,6 +53,8 @@ const unlocks: Record<Unlock, Way> = {
     mark: 'face',
     title: 'Use Face\u00a0ID or Touch\u00a0ID next time',
     about: 'Sign in the way you unlock this device. Your face and fingerprint stay on it.',
+    label: 'Face ID or Touch ID',
+    takes: 'A look or a touch',
     action: 'Set it up',
     prompt: {
       title: 'Confirm it’s you',
@@ -59,6 +65,8 @@ const unlocks: Record<Unlock, Way> = {
     mark: 'face',
     title: 'Use Windows Hello next time',
     about: 'Sign in with your face, fingerprint, or PIN. They stay on this PC.',
+    label: 'Windows Hello',
+    takes: 'A look, touch, or PIN',
     action: 'Set up Windows Hello',
     prompt: {
       title: 'Confirm it’s you',
@@ -69,6 +77,8 @@ const unlocks: Record<Unlock, Way> = {
     mark: 'fingerprint',
     title: 'Use your screen lock next time',
     about: 'Sign in the way you unlock this device. Your face and fingerprint stay on it.',
+    label: 'Screen lock',
+    takes: 'Just unlock',
     action: 'Set it up',
     prompt: {
       title: 'Confirm it’s you',
@@ -81,6 +91,8 @@ const manager: Way = {
   mark: 'key',
   title: 'Skip the password next time',
   about: 'Save a passkey in your password manager, and it can sign you in anywhere you use it.',
+  label: 'Password manager',
+  takes: 'One click',
   action: 'Save a passkey',
   prompt: {
     title: 'Check your password manager',
@@ -92,6 +104,8 @@ const elsewhere: Way = {
   mark: 'phone',
   title: 'Skip the password next time',
   about: 'Sign in by scanning a code with your phone, or with a security key.',
+  label: 'Phone or security key',
+  takes: 'A scan or a tap',
   action: 'Use a phone or security key',
   prompt: {
     title: 'Follow your browser’s steps',
@@ -118,7 +132,7 @@ export function AddPasskeyPage() {
   if (leaving) return <Leave to={next} />
   if (!support) return <LoadingSpinner />
   return (
-    <PageContentBlock title="Add a passkey · Wisconsin AUV Auth" width="w-full max-w-sm">
+    <PageContentBlock title="Add a passkey · Wisconsin AUV Auth" width="w-full max-w-md">
       <AddPasskey
         support={support}
         onLeave={() => {
@@ -132,10 +146,11 @@ export function AddPasskeyPage() {
 
 function AddPasskey({ support, onLeave }: { support: PasskeySupport; onLeave: () => void }) {
   // Without add, they're here because they just signed in.
+  const { data } = useSession()
   const asked = useSearchParams()[0].has('add')
   const main = wayFor(support)
   const [way, setWay] = useState(main)
-  const [state, setState] = useState<'ready' | 'waiting' | 'saving' | 'done'>('ready')
+  const [state, setState] = useState<SetupState>('ready')
   const [added, setAdded] = useState<Passkey>()
   const [error, setError] = useState<string | null>(null)
   const attempt = useRef(0)
@@ -192,43 +207,52 @@ function AddPasskey({ support, onLeave }: { support: PasskeySupport; onLeave: ()
   const onPhone = support.unlock === 'face-id' || support.unlock === 'screen-lock'
   const step = state === 'saving' ? 'waiting' : state
   return (
-    <div className="grid grid-cols-1 gap-8">
-      <PasskeyMark mark={way.mark} state={state} />
-      {/* As tall as the first step, so the mark stays put after it. */}
-      <div className="min-h-76 sm:min-h-63">
+    <div className="grid grid-cols-1 gap-6">
+      <PasskeyHero userId={data?.user?.id ?? ''} mark={way.mark} state={state} />
+      {/* Every step keeps the first one's height, so the pictures stay put. */}
+      <div className="mt-3 min-h-30 sm:min-h-22">
+        <Swap step={step}>
+          {step === 'ready' && <Words title={main.title} about={main.about} />}
+          {step === 'waiting' && <Words {...way.prompt} focus />}
+          {step === 'done' && <Words title="Passkey added" about={nextTime(added)} focus />}
+        </Swap>
+      </div>
+      <WaysPreview
+        mark={way.mark}
+        label={way.label}
+        value={way.takes}
+        state={state}
+        code={data?.emailCodesEnabled ?? false}
+      />
+      <FormError title="We couldn’t add a passkey" error={error} />
+      <div className={main === elsewhere ? 'min-h-25 sm:min-h-9' : 'min-h-41 sm:min-h-19'}>
         <Swap step={step}>
           {step === 'ready' && (
-            <Step title={main.title} about={main.about}>
-              <FormError title="We couldn’t add a passkey" error={error} />
-              <div className="grid grid-cols-1 gap-3">
-                <Button onClick={() => void add(main)} className="w-full">
+            <div className="grid grid-cols-1 gap-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Button onClick={() => void add(main)} className="sm:order-last">
                   {main.action}
                 </Button>
-                {main !== elsewhere && (
-                  <Button outline onClick={() => void add(elsewhere)} className="w-full">
-                    <DevicePhoneMobileIcon data-slot="icon" />
-                    {onPhone ? 'Use another device' : elsewhere.action}
-                  </Button>
-                )}
+                <Button outline onClick={onLeave}>
+                  {asked ? 'Cancel' : 'Not now'}
+                </Button>
               </div>
-              <TextButton onClick={onLeave} className="justify-self-center">
-                {asked ? 'Cancel' : 'Not now'}
-              </TextButton>
-            </Step>
+              {main !== elsewhere && (
+                <TextButton onClick={() => void add(elsewhere)} className="justify-self-center">
+                  {onPhone ? 'Use another device' : elsewhere.action}
+                </TextButton>
+              )}
+            </div>
           )}
           {step === 'waiting' && (
-            <Step {...way.prompt} focus>
-              <Button outline onClick={cancel} disabled={state === 'saving'} className="w-full">
-                Cancel
-              </Button>
-            </Step>
+            <Button outline onClick={cancel} disabled={state === 'saving'} className="w-full">
+              Cancel
+            </Button>
           )}
           {step === 'done' && (
-            <Step title="Passkey added" about={nextTime(added)} focus>
-              <Button onClick={onLeave} className="w-full">
-                {asked ? 'Back to your account' : 'Continue'}
-              </Button>
-            </Step>
+            <Button onClick={onLeave} className="w-full">
+              {asked ? 'Back to your account' : 'Continue'}
+            </Button>
           )}
         </Swap>
       </div>
@@ -242,29 +266,16 @@ function nextTime(passkey: Passkey | undefined): string {
   return `${saved}Next time, choose “Sign in with ${usedPasskeyName() ?? 'a passkey'}”.`
 }
 
-function Step({
-  title,
-  about,
-  focus = false,
-  children,
-}: {
-  title: string
-  about: string
-  focus?: boolean
-  children: React.ReactNode
-}) {
+function Words({ title, about, focus = false }: { title: string; about: string; focus?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   // The button they pressed to get here is gone. This also has screen readers say what's next.
   useEffect(() => {
     if (focus) ref.current?.focus()
   }, [focus])
   return (
-    <div className="grid grid-cols-1 gap-6">
-      <div ref={ref} tabIndex={-1} className="mb-2 space-y-2 text-center outline-hidden">
-        <Heading className="text-balance">{title}</Heading>
-        <Text className="text-balance whitespace-pre-line">{about}</Text>
-      </div>
-      {children}
+    <div ref={ref} tabIndex={-1} className="space-y-2 text-center outline-hidden">
+      <Heading className="text-balance">{title}</Heading>
+      <Text className="text-balance whitespace-pre-line">{about}</Text>
     </div>
   )
 }

@@ -24,6 +24,7 @@
 
   --animate-appear: appear 150ms 250ms backwards;
   --animate-scan: scan 1.8s cubic-bezier(0.77, 0, 0.175, 1) infinite;
+  --animate-orbit: orbit 1.2s linear infinite;
   --animate-caret-blink: caret-blink 1.1s step-end infinite;
 
   @keyframes appear {
@@ -45,6 +46,15 @@
     to {
       clip-path: inset(0);
       opacity: 0;
+    }
+  }
+
+  @keyframes orbit {
+    from {
+      rotate: -90deg;
+    }
+    to {
+      rotate: 270deg;
     }
   }
 
