@@ -1,0 +1,266 @@
+import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import App from '@/App'
+import { AccessService, AccessSource } from '@/gen/wisconsinauv/auth/v1/access_pb'
+import { AppService } from '@/gen/wisconsinauv/auth/v1/app_pb'
+import { AuditService } from '@/gen/wisconsinauv/auth/v1/audit_pb'
+import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
+import { GroupService } from '@/gen/wisconsinauv/auth/v1/group_pb'
+import { InviteService } from '@/gen/wisconsinauv/auth/v1/invite_pb'
+import { SessionService } from '@/gen/wisconsinauv/auth/v1/session_pb'
+import { UserService } from '@/gen/wisconsinauv/auth/v1/user_pb'
+import { queryClient } from '@/lib/queryClient'
+import { router } from '@/router'
+
+vi.mock('@/lib/leave', () => ({ leaveTo: vi.fn() }))
+
+const ada = { id: 'ada', name: 'Ada Lovelace', username: 'ada', email: 'ada@wisc.edu' }
+const grace = { id: 'grace', name: 'Grace Hopper', username: 'grace', email: 'grace@wisc.edu' }
+const krill = { id: 'krill', name: 'Krill' }
+const leads = { id: 'leads', name: 'Leads' }
+const software = { id: 'software', name: 'Software' }
+
+const labeler = { key: 'labeler', label: 'Labeler' }
+const admin = { key: 'admin', label: 'Admin' }
+const viewer = { key: 'viewer', label: 'Viewer', removed: true }
+
+const SECRET = 'the-client-secret'
+
+function setup({
+  graceAccess = {
+    allowed: true,
+    roles: [admin],
+    source: AccessSource.GROUPS,
+    groups: [{ group: leads, roleKey: 'admin' }],
+  },
+  grantRole = admin,
+  ownAdminError = false,
+}: {
+  graceAccess?: object
+  grantRole?: { key: string; label: string; removed?: boolean }
+  ownAdminError?: boolean
+} = {}) {
+  const calls = {
+    setUserAccess: vi.fn(),
+    setGroupAccess: vi.fn(),
+    createInvite: vi.fn(),
+    setAppRoles: vi.fn(),
+  }
+  const app = { ...krill, url: 'https://krill.test/' }
+  const transport = createRouterTransport(({ service }) => {
+    service(AuthService, {
+      getSession: () => ({
+        user: { ...ada, admin: true, emailVerified: true },
+        authUrl: 'https://auth.test',
+        idUrl: window.location.origin,
+      }),
+    })
+    service(UserService, { listUsers: () => ({ users: [{ ...ada, admin: true }, grace] }) })
+    service(SessionService, { listSessions: () => ({}) })
+    service(AuditService, { listAuditLog: () => ({}) })
+    service(GroupService, {
+      listGroups: () => ({ groups: [{ group: leads }, { group: software }] }),
+    })
+    service(InviteService, {
+      listInvites: () => ({}),
+      createInvite: (req) => {
+        calls.createInvite(req.groupIds)
+        return { url: 'https://auth.test/register?invite=1' }
+      },
+    })
+    service(AppService, {
+      listApps: () => ({ apps: [{ app }] }),
+      getApp: () => ({
+        app,
+        settings: { name: 'Krill' },
+        issuer: 'https://auth.test',
+        roles: [labeler, admin, viewer],
+        groups: [{ group: leads, role: grantRole }],
+      }),
+      createApp: () => ({ app, issuer: 'https://auth.test', clientSecret: SECRET }),
+      setAppRoles: (req) => {
+        calls.setAppRoles(req.roles.map((r) => r.key))
+        return {}
+      },
+    })
+    service(AccessService, {
+      listUserAccess: () => ({ apps: [{ app, access: graceAccess }], groups: [leads] }),
+      listAppAccess: () => ({
+        users: [{ user: grace, email: grace.email, access: graceAccess }],
+      }),
+      setUserAccess: ({ userId, appId, own }) => {
+        if (ownAdminError) {
+          throw new ConnectError(
+            'you can’t remove your own admin role; ask another admin',
+            Code.FailedPrecondition,
+          )
+        }
+        calls.setUserAccess({
+          userId,
+          appId,
+          own: own && { allowed: own.allowed, roleKeys: own.roleKeys },
+        })
+        return {}
+      },
+      setGroupAccess: ({ groupId, appId, allowed, roleKey }) => {
+        calls.setGroupAccess({ groupId, appId, allowed, roleKey })
+        return {}
+      },
+    })
+  })
+  render(<App transport={transport} />)
+  return calls
+}
+
+const click = (role: string, name: string | RegExp) =>
+  fireEvent.click(screen.getByRole(role, { name }))
+const choose = (name: string, value: string) =>
+  fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } })
+const optionNames = (name: string) =>
+  within(screen.getByRole('combobox', { name }))
+    .getAllByRole('option')
+    .map((o) => o.textContent)
+
+describe('admin', () => {
+  afterEach(async () => {
+    cleanup()
+    queryClient.clear()
+    await router.navigate('/')
+  })
+
+  it('shows a new app’s secret once and keeps it nowhere else', async () => {
+    await router.navigate('/admin/apps')
+    setup()
+    fireEvent.click(await screen.findByRole('button', { name: 'New app' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Krill' },
+    })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Sign-in return addresses' }), {
+      target: { value: 'https://krill.test/callback' },
+    })
+    click('button', 'Create app')
+
+    expect(await screen.findByRole('textbox', { name: 'Client secret' })).toHaveValue(SECRET)
+    expect(screen.getByRole('textbox', { name: 'Issuer' })).toHaveValue('https://auth.test')
+    expect(screen.getByRole('textbox', { name: 'Client ID' })).toHaveValue('krill')
+    expect(screen.getByRole('textbox', { name: 'Sign-in return address' })).toHaveValue(
+      'https://krill.test/callback',
+    )
+    expect(screen.getByRole('button', { name: 'Copy client secret' })).toBeInTheDocument()
+
+    // Closing it by accident would lose the secret.
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    expect(screen.getByRole('textbox', { name: 'Client secret' })).toBeInTheDocument()
+
+    click('button', 'Done')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(document.body.innerHTML).not.toContain(SECRET)
+    expect(JSON.stringify(router.state.location)).not.toContain(SECRET)
+    const kept = [
+      ...queryClient.getQueryCache().getAll(),
+      ...queryClient.getMutationCache().getAll(),
+    ].map((entry) => JSON.stringify(entry.state))
+    expect(kept.join()).not.toContain(SECRET)
+  })
+
+  it('gives one person specific roles, but not one the app removed', async () => {
+    await router.navigate('/admin/users/grace')
+    const { setUserAccess } = setup()
+    expect(await screen.findByText('from Leads')).toBeInTheDocument()
+    click('button', 'Change access to Krill')
+    expect(await screen.findByText('This gives them: Admin, from Leads.')).toBeInTheDocument()
+
+    choose('Access', 'roles')
+    expect(screen.getByRole('checkbox', { name: 'Admin' })).toBeChecked()
+    expect(screen.queryByRole('checkbox', { name: /Viewer/ })).not.toBeInTheDocument()
+    click('checkbox', 'Labeler')
+    click('checkbox', 'Admin')
+    click('button', 'Save')
+    await waitFor(() =>
+      expect(setUserAccess).toHaveBeenCalledWith({
+        userId: 'grace',
+        appId: 'krill',
+        own: { allowed: true, roleKeys: ['labeler'] },
+      }),
+    )
+  })
+
+  it.each([
+    ['none', { allowed: false, roleKeys: [] }],
+    ['inherit', undefined],
+  ])('saves the choice %s for one person', async (choice, own) => {
+    await router.navigate('/admin/apps/krill')
+    const { setUserAccess } = setup({
+      graceAccess: { allowed: true, roles: [viewer], source: AccessSource.OWN },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Change access for Grace Hopper' }))
+    // Someone who has a removed role keeps it until it's taken away.
+    expect(await screen.findByRole('checkbox', { name: /Viewer/ })).toBeChecked()
+    choose('Access', choice)
+    click('button', 'Save')
+    await waitFor(() =>
+      expect(setUserAccess).toHaveBeenCalledWith({ userId: 'grace', appId: 'krill', own }),
+    )
+  })
+
+  it('says why your own admin role can’t be removed', async () => {
+    await router.navigate('/admin/users/ada')
+    setup({ ownAdminError: true })
+    fireEvent.click(await screen.findByRole('button', { name: 'Change access to Krill' }))
+    await screen.findByRole('combobox', { name: 'Access' })
+    choose('Access', 'none')
+    click('button', 'Save')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'You can’t remove your own admin role; ask another admin',
+    )
+  })
+
+  it('gives a group a role, but not one the app removed', async () => {
+    await router.navigate('/admin/apps/krill')
+    const { setGroupAccess } = setup()
+    const add = await screen.findByRole('button', { name: 'Add group' })
+    await waitFor(() => expect(add).toBeEnabled())
+    fireEvent.click(add)
+    await screen.findByRole('combobox', { name: 'Role' })
+    expect(optionNames('Group')).toEqual(['Choose one', 'Software'])
+    expect(optionNames('Role')).toEqual(['No role', 'Labeler', 'Admin'])
+    choose('Group', 'software')
+    choose('Role', 'labeler')
+    click('button', 'Add')
+    await waitFor(() =>
+      expect(setGroupAccess).toHaveBeenCalledWith({
+        groupId: 'software',
+        appId: 'krill',
+        allowed: true,
+        roleKey: 'labeler',
+      }),
+    )
+  })
+
+  it('keeps a removed role on a group that has it', async () => {
+    await router.navigate('/admin/apps/krill')
+    setup({ grantRole: viewer })
+    fireEvent.click(await screen.findByRole('button', { name: 'Change Leads' }))
+    expect(await screen.findByRole('combobox', { name: 'Role' })).toHaveValue('viewer')
+    expect(optionNames('Role')).toContain('Viewer (removed)')
+  })
+
+  it('saves typed-in roles in their new order', async () => {
+    await router.navigate('/admin/apps/krill?tab=roles')
+    const { setAppRoles } = setup()
+    fireEvent.click(await screen.findByRole('button', { name: 'Move Labeler down' }))
+    expect(screen.getByRole('button', { name: 'Move Labeler up' })).toHaveFocus()
+    click('button', 'Save roles')
+    await waitFor(() => expect(setAppRoles).toHaveBeenCalledWith(['admin', 'labeler']))
+  })
+
+  it('invites people into groups', async () => {
+    await router.navigate('/admin/invites')
+    const { createInvite } = setup()
+    fireEvent.click(await screen.findByRole('button', { name: 'New invite' }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Leads' }))
+    click('button', 'Create link')
+    await waitFor(() => expect(createInvite).toHaveBeenCalledWith(['leads']))
+  })
+})

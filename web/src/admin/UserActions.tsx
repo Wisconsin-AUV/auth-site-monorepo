@@ -30,7 +30,7 @@ import { useSession } from '@/lib/auth'
 import { flash } from '@/lib/flash'
 import { plural } from '@/lib/format'
 import { usePasswordCheck } from '@/lib/password'
-import { invalidateService } from '@/lib/queryClient'
+import { invalidateService, refreshAccess } from '@/lib/queryClient'
 
 function PasswordDialog({ user, onClose }: { user: User | null; onClose: () => void }) {
   const [password, setPassword] = useState('')
@@ -87,7 +87,7 @@ function PasswordDialog({ user, onClose }: { user: User | null; onClose: () => v
 }
 
 function refresh() {
-  return Promise.all([invalidateService(UserService), invalidateService(SessionService)])
+  return Promise.all([refreshAccess(), invalidateService(SessionService)])
 }
 
 // UserActions is the menu of things an admin can do to another account.

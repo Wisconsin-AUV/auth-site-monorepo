@@ -5,7 +5,9 @@ import {
   Cog6ToothIcon,
   ComputerDesktopIcon,
   EnvelopeIcon,
+  Squares2X2Icon,
   TicketIcon,
+  UserGroupIcon,
   UsersIcon,
 } from '@heroicons/react/20/solid'
 import { Navigate, Outlet, useLocation } from 'react-router'
@@ -34,6 +36,13 @@ const sections = [
       { label: 'Invites', to: '/admin/invites', icon: TicketIcon },
       { label: 'Sessions', to: '/admin/sessions', icon: ComputerDesktopIcon },
       { label: 'Audit log', to: '/admin/audit', icon: ClipboardDocumentListIcon },
+    ],
+  },
+  {
+    heading: 'Access',
+    items: [
+      { label: 'Apps', to: '/admin/apps', icon: Squares2X2Icon },
+      { label: 'Groups', to: '/admin/groups', icon: UserGroupIcon },
     ],
   },
   {
@@ -72,7 +81,7 @@ export function AdminLayout() {
           <SidebarHeader>
             <SidebarItem to="/">
               <ArrowLeftIcon data-slot="icon" />
-              <SidebarLabel>Back to your account</SidebarLabel>
+              <SidebarLabel>Back to your apps</SidebarLabel>
             </SidebarItem>
           </SidebarHeader>
           <SidebarBody>

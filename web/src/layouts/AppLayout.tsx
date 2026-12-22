@@ -2,9 +2,10 @@ import { useMutation } from '@connectrpc/connect-query'
 import {
   ArrowRightStartOnRectangleIcon,
   ShieldCheckIcon,
+  Squares2X2Icon,
   UserCircleIcon,
 } from '@heroicons/react/20/solid'
-import { Outlet, useNavigate } from 'react-router'
+import { Outlet } from 'react-router'
 import { Avatar } from '@/components/ui/Avatar'
 import {
   Dropdown,
@@ -27,16 +28,17 @@ import ProgressBar from '@/components/ui/ProgressBar'
 import { StackedLayout } from '@/components/ui/StackedLayout'
 import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
 import type { User } from '@/gen/wisconsinauv/auth/v1/user_pb'
-import { useUser } from '@/lib/auth'
+import { useSession, useUser } from '@/lib/auth'
 import { flash } from '@/lib/flash'
+import { leaveTo } from '@/lib/leave'
 import { queryClient } from '@/lib/queryClient'
 
 export function UserMenu({ user, anchor }: { user: User; anchor: 'bottom end' | 'top start' }) {
-  const navigate = useNavigate()
+  const authUrl = useSession().data?.authUrl ?? ''
   const logout = useMutation(AuthService.method.logout, {
     onSuccess: () => {
       queryClient.clear()
-      navigate('/login', { state: { signedOut: true } })
+      leaveTo(`${authUrl}/signed-out`)
     },
     onError: (err) => flash.error('Could not sign out', err),
   })
@@ -48,6 +50,10 @@ export function UserMenu({ user, anchor }: { user: User; anchor: 'bottom end' | 
         <div className="text-xs/5 text-zinc-500 dark:text-zinc-400">@{user.username}</div>
       </DropdownHeader>
       <DropdownDivider />
+      <DropdownItem to="/">
+        <Squares2X2Icon data-slot="icon" />
+        <DropdownLabel>Your apps</DropdownLabel>
+      </DropdownItem>
       <DropdownItem to="/account">
         <UserCircleIcon data-slot="icon" />
         <DropdownLabel>Account</DropdownLabel>

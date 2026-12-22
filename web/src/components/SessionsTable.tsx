@@ -1,6 +1,6 @@
-import { timestampDate, type Timestamp } from '@bufbuild/protobuf/wkt'
 import { ComputerDesktopIcon, DevicePhoneMobileIcon } from '@heroicons/react/20/solid'
 import { Link } from 'react-router'
+import { When } from '@/components/When'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -13,16 +13,7 @@ import {
   TableRow,
 } from '@/components/ui/Table'
 import type { Session } from '@/gen/wisconsinauv/auth/v1/session_pb'
-import { formatRelative } from '@/lib/format'
 import { isActive } from '@/lib/sessions'
-
-const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-
-function When({ at }: { at?: Timestamp }) {
-  if (!at) return null
-  const date = timestampDate(at)
-  return <span title={fullDate.format(date)}>{formatRelative(date)}</span>
-}
 
 function DeviceIcon({ device }: { device: string }) {
   const Icon = /iOS|Android/.test(device) ? DevicePhoneMobileIcon : ComputerDesktopIcon

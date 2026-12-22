@@ -1,16 +1,13 @@
-import { useMutation, useQuery } from '@connectrpc/connect-query'
+import { useQuery } from '@connectrpc/connect-query'
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { MagnifyingGlassIcon } from '@heroicons/react/20/solid'
 import { useDeferredValue, useState } from 'react'
-import { Link } from 'react-router'
-import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { QueryError } from '@/components/ui/Callout'
 import { Heading } from '@/components/ui/Heading'
 import { Input, InputGroup } from '@/components/ui/Input'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
-import { Switch } from '@/components/ui/Switch'
 import {
   Table,
   TableBody,
@@ -21,9 +18,8 @@ import {
 } from '@/components/ui/Table'
 import { UserService, type User } from '@/gen/wisconsinauv/auth/v1/user_pb'
 import { useSession, useUser } from '@/lib/auth'
-import { flash } from '@/lib/flash'
 import { formatRelative } from '@/lib/format'
-import { invalidateService } from '@/lib/queryClient'
+import { PersonLink } from './Cells'
 import { UserActions } from './UserActions'
 
 export function UserBadges({ user, self }: { user: User; self: boolean }) {
@@ -32,25 +28,10 @@ export function UserBadges({ user, self }: { user: User; self: boolean }) {
   return (
     <>
       {self && <Badge color="sky">You</Badge>}
+      {user.admin && <Badge color="indigo">Admin</Badge>}
       {user.disabled && <Badge color="red">Deactivated</Badge>}
       {verifying && !user.emailVerified && <Badge color="amber">Unverified</Badge>}
     </>
-  )
-}
-
-export function AdminSwitch({ user, self }: { user: User; self: boolean }) {
-  const update = useMutation(UserService.method.updateUser, {
-    onSuccess: () => invalidateService(UserService),
-    onError: (err) => flash.error('Could not update user', err),
-  })
-  return (
-    <Switch
-      aria-label={`Admin access for ${user.name}`}
-      checked={user.admin}
-      disabled={self || update.isPending}
-      title={self ? 'Another admin has to remove your access' : undefined}
-      onChange={(admin) => update.mutate({ id: user.id, admin })}
-    />
   )
 }
 
@@ -98,7 +79,6 @@ export function UsersPage() {
             <TableRow>
               <TableHeader>User</TableHeader>
               <TableHeader>Username</TableHeader>
-              <TableHeader>Admin</TableHeader>
               <TableHeader>Sign-in</TableHeader>
               <TableHeader className="text-right">Last sign-in</TableHeader>
               <TableHeader className="relative w-0">
@@ -112,21 +92,15 @@ export function UsersPage() {
               return (
                 <TableRow key={u.id}>
                   <TableCell>
-                    <Link to={`/admin/users/${u.id}`} className="group flex items-center gap-3">
-                      <Avatar seed={u.id} className={u.disabled ? 'size-8 grayscale' : 'size-8'} />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 font-medium text-zinc-950 group-hover:underline dark:text-white">
-                          {u.name}
-                          <UserBadges user={u} self={self} />
-                        </div>
-                        <div className="truncate text-zinc-500 dark:text-zinc-400">{u.email}</div>
-                      </div>
-                    </Link>
+                    <PersonLink
+                      id={u.id}
+                      name={u.name}
+                      email={u.email}
+                      disabled={u.disabled}
+                      badges={<UserBadges user={u} self={self} />}
+                    />
                   </TableCell>
                   <TableCell className="text-zinc-500 dark:text-zinc-400">@{u.username}</TableCell>
-                  <TableCell>
-                    <AdminSwitch user={u} self={self} />
-                  </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1.5">
                       {u.hasPassword && <Badge>Password</Badge>}

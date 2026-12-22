@@ -2,6 +2,7 @@ import { timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AppService } from '@/gen/wisconsinauv/auth/v1/app_pb'
 import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
 import { DatabaseService } from '@/gen/wisconsinauv/auth/v1/database_pb'
 import { InviteService } from '@/gen/wisconsinauv/auth/v1/invite_pb'
@@ -17,15 +18,25 @@ vi.mock('@/lib/leave', () => ({ leaveTo: vi.fn() }))
 const ada = { id: '1', name: 'Ada Lovelace', username: 'ada', email: 'ada@wisc.edu' }
 const grace = { id: '2', name: 'Grace Hopper', username: 'grace', email: 'grace@wisc.edu' }
 
+const here = window.location.origin
+const elsewhere = 'https://elsewhere.test'
+
 function transport({
+  site = 'id',
   signedIn = false,
   admin = false,
   emailVerified = true,
   signupEnabled = true,
-  inviteAdmin = false,
   backupHour = -1,
   listUsers = vi.fn(),
-  updateUser = vi.fn(),
+}: {
+  site?: 'auth' | 'id'
+  signedIn?: boolean
+  admin?: boolean
+  emailVerified?: boolean
+  signupEnabled?: boolean
+  backupHour?: number
+  listUsers?: () => void
 } = {}) {
   let signedInAt = timestampFromMs(1000)
   return createRouterTransport(({ service }) => {
@@ -36,7 +47,14 @@ function transport({
         signupEnabled,
         emailVerificationRequired: true,
         emailCodesEnabled: true,
+        teamName: 'Wisconsin AUV',
+        authUrl: site === 'auth' ? here : elsewhere,
+        idUrl: site === 'id' ? here : elsewhere,
       }),
+      getWaitingApp: (req) => {
+        if (req.requestId !== '1') throw new ConnectError('not found', Code.NotFound)
+        return { app: { id: 'krill', name: 'Krill' } }
+      },
       sendVerificationCode: () => ({}),
       requestSignInCode: () => ({}),
       signInWithCode: (req) => {
@@ -58,19 +76,26 @@ function transport({
         throw new ConnectError('incorrect username or password', Code.Unauthenticated)
       },
     })
+    service(AppService, {
+      listMyApps: () => ({
+        apps: [
+          {
+            app: { id: 'krill', name: 'Krill', url: 'https://krill.test/' },
+            roles: [{ key: 'labeler', label: 'Labeler' }],
+          },
+          { app: { id: 'sim', name: 'Sim' } },
+        ],
+      }),
+    })
     service(SessionService, { listMySessions: () => ({ sessions: [] }) })
     service(UserService, {
       listUsers: () => {
         listUsers()
         return { users: [{ ...ada, admin: true }, grace] }
       },
-      updateUser: (req) => {
-        updateUser({ id: req.id, admin: req.admin, disabled: req.disabled })
-        return {}
-      },
     })
     service(InviteService, {
-      checkInvite: (req) => ({ valid: req.token === 'good', admin: inviteAdmin }),
+      checkInvite: (req) => ({ valid: req.token === 'good' }),
     })
     service(DatabaseService, {
       getDatabase: () => ({ serverVersion: '17.2' }),
@@ -90,38 +115,77 @@ describe('App', () => {
     await router.navigate('/')
   })
 
-  it('sends signed-out users to the login page', async () => {
+  it.each([
+    ['/', '/sign-in'],
+    ['/admin/invites?tab=emails', '/sign-in?next=%2Fadmin%2Finvites%3Ftab%3Demails'],
+  ])('sends signed-out people at %s to sign in', async (path, to) => {
+    await router.navigate(path)
     render(<App transport={transport()} />)
-    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/login')
-    expect(router.state.location.search).toBe('')
+    await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(to))
+    expect(leaveTo).toHaveBeenCalledOnce()
   })
 
-  it('remembers the page a signed-out user asked for', async () => {
-    await router.navigate('/admin/invites?tab=emails')
-    render(<App transport={transport()} />)
-    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/login')
-    expect(new URLSearchParams(router.state.location.search).get('next')).toBe(
-      '/admin/invites?tab=emails',
-    )
+  it('sends an account with an unverified email to sign in, which verifies it', async () => {
+    await router.navigate('/admin/users')
+    render(<App transport={transport({ signedIn: true, admin: true, emailVerified: false })} />)
+    await waitFor(() => expect(leaveTo).toHaveBeenCalledWith('/sign-in?next=%2Fadmin%2Fusers'))
+    expect(screen.queryByRole('heading', { name: 'Users' })).not.toBeInTheDocument()
   })
 
-  it('sends a signed-in user on to the page in next', async () => {
-    await router.navigate('/login?next=%2Fadmin%2Fusers')
-    render(<App transport={transport({ signedIn: true, admin: true })} />)
-    expect(await screen.findByRole('heading', { name: 'Users' })).toBeInTheDocument()
+  it.each([
+    ['auth', '/'],
+    ['auth', '/account'],
+    ['auth', '/admin/invites?tab=emails'],
+    ['id', '/login?next=%2Fauthorize%2Fcontinue%3Frequest%3D1'],
+    ['id', '/register?invite=good'],
+    ['id', '/signed-out'],
+    ['id', '/verify'],
+    ['id', '/no-access'],
+  ] as const)('on %s, moves %s to the other site', async (site, path) => {
+    await router.navigate(path)
+    render(<App transport={transport({ site, signedIn: true })} />)
+    await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(elsewhere + path))
+    expect(leaveTo).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument()
   })
 
-  it('opens the account page, without admin links, for a non-admin', async () => {
+  it.each([
+    ['/login', '/'],
+    ['/login?next=%2Fadmin%2Fusers', '/admin/users'],
+    ['/login?next=%2F%2Fevil.example', '/'],
+  ])('sends someone signed in at %s on to id', async (path, to) => {
+    await router.navigate(path)
+    render(<App transport={transport({ site: 'auth', signedIn: true })} />)
+    await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(elsewhere + to))
+  })
+
+  it('shows the apps someone can use, without admin links for a non-admin', async () => {
     render(<App transport={transport({ signedIn: true })} />)
-    expect(await screen.findByRole('heading', { name: 'Account' })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/account')
+    const krill = await screen.findByRole('link', { name: /Krill/ })
+    expect(krill).toHaveAttribute('href', 'https://krill.test/')
+    expect(krill).toHaveTextContent('Labeler')
+    expect(screen.getByText('Sim')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Sim' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Account menu' }))
-    expect(await screen.findByRole('menuitem', { name: 'Sign out' })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: 'Account' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Admin' })).not.toBeInTheDocument()
+  })
+
+  it('signs out of id and lands on the auth site', async () => {
+    render(<App transport={transport({ signedIn: true })} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Account menu' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }))
+    await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(`${elsewhere}/signed-out`))
+    expect(leaveTo).toHaveBeenCalledOnce()
+  })
+
+  it('says someone is signed out', async () => {
+    await router.navigate('/signed-out')
+    render(<App transport={transport({ site: 'auth' })} />)
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('You’re signed out')
   })
 
   it.each(['/admin', '/admin/users', '/admin/settings'])(
@@ -130,8 +194,8 @@ describe('App', () => {
       const listUsers = vi.fn()
       await router.navigate(path)
       render(<App transport={transport({ signedIn: true, listUsers })} />)
-      expect(await screen.findByRole('heading', { name: 'Account' })).toBeInTheDocument()
-      expect(router.state.location.pathname).toBe('/account')
+      expect(await screen.findByRole('heading', { name: 'Your apps' })).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/')
       expect(listUsers).not.toHaveBeenCalled()
     },
   )
@@ -141,20 +205,8 @@ describe('App', () => {
     render(<App transport={transport({ signedIn: true, admin: true })} />)
     expect(await screen.findByRole('heading', { name: 'Users' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/admin/users')
-  })
-
-  it('makes another user an admin, but never changes your own access', async () => {
-    const updateUser = vi.fn()
-    await router.navigate('/admin/users')
-    render(<App transport={transport({ signedIn: true, admin: true, updateUser })} />)
-    const other = await screen.findByRole('switch', { name: 'Admin access for Grace Hopper' })
-    expect(other).not.toBeChecked()
-    expect(screen.getByRole('switch', { name: 'Admin access for Ada Lovelace' })).toBeDisabled()
-
-    fireEvent.click(other)
-    await waitFor(() =>
-      expect(updateUser).toHaveBeenCalledWith({ id: '2', admin: true, disabled: undefined }),
-    )
+    expect(await screen.findByRole('link', { name: /Ada Lovelace.*Admin/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Grace Hopper.*Admin/ })).not.toBeInTheDocument()
   })
 
   it('says why backups are off, and only warns when they were scheduled', async () => {
@@ -172,16 +224,15 @@ describe('App', () => {
 
   it('opens sign-up with an invite while sign-up is closed', async () => {
     await router.navigate('/register?invite=good')
-    render(<App transport={transport({ signupEnabled: false, inviteAdmin: true })} />)
+    render(<App transport={transport({ site: 'auth', signupEnabled: false })} />)
     expect(
       await screen.findByRole('heading', { name: 'Create your Wisconsin AUV account' }),
     ).toBeInTheDocument()
-    expect(screen.getByText('admin')).toBeInTheDocument()
   })
 
   it('turns away an invite that no longer works', async () => {
     await router.navigate('/register?invite=old')
-    render(<App transport={transport()} />)
+    render(<App transport={transport({ site: 'auth' })} />)
     expect(
       await screen.findByRole('heading', { name: 'This invite has expired' }),
     ).toBeInTheDocument()
@@ -189,15 +240,15 @@ describe('App', () => {
   })
 
   it('keeps unverified accounts on the verify page', async () => {
-    await router.navigate('/admin/users')
-    render(<App transport={transport({ signedIn: true, admin: true, emailVerified: false })} />)
+    await router.navigate('/verify')
+    render(<App transport={transport({ site: 'auth', signedIn: true, emailVerified: false })} />)
     expect(await screen.findByRole('heading', { name: 'Verify your email' })).toBeInTheDocument()
     expect(screen.getByText('ada@wisc.edu')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Users' })).not.toBeInTheDocument()
   })
 
   it('signs in with an emailed code', async () => {
-    render(<App transport={transport()} />)
+    await router.navigate('/login')
+    render(<App transport={transport({ site: 'auth' })} />)
     fireEvent.change(await screen.findByRole('textbox', { name: 'Username or email' }), {
       target: { value: 'ada' },
     })
@@ -213,7 +264,8 @@ describe('App', () => {
   })
 
   it('asks for the password after the username and shows a wrong password', async () => {
-    render(<App transport={transport()} />)
+    await router.navigate('/login')
+    render(<App transport={transport({ site: 'auth' })} />)
     const login = await screen.findByRole('textbox', { name: 'Username or email' })
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
 
@@ -242,7 +294,7 @@ describe('App', () => {
 
   it('fills in the email from an app, then goes back to it', async () => {
     await router.navigate(toLogin('&login=ada%40wisc.edu'))
-    render(<App transport={transport()} />)
+    render(<App transport={transport({ site: 'auth' })} />)
     expect(await screen.findByRole('textbox', { name: 'Username or email' })).toHaveValue(
       'ada@wisc.edu',
     )
@@ -252,7 +304,7 @@ describe('App', () => {
 
   it('asks someone signed in to sign in again when an app wants that', async () => {
     await router.navigate(toLogin('&login=ada&again=1'))
-    render(<App transport={transport({ signedIn: true })} />)
+    render(<App transport={transport({ site: 'auth', signedIn: true })} />)
     expect(await screen.findByText('Sign in again to continue')).toBeInTheDocument()
     expect(leaveTo).not.toHaveBeenCalled()
     await signIn()
@@ -261,7 +313,7 @@ describe('App', () => {
 
   it('keeps the app waiting while someone signs up instead', async () => {
     await router.navigate(toLogin())
-    render(<App transport={transport()} />)
+    render(<App transport={transport({ site: 'auth' })} />)
     fireEvent.click(await screen.findByRole('link', { name: 'Sign up' }))
     await screen.findByRole('heading', { name: 'Create your Wisconsin AUV account' })
     expect(new URLSearchParams(router.state.location.search).get('next')).toBe(waiting)
@@ -269,20 +321,86 @@ describe('App', () => {
 
   it('asks before signing out for an app', async () => {
     await router.navigate('/sign-out')
-    render(<App transport={transport({ signedIn: true })} />)
+    render(<App transport={transport({ site: 'auth', signedIn: true })} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('You’re signed out')
   })
 
+  it('says which app and account have no access, and offers another account', async () => {
+    await router.navigate(`/no-access?next=${encodeURIComponent(waiting)}`)
+    render(<App transport={transport({ site: 'auth', signedIn: true })} />)
+    expect(
+      await screen.findByRole('heading', { name: 'You don’t have access to Krill' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('ada@wisc.edu')).toBeInTheDocument()
+    expect(screen.getByText(/ask an admin of Wisconsin AUV/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'See your apps' })).toHaveAttribute(
+      'href',
+      `${elsewhere}/`,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(leaveTo).toHaveBeenCalledWith(waiting)
+
+    fireEvent.click(screen.getByRole('link', { name: 'Use another account' }))
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(router.state.location.search).toBe(`?next=${encodeURIComponent(waiting)}&again=1`)
+  })
+
   it.each([
-    ['/error?reason=expired', 'Your sign-in timed out', 'Go to your account', '/account'],
-    ['/error?reason=app', 'We couldn’t sign you in to that app', 'Go to your account', '/account'],
-    ['/error?reason=sign-out', 'We couldn’t sign you out', 'Sign out here', '/sign-out'],
-    ['/error', 'We couldn’t finish what the app asked for', 'Go to your account', '/account'],
-  ])('explains %s and gives a way out', async (path, heading, link, to) => {
+    ['/authorize/continue?request=2', true],
+    ['https://evil.example/authorize/continue?request=1', false],
+  ])('doesn’t name an app for %s', async (next, canRetry) => {
+    await router.navigate(`/no-access?next=${encodeURIComponent(next)}`)
+    render(<App transport={transport({ site: 'auth', signedIn: true })} />)
+    expect(
+      await screen.findByRole('heading', { name: 'You don’t have access to this app' }),
+    ).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: 'Try again' })).toHaveLength(canRetry ? 1 : 0)
+  })
+
+  const id = elsewhere
+  it.each([
+    [
+      'auth',
+      '/error?reason=expired',
+      'Your sign-in timed out',
+      'Go to your account',
+      id + '/account',
+    ],
+    [
+      'auth',
+      '/error?reason=app',
+      'We couldn’t sign you in to that app',
+      'Go to your account',
+      id + '/account',
+    ],
+    [
+      'auth',
+      '/error?reason=sign-out',
+      'We couldn’t sign you out',
+      'Sign out here',
+      here + '/sign-out',
+    ],
+    [
+      'auth',
+      '/error',
+      'We couldn’t finish what the app asked for',
+      'Go to your account',
+      id + '/account',
+    ],
+    [
+      'id',
+      '/error',
+      'We couldn’t finish what the app asked for',
+      'Go to your account',
+      here + '/account',
+    ],
+    ['id', '/error?reason=sign-in', 'We couldn’t sign you in', 'Try again', here + '/sign-in'],
+  ] as const)('on %s, explains %s and gives a way out', async (site, path, heading, link, to) => {
     await router.navigate(path)
-    render(<App transport={transport({ signedIn: true })} />)
+    render(<App transport={transport({ site, signedIn: true })} />)
     expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: link })).toHaveAttribute('href', to)
   })

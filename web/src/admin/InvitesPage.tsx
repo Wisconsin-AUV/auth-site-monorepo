@@ -1,14 +1,15 @@
-import { timestampDate, type Timestamp } from '@bufbuild/protobuf/wkt'
 import { useMutation, useQuery } from '@connectrpc/connect-query'
-import { CheckIcon, ClipboardIcon, PlusIcon } from '@heroicons/react/20/solid'
+import { PlusIcon } from '@heroicons/react/20/solid'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { CheckList } from '@/components/CheckList'
+import { CopyButton } from '@/components/CopyButton'
 import { SegmentedTabs } from '@/components/SegmentedTabs'
+import { When } from '@/components/When'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge, type BadgeColor } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { FormError, QueryError } from '@/components/ui/Callout'
-import { Checkbox, CheckboxField } from '@/components/ui/Checkbox'
 import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog'
 import { Description, Field, FieldGroup, Label } from '@/components/ui/Fieldset'
 import { Heading } from '@/components/ui/Heading'
@@ -25,6 +26,7 @@ import {
   TableRow,
 } from '@/components/ui/Table'
 import { Textarea } from '@/components/ui/Textarea'
+import { GroupService } from '@/gen/wisconsinauv/auth/v1/group_pb'
 import {
   InviteService,
   InviteState,
@@ -34,10 +36,7 @@ import {
 import type { Profile } from '@/gen/wisconsinauv/auth/v1/user_pb'
 import { useSession } from '@/lib/auth'
 import { flash } from '@/lib/flash'
-import { formatRelative } from '@/lib/format'
 import { invalidateService } from '@/lib/queryClient'
-
-const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 const tableClass = 'mt-8 [--gutter:--spacing(6)] lg:[--gutter:--spacing(10)]'
 
@@ -56,12 +55,6 @@ const states: Record<InviteState, [string, BadgeColor]> = {
   [InviteState.USED_UP]: ['Used up', 'zinc'],
 }
 
-function When({ at }: { at?: Timestamp }) {
-  if (!at) return null
-  const date = timestampDate(at)
-  return <span title={fullDate.format(date)}>{formatRelative(date)}</span>
-}
-
 function Person({ profile }: { profile?: Profile }) {
   if (!profile) return <span className="text-zinc-500 dark:text-zinc-400">—</span>
   return (
@@ -72,26 +65,10 @@ function Person({ profile }: { profile?: Profile }) {
   )
 }
 
-function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false)
-  return (
-    <Button
-      outline
-      onClick={async () => {
-        await navigator.clipboard.writeText(text)
-        setCopied(true)
-        setTimeout(() => setCopied(false), 1500)
-      }}
-    >
-      {copied ? <CheckIcon data-slot="icon" /> : <ClipboardIcon data-slot="icon" />}
-      {copied ? 'Copied' : 'Copy'}
-    </Button>
-  )
-}
-
 function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const canEmail = useSession().data?.emailCodesEnabled ?? false
-  const blank = { admin: false, maxUses: 1, hours: 24 * 7, note: '', email: '' }
+  const groups = useQuery(GroupService.method.listGroups, {}, { enabled: open })
+  const blank = { groupIds: [] as string[], maxUses: 1, hours: 24 * 7, note: '', email: '' }
   const [form, setForm] = useState(blank)
   const [created, setCreated] = useState<CreateInviteResponse | null>(null)
   const create = useMutation(InviteService.method.createInvite, {
@@ -117,7 +94,7 @@ function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void
             <Description>Shown once.</Description>
             <div className="mt-3 flex gap-2">
               <Input readOnly value={created.url} onFocus={(e) => e.target.select()} />
-              <CopyButton text={created.url} />
+              <CopyButton text={created.url} label="link" />
             </div>
           </Field>
         </DialogBody>
@@ -136,7 +113,7 @@ function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void
         onSubmit={(e) => {
           e.preventDefault()
           create.mutate({
-            admin: form.admin,
+            groupIds: form.groupIds,
             maxUses: form.maxUses,
             expiresInHours: form.hours,
             note: form.note,
@@ -192,15 +169,21 @@ function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void
                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
               />
             </Field>
-            <CheckboxField>
-              <Checkbox
-                color="sky"
-                checked={form.admin}
-                onChange={(admin) => setForm((f) => ({ ...f, admin }))}
-              />
-              <Label>Admin</Label>
-              <Description>Admins can manage every account and setting.</Description>
-            </CheckboxField>
+            {groups.error ? (
+              <QueryError title="Could not load groups" error={groups.error} />
+            ) : (
+              groups.data &&
+              groups.data.groups.length > 0 && (
+                <CheckList
+                  label="Groups to add them to"
+                  options={groups.data.groups.flatMap(({ group, description }) =>
+                    group ? [{ id: group.id, name: group.name, detail: description }] : [],
+                  )}
+                  selected={form.groupIds}
+                  onChange={(groupIds) => setForm((f) => ({ ...f, groupIds }))}
+                />
+              )
+            )}
             <FormError error={create.error} />
           </FieldGroup>
         </DialogBody>
@@ -226,9 +209,8 @@ function InviteRow({ invite }: { invite: Invite }) {
   return (
     <TableRow>
       <TableCell>
-        <div className="flex items-center gap-2 font-medium text-zinc-950 dark:text-white">
+        <div className="font-medium text-zinc-950 dark:text-white">
           {invite.note || invite.email || `Invite ${invite.id}`}
-          {invite.admin && <Badge color="sky">Admin</Badge>}
         </div>
         {invite.note && invite.email && (
           <div className="text-zinc-500 dark:text-zinc-400">{invite.email}</div>
@@ -236,6 +218,15 @@ function InviteRow({ invite }: { invite: Invite }) {
       </TableCell>
       <TableCell>
         <Badge color={color}>{label}</Badge>
+      </TableCell>
+      <TableCell>
+        <div className="flex max-w-40 flex-wrap gap-1.5">
+          {invite.groups.length === 0 ? (
+            <span className="text-zinc-500 dark:text-zinc-400">—</span>
+          ) : (
+            invite.groups.map((g) => <Badge key={g.id}>{g.name}</Badge>)
+          )}
+        </div>
       </TableCell>
       <TableCell className="tabular-nums">
         {invite.uses} / {invite.maxUses}
@@ -297,6 +288,7 @@ function Invites() {
             <TableRow>
               <TableHeader>Invite</TableHeader>
               <TableHeader>Status</TableHeader>
+              <TableHeader>Groups</TableHeader>
               <TableHeader>Uses</TableHeader>
               <TableHeader>Used by</TableHeader>
               <TableHeader>Expires</TableHeader>
@@ -469,7 +461,7 @@ export function InvitesPage() {
     <PageContentBlock title="Invites · Admin · Wisconsin AUV Auth">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <Heading>Invites</Heading>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           <SegmentedTabs
             options={tabs}
             value={tab}

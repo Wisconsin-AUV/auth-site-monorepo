@@ -3,12 +3,11 @@ import { useState } from 'react'
 import { Outlet, useSearchParams } from 'react-router'
 import { Credit } from '@/components/auth/Credit'
 import { AuthLayout as Frame } from '@/components/ui/AuthLayout'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import { GoNext } from '@/layouts/GoNext'
 import { useSession } from '@/lib/auth'
 
 export function AuthLayout() {
-  const { data, isPending } = useSession()
+  const { data } = useSession()
   const [params] = useSearchParams()
   const signedInAt = data?.signedInAt ? timestampMs(data.signedInAt) : 0
 
@@ -22,7 +21,7 @@ export function AuthLayout() {
 
   return (
     <Frame footer={data && <Credit team={data.teamName} />}>
-      {isPending ? <LoadingSpinner /> : <Outlet />}
+      <Outlet />
     </Frame>
   )
 }

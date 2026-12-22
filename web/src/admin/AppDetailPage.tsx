@@ -1,0 +1,75 @@
+import { useQuery } from '@connectrpc/connect-query'
+import { useParams, useSearchParams } from 'react-router'
+import { AppIcon } from '@/components/AppIcon'
+import { BackLink } from '@/components/BackLink'
+import { SegmentedTabs } from '@/components/SegmentedTabs'
+import { Badge } from '@/components/ui/Badge'
+import { QueryError } from '@/components/ui/Callout'
+import { Heading } from '@/components/ui/Heading'
+import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import PageContentBlock from '@/components/ui/PageContentBlock'
+import { AppService } from '@/gen/wisconsinauv/auth/v1/app_pb'
+import { AppAccessTab } from './AppAccessTab'
+import { AppRolesTab } from './AppRolesTab'
+import { AppSettingsTab } from './AppSettingsTab'
+
+const tabs = [
+  { key: 'access', label: 'Who can use it' },
+  { key: 'roles', label: 'Roles' },
+  { key: 'settings', label: 'Settings' },
+]
+
+export function AppDetailPage() {
+  const { id = '' } = useParams()
+  const [params, setParams] = useSearchParams()
+  const { data, isPending, error } = useQuery(AppService.method.getApp, { id })
+  const app = data?.app
+  // This site has no settings to change, since it isn't connected like other apps.
+  const shown = app?.internal ? tabs.filter((t) => t.key !== 'settings') : tabs
+  const tab = shown.find((t) => t.key === params.get('tab'))?.key ?? 'access'
+
+  return (
+    <PageContentBlock title={`${app?.name ?? 'App'} · Admin · Wisconsin AUV Auth`}>
+      <BackLink to="/admin/apps">Apps</BackLink>
+
+      {isPending ? (
+        <div className="flex justify-center py-16">
+          <LoadingSpinner />
+        </div>
+      ) : !app ? (
+        <QueryError title="Could not load the app" error={error} className="mt-8" />
+      ) : (
+        <>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-4">
+              <AppIcon app={app} className="size-12 text-xl" />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Heading>{app.name}</Heading>
+                  {app.internal && <Badge color="sky">This site</Badge>}
+                </div>
+                {app.url && (
+                  <a
+                    href={app.url}
+                    className="block truncate text-sm/6 text-zinc-500 hover:underline dark:text-zinc-400"
+                  >
+                    {app.url}
+                  </a>
+                )}
+              </div>
+            </div>
+            <SegmentedTabs
+              options={shown}
+              value={tab}
+              onChange={(key) => setParams(key === 'access' ? {} : { tab: key }, { replace: true })}
+            />
+          </div>
+
+          {tab === 'access' && <AppAccessTab app={app} settings={data} />}
+          {tab === 'roles' && <AppRolesTab app={app} settings={data} />}
+          {tab === 'settings' && <AppSettingsTab app={app} settings={data} />}
+        </>
+      )}
+    </PageContentBlock>
+  )
+}

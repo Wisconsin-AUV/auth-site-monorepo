@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/Button'
 import { Heading } from '@/components/ui/Heading'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { Text } from '@/components/ui/Text'
-import { useUser } from '@/lib/auth'
+import { useSession } from '@/lib/auth'
 
 const problems = {
   app: {
@@ -21,6 +21,11 @@ const problems = {
     why: 'Something was wrong with the app’s sign-out request, so you may still be signed in.',
     fix: 'You can sign out here instead.',
   },
+  'sign-in': {
+    heading: 'We couldn’t sign you in',
+    why: 'Something went wrong while we were opening your account. Your account is fine.',
+    fix: 'If trying again doesn’t help, tell an admin.',
+  },
   other: {
     heading: 'We couldn’t finish what the app asked for',
     why: 'Something went wrong while we were handling its request. Your account is fine.',
@@ -30,7 +35,7 @@ const problems = {
 
 export function ErrorPage() {
   const [params] = useSearchParams()
-  const user = useUser()
+  const { data } = useSession()
   const reason = params.get('reason') ?? ''
   const { heading, why, fix } = Object.hasOwn(problems, reason)
     ? problems[reason as keyof typeof problems]
@@ -48,20 +53,24 @@ export function ErrorPage() {
         </div>
         <div className="flex flex-wrap gap-3">
           {reason === 'sign-out' ? (
-            <Button color="sky" to="/sign-out">
+            <Button color="sky" to={`${data?.authUrl ?? ''}/sign-out`}>
               Sign out here
             </Button>
-          ) : (
-            canGoBack && (
-              <Button color="sky" onClick={() => window.history.back()}>
-                Go back
-              </Button>
-            )
-          )}
-          {reason !== 'sign-out' && (
-            <Button outline to={user ? '/account' : '/login'}>
-              {user ? 'Go to your account' : 'Sign in to your account'}
+          ) : reason === 'sign-in' ? (
+            <Button color="sky" to={`${data?.idUrl ?? ''}/sign-in`} reloadDocument>
+              Try again
             </Button>
+          ) : (
+            <>
+              {canGoBack && (
+                <Button color="sky" onClick={() => window.history.back()}>
+                  Go back
+                </Button>
+              )}
+              <Button outline to={`${data?.idUrl ?? ''}/account`}>
+                {data?.user ? 'Go to your account' : 'Sign in to your account'}
+              </Button>
+            </>
           )}
         </div>
       </div>

@@ -17,6 +17,12 @@ export function formatBytes(bytes: number): string {
   return `${v.toFixed(i === 0 || v >= 100 ? 0 : 1)} ${units[i]}`
 }
 
+const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+export function formatDate(date: Date): string {
+  return fullDate.format(date)
+}
+
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
 const steps: [Intl.RelativeTimeFormatUnit, number][] = [
   ['year', 365 * 24 * 3600],

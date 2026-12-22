@@ -1,8 +1,8 @@
-import { timestampDate, type Timestamp } from '@bufbuild/protobuf/wkt'
 import { useQuery } from '@connectrpc/connect-query'
-import { ChevronLeftIcon } from '@heroicons/react/16/solid'
 import { useNavigate, useParams } from 'react-router'
+import { BackLink } from '@/components/BackLink'
 import { SessionsTable } from '@/components/SessionsTable'
+import { When } from '@/components/When'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { QueryError } from '@/components/ui/Callout'
@@ -14,24 +14,15 @@ import {
 import { Heading, Subheading } from '@/components/ui/Heading'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
-import { TextLink } from '@/components/ui/Text'
 import { AuditService } from '@/gen/wisconsinauv/auth/v1/audit_pb'
 import { SessionService } from '@/gen/wisconsinauv/auth/v1/session_pb'
 import { UserService, type User } from '@/gen/wisconsinauv/auth/v1/user_pb'
 import { useUser } from '@/lib/auth'
 import { summarize } from '@/lib/audit'
-import { formatRelative } from '@/lib/format'
 import { useRevokeSession } from '@/lib/sessions'
+import { UserAccess } from './UserAccess'
 import { UserActions } from './UserActions'
-import { AdminSwitch, UserBadges } from './UsersPage'
-
-const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-
-function When({ at, empty = 'Never' }: { at?: Timestamp; empty?: string }) {
-  if (!at) return <>{empty}</>
-  const date = timestampDate(at)
-  return <span title={fullDate.format(date)}>{formatRelative(date)}</span>
-}
+import { UserBadges } from './UsersPage'
 
 function Sessions({ user }: { user: User }) {
   const { data, isPending, error } = useQuery(SessionService.method.listSessions, {
@@ -91,13 +82,7 @@ export function UserDetailPage() {
 
   return (
     <PageContentBlock title={`${user?.name ?? 'User'} · Admin · Wisconsin AUV Auth`}>
-      <TextLink
-        to="/admin/users"
-        className="inline-flex items-center gap-1 text-sm/6 text-zinc-500 no-underline dark:text-zinc-400"
-      >
-        <ChevronLeftIcon className="size-4 fill-zinc-400" />
-        Users
-      </TextLink>
+      <BackLink to="/admin/users">Users</BackLink>
 
       {isPending ? (
         <div className="flex justify-center py-16">
@@ -128,17 +113,13 @@ export function UserDetailPage() {
           </div>
 
           <DescriptionList className="mt-10">
-            <DescriptionTerm>Admin</DescriptionTerm>
-            <DescriptionDetails>
-              <AdminSwitch user={user} self={self} />
-            </DescriptionDetails>
             <DescriptionTerm>Joined</DescriptionTerm>
             <DescriptionDetails>
               <When at={user.createdAt} />
             </DescriptionDetails>
             <DescriptionTerm>Last sign-in</DescriptionTerm>
             <DescriptionDetails>
-              <When at={user.lastLoginAt} />
+              <When at={user.lastLoginAt} empty="Never" />
             </DescriptionDetails>
             <DescriptionTerm>Sign-in</DescriptionTerm>
             <DescriptionDetails>
@@ -155,6 +136,8 @@ export function UserDetailPage() {
               </>
             )}
           </DescriptionList>
+
+          <UserAccess key={user.id} user={user} />
 
           <section className="mt-12">
             <Subheading>Sessions</Subheading>

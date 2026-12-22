@@ -89,14 +89,7 @@ export function RegisterPage() {
           register.mutate({ ...form, inviteToken: invite })
         }}
       >
-        <div className="space-y-2 text-center">
-          <Heading>Create your Wisconsin AUV account</Heading>
-          {checked.data?.admin && (
-            <Text>
-              Invited as an <Strong>admin</Strong>
-            </Text>
-          )}
-        </div>
+        <Heading className="text-center">Create your Wisconsin AUV account</Heading>
         <FormError error={register.error} />
         <Field>
           <Label>Name</Label>
