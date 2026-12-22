@@ -5,3 +5,10 @@ All notable changes to this project are documented here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Added
+
+- Sign up, verify an email, sign in with a password, an emailed code, or Slack, and reset a password
+- Account page for your profile, password, and sessions
+- Admin panel for users, invites, sessions, the audit log, settings, emails, and backups
+- `auth user create` and `auth user role` on the server

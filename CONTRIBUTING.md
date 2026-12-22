@@ -18,7 +18,7 @@ Install these tools:
 | [golangci-lint v2](https://golangci-lint.run/welcome/install/) | Go lint and format |
 | Docker | Postgres, images |
 
-Then (these commands arrive with phase 1 of [the plan](docs/plan.md)):
+Then:
 
 ```sh
 cp .env.example .env
@@ -26,6 +26,7 @@ just setup   # install deps for every project
 just dev     # start Postgres
 just api
 just web
+just auth user create you@wisc.edu --name "Your Name" --username you --admin
 ```
 
 ## Branches
