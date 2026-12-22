@@ -54,6 +54,16 @@ function Chip({
   )
 }
 
+// These are other people's emails, but password managers see a login field and
+// ignore autoComplete="off". Each one has its own way to opt out.
+const noPasswordManagers = {
+  'data-bwignore': true, // Bitwarden
+  'data-1p-ignore': true, // 1Password
+  'data-lpignore': true, // LastPass
+  'data-protonpass-ignore': true, // Proton Pass
+  'data-form-type': 'other', // Dashlane
+}
+
 // A box for a few emails or a long pasted list. Each one becomes a chip that can
 // be removed, or clicked to fix.
 export function EmailsField({
@@ -152,6 +162,7 @@ export function EmailsField({
               value={draft}
               inputMode="email"
               autoComplete="off"
+              {...noPasswordManagers}
               autoCapitalize="none"
               spellCheck={false}
               placeholder={added.length === 0 ? 'flagg@wisc.edu, giddey@wisc.edu' : 'Add another'}
