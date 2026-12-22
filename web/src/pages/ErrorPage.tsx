@@ -46,12 +46,12 @@ export function ErrorPage() {
   return (
     <PageContentBlock title={`${heading} · Wisconsin AUV Auth`} width="w-full max-w-md">
       <div className="grid grid-cols-1 gap-8">
-        <div className="space-y-4">
+        <div className="space-y-4 text-center text-balance">
           <Heading>{heading}</Heading>
           <Text>{why}</Text>
           <Text>{fix}</Text>
         </div>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap justify-center gap-3">
           {reason === 'sign-out' ? (
             <Button to={`${data?.authUrl ?? ''}/sign-out`}>Sign out here</Button>
           ) : reason === 'sign-in' ? (
