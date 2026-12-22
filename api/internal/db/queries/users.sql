@@ -1,6 +1,12 @@
 -- name: CreateUser :one
 INSERT INTO users (name, username, email) VALUES ($1, $2, $3) RETURNING *;
 
+-- name: CreateTestUser :one
+INSERT INTO users (id, name, username, email, email_verified_at) VALUES ($1, $2, $3, $4, now()) RETURNING *;
+
+-- name: CountUsersInDomain :one
+SELECT count(*) FROM users WHERE split_part(email, '@', 2) = sqlc.arg('domain')::text;
+
 -- name: AdminExists :one
 SELECT EXISTS (SELECT 1 FROM users WHERE is_admin(id));
 

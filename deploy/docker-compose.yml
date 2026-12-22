@@ -29,6 +29,7 @@ services:
       AUTH_DATABASE_URL: postgres://auth:${AUTH_POSTGRES_PASSWORD}@postgres:5432/auth?sslmode=disable
       AUTH_PUBLIC_URL: ${AUTH_PUBLIC_URL:-http://localhost:8080}
       AUTH_ID_URL: ${AUTH_ID_URL:-http://id.localhost:8080}
+      AUTH_TEST_ACCOUNTS: ${AUTH_TEST_ACCOUNTS:-}
       AUTH_ENCRYPTION_KEY: ${AUTH_ENCRYPTION_KEY:?set AUTH_ENCRYPTION_KEY in .env}
       AUTH_CLIENT_IP_HEADER: ${AUTH_CLIENT_IP_HEADER:-}
       AUTH_S3_ENDPOINT: ${AUTH_S3_ENDPOINT:-}

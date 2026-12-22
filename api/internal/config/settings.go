@@ -127,6 +127,7 @@ var Settings = []Setting{
 	},
 	{Key: "AUTH_PUBLIC_URL", Group: "Server", Label: "Sign-in address", Default: "http://localhost:8080", EnvOnly: true},
 	{Key: "AUTH_ID_URL", Group: "Server", Label: "Account address", Default: "http://id.localhost:8080", EnvOnly: true},
+	{Key: "AUTH_TEST_ACCOUNTS", Group: "Server", Label: "Test accounts", Description: "Sign in as a test account with any role. Only works on localhost.", Kind: KindBool, Default: "false", EnvOnly: true},
 	{Key: "AUTH_API_ADDR", Group: "Server", Label: "Listen address", Default: ":8080", EnvOnly: true},
 	{Key: "AUTH_DATABASE_URL", Group: "Server", Label: "Database URL", Kind: KindSecret, EnvOnly: true},
 	{Key: "AUTH_ENCRYPTION_KEY", Group: "Server", Label: "Encryption key", Kind: KindSecret, EnvOnly: true},

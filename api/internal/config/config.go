@@ -44,6 +44,9 @@ type Config struct {
 	PublicURL string
 	// IDURL is where everyone's account and the admin panel are.
 	IDURL string
+	// TestAccounts lets anyone who can reach the sign-in page sign in as a
+	// made-up person with any role, including an admin.
+	TestAccounts bool
 	// AllowSignup lets anyone register.
 	AllowSignup bool
 	// SignupEmailDomain limits password sign-up to emails at this domain.
@@ -123,6 +126,7 @@ func Parse(lookup Lookup, lost ...string) (Config, error) {
 		WebDir:            p.str("AUTH_WEB_DIR"),
 		PublicURL:         PublicURL(lookup),
 		IDURL:             strings.TrimRight(p.str("AUTH_ID_URL"), "/"),
+		TestAccounts:      p.bool("AUTH_TEST_ACCOUNTS"),
 		TeamName:          p.str("AUTH_TEAM_NAME"),
 		AllowSignup:       p.bool("AUTH_ALLOW_SIGNUP"),
 		SignupEmailDomain: strings.ToLower(p.str("AUTH_SIGNUP_EMAIL_DOMAIN")),
@@ -167,6 +171,9 @@ func (c Config) validate(lostEmail bool) error {
 	}
 	if err := c.validateIDURL(); err != nil {
 		return err
+	}
+	if c.TestAccounts && (!IsLocal(c.PublicURL) || !IsLocal(c.IDURL)) {
+		return invalid("AUTH_TEST_ACCOUNTS", "only works on localhost, because it lets anyone sign in as an admin")
 	}
 	if c.S3Endpoint != "" && strings.HasPrefix(c.PublicURL, "https://") && !strings.HasPrefix(c.S3PublicEndpoint, "https://") {
 		return invalid("AUTH_S3_PUBLIC_ENDPOINT", "must be HTTPS when AUTH_PUBLIC_URL is")

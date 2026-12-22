@@ -27,6 +27,7 @@ type Querier interface {
 	ConfirmIDSession(ctx context.Context, arg ConfirmIDSessionParams) (int64, error)
 	CopySession(ctx context.Context, arg CopySessionParams) (CopySessionRow, error)
 	CountRecentRefreshTokens(ctx context.Context, appSessionID uuid.UUID) (int64, error)
+	CountUsersInDomain(ctx context.Context, domain string) (int64, error)
 	CreateAccessToken(ctx context.Context, arg CreateAccessTokenParams) (CreateAccessTokenRow, error)
 	CreateApp(ctx context.Context, arg CreateAppParams) (App, error)
 	CreateAppSession(ctx context.Context, arg CreateAppSessionParams) (AppSession, error)
@@ -40,6 +41,7 @@ type Querier interface {
 	CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) error
 	CreateSession(ctx context.Context, arg CreateSessionParams) error
 	CreateSigningKey(ctx context.Context, arg CreateSigningKeyParams) (SigningKey, error)
+	CreateTestUser(ctx context.Context, arg CreateTestUserParams) (User, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	DatabaseSize(ctx context.Context) (int64, error)
 	DeleteApp(ctx context.Context, id uuid.UUID) error

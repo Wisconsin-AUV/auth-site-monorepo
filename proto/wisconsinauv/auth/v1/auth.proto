@@ -66,6 +66,8 @@ message GetSessionResponse {
   string id_url = 10;
   // The domain an email needs to sign up without an invite, or empty for any.
   string signup_email_domain = 11;
+  // TestAccountService is served. Only ever true on localhost.
+  bool test_accounts_enabled = 12;
 }
 
 message LoginRequest {

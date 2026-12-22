@@ -64,6 +64,17 @@ func (q *Queries) CopySession(ctx context.Context, arg CopySessionParams) (CopyS
 	return i, err
 }
 
+const countUsersInDomain = `-- name: CountUsersInDomain :one
+SELECT count(*) FROM users WHERE split_part(email, '@', 2) = $1::text
+`
+
+func (q *Queries) CountUsersInDomain(ctx context.Context, domain string) (int64, error) {
+	row := q.db.QueryRow(ctx, countUsersInDomain, domain)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createIDSession = `-- name: CreateIDSession :execrows
 INSERT INTO id_sessions (token_hash, session_id, signed_in_at)
 SELECT $1, s.id, s.signed_in_at FROM sessions s
@@ -116,6 +127,39 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 		arg.Method,
 	)
 	return err
+}
+
+const createTestUser = `-- name: CreateTestUser :one
+INSERT INTO users (id, name, username, email, email_verified_at) VALUES ($1, $2, $3, $4, now()) RETURNING id, name, username, email, email_verified_at, pending_email, disabled, created_at, last_login_at
+`
+
+type CreateTestUserParams struct {
+	ID       uuid.UUID `json:"id"`
+	Name     string    `json:"name"`
+	Username string    `json:"username"`
+	Email    string    `json:"email"`
+}
+
+func (q *Queries) CreateTestUser(ctx context.Context, arg CreateTestUserParams) (User, error) {
+	row := q.db.QueryRow(ctx, createTestUser,
+		arg.ID,
+		arg.Name,
+		arg.Username,
+		arg.Email,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Username,
+		&i.Email,
+		&i.EmailVerifiedAt,
+		&i.PendingEmail,
+		&i.Disabled,
+		&i.CreatedAt,
+		&i.LastLoginAt,
+	)
+	return i, err
 }
 
 const createUser = `-- name: CreateUser :one

@@ -412,7 +412,7 @@ func (s *Slack) findOrCreate(ctx context.Context, q *db.Queries, id slackIdentit
 		}
 	}
 
-	username, err := freeUsername(ctx, q, email)
+	username, err := FreeUsername(ctx, q, email)
 	if err != nil {
 		return db.User{}, err
 	}
@@ -464,8 +464,8 @@ func linkSlack(ctx context.Context, q *db.Queries, userID uuid.UUID, slackID str
 
 var usernameStrip = regexp.MustCompile(`[^a-z0-9_.-]`)
 
-// freeUsername derives an unused username from the email's local part.
-func freeUsername(ctx context.Context, q *db.Queries, email string) (string, error) {
+// FreeUsername derives an unused username from the email's local part.
+func FreeUsername(ctx context.Context, q *db.Queries, email string) (string, error) {
 	base := strings.TrimLeft(usernameStrip.ReplaceAllString(strings.ToLower(strings.Split(email, "@")[0]), ""), "_.-")
 	if len(base) < 2 {
 		base = "user"

@@ -124,6 +124,9 @@ func TestOnlyThesePoliciesAreBelowAdmin(t *testing.T) {
 		authv1connect.InviteServiceCheckInviteProcedure:      true,
 		authv1connect.SessionServiceListMySessionsProcedure:  true,
 		authv1connect.SessionServiceRevokeMySessionProcedure: true,
+
+		authv1connect.TestAccountServiceListTestRolesProcedure:       true,
+		authv1connect.TestAccountServiceSignInAsTestAccountProcedure: true,
 	}
 	for _, policy := range policies {
 		for procedure, need := range policy {

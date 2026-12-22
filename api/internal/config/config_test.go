@@ -64,6 +64,28 @@ func TestIDURLNeedsItsOwnHost(t *testing.T) {
 	}
 }
 
+// They let anyone in as an admin, so no other address may have them.
+func TestTestAccountsNeedLocalhost(t *testing.T) {
+	t.Setenv("AUTH_DATABASE_URL", "postgres://localhost/auth")
+	t.Setenv("AUTH_TEST_ACCOUNTS", "true")
+	for _, tt := range []struct {
+		public, id string
+		ok         bool
+	}{
+		{"http://localhost:5173", "http://id.localhost:5173", true},
+		{"https://auth.wisconsinauv.com", "https://id.wisconsinauv.com", false},
+		{"https://auth.localhost", "https://id.wisconsinauv.com", false},
+		{"https://auth.wisconsinauv.com", "https://id.localhost", false},
+		{"https://localhost.wisconsinauv.com", "https://id.localhost", false},
+	} {
+		t.Setenv("AUTH_PUBLIC_URL", tt.public)
+		t.Setenv("AUTH_ID_URL", tt.id)
+		if cfg, err := Load(); (err == nil) != tt.ok || cfg.TestAccounts != tt.ok {
+			t.Errorf("%s and %s: test accounts = %v, err = %v", tt.public, tt.id, cfg.TestAccounts, err)
+		}
+	}
+}
+
 func TestLoadRequiresDatabaseURL(t *testing.T) {
 	t.Setenv("AUTH_DATABASE_URL", "")
 	if _, err := Load(); err == nil {

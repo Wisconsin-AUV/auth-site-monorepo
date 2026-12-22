@@ -42,6 +42,7 @@ type Options struct {
 	Mailer         email.Sender
 	TeamName       string
 	SlackEnabled   bool
+	TestAccounts   bool
 	ClientIPHeader string
 	// CodeKey hashes emailed codes.
 	CodeKey [32]byte
@@ -123,6 +124,7 @@ func (s *Service) GetSession(ctx context.Context, _ *authv1.GetSessionRequest) (
 		SignupEmailDomain:         s.opts().SignupEmailDomain,
 		EmailVerificationRequired: s.opts().RequireVerifiedEmail,
 		EmailCodesEnabled:         s.opts().Mailer != nil,
+		TestAccountsEnabled:       s.opts().TestAccounts,
 	}
 	if sess, ok := SessionFrom(ctx); ok {
 		user, err := ToProto(ctx, s.q, sess.User)

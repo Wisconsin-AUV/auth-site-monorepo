@@ -36,6 +36,10 @@ var policies = map[Site]map[string]access{
 		authv1connect.AuthServiceSignInWithCodeProcedure:       public,
 		authv1connect.InviteServiceCheckInviteProcedure:        public,
 
+		// Only served on localhost. See config.TestAccounts.
+		authv1connect.TestAccountServiceListTestRolesProcedure:       public,
+		authv1connect.TestAccountServiceSignInAsTestAccountProcedure: public,
+
 		// Fixing a mistyped email has to work before it is verified.
 		authv1connect.AuthServiceUpdateProfileProcedure:        unverified,
 		authv1connect.AuthServiceSendVerificationCodeProcedure: unverified,

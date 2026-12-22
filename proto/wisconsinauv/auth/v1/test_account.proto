@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package wisconsinauv.auth.v1;
+
+import "wisconsinauv/auth/v1/access.proto";
+
+// TestAccountService signs developers in as made-up people with no password. It
+// is only served while AUTH_TEST_ACCOUNTS is on, which needs a localhost
+// address, and only on auth_url.
+service TestAccountService {
+  // ListTestRoles returns the app being signed in to and the roles a test
+  // account can have in it.
+  rpc ListTestRoles(ListTestRolesRequest) returns (ListTestRolesResponse) {}
+  // SignInAsTestAccount always signs in the same account for the same access in
+  // an app, making it the first time.
+  rpc SignInAsTestAccount(SignInAsTestAccountRequest) returns (SignInAsTestAccountResponse) {}
+}
+
+message ListTestRolesRequest {
+  // The request in /authorize/continue?request=. Empty means this site itself.
+  string request_id = 1;
+}
+
+message ListTestRolesResponse {
+  AppSummary app = 1;
+  // Lowest to highest.
+  repeated Role roles = 2;
+}
+
+message SignInAsTestAccountRequest {
+  // As in ListTestRolesRequest.
+  string request_id = 1;
+  OwnAccess access = 2;
+  // Makes another account, for trying what an app does when it first sees
+  // someone.
+  bool new_person = 3;
+}
+
+message SignInAsTestAccountResponse {}
