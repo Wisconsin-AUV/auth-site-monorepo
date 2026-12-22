@@ -46,6 +46,7 @@ function setup({
     setUserAccess: vi.fn(),
     setGroupAccess: vi.fn(),
     createInvite: vi.fn(),
+    addApprovedEmails: vi.fn(),
     setAppRoles: vi.fn(),
     replaceSigningKeys: vi.fn(),
   }
@@ -73,6 +74,11 @@ function setup({
     })
     service(InviteService, {
       listInvites: () => ({}),
+      listApprovedEmails: () => ({}),
+      addApprovedEmails: (req) => {
+        calls.addApprovedEmails(req.emails)
+        return { approvedEmails: req.emails.map((email) => ({ email })) }
+      },
       createInvite: (req) => {
         calls.createInvite(req.groupIds)
         return { url: 'https://auth.test/register?invite=1' }
@@ -282,5 +288,23 @@ describe('admin', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Leads' }))
     click('button', 'Create link')
     await waitFor(() => expect(createInvite).toHaveBeenCalledWith(['leads']))
+  })
+
+  it('approves emails separated by commas or new lines', async () => {
+    await router.navigate('/admin/invites')
+    const { addApprovedEmails } = setup()
+    fireEvent.click(await screen.findByRole('button', { name: 'Approved emails' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve emails' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Emails' }), {
+      target: { value: 'flagg@wisc.edu, giddey@wisc.edu\nwemby@wisc.edu' },
+    })
+    click('button', 'Approve 3 emails')
+    await waitFor(() =>
+      expect(addApprovedEmails).toHaveBeenCalledWith([
+        'flagg@wisc.edu',
+        'giddey@wisc.edu',
+        'wemby@wisc.edu',
+      ]),
+    )
   })
 })

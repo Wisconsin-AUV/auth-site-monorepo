@@ -1,6 +1,7 @@
+import * as Headless from '@headlessui/react'
 import { useMutation, useQuery } from '@connectrpc/connect-query'
-import { PlusIcon } from '@heroicons/react/20/solid'
-import { useState } from 'react'
+import { MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/20/solid'
+import { useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { CheckList } from '@/components/CheckList'
 import { CopyButton } from '@/components/CopyButton'
@@ -12,11 +13,12 @@ import { Button } from '@/components/ui/Button'
 import { FormError, QueryError } from '@/components/ui/Callout'
 import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog'
 import { Description, Field, FieldGroup, Label } from '@/components/ui/Fieldset'
-import { Heading } from '@/components/ui/Heading'
+import { Heading, Subheading } from '@/components/ui/Heading'
 import { Input, InputGroup } from '@/components/ui/Input'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { Select } from '@/components/ui/Select'
+import { Switch } from '@/components/ui/Switch'
 import {
   Table,
   TableBody,
@@ -25,11 +27,13 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/Table'
+import { Text } from '@/components/ui/Text'
 import { Textarea } from '@/components/ui/Textarea'
 import { GroupService } from '@/gen/wisconsinauv/auth/v1/group_pb'
 import {
   InviteService,
   InviteState,
+  type ApprovedEmail,
   type CreateInviteResponse,
   type Invite,
 } from '@/gen/wisconsinauv/auth/v1/invite_pb'
@@ -38,7 +42,7 @@ import { useSession } from '@/lib/auth'
 import { flash } from '@/lib/flash'
 import { invalidateService } from '@/lib/queryClient'
 
-const tableClass = 'mt-8 [--gutter:--spacing(6)] lg:[--gutter:--spacing(10)]'
+const tableClass = 'mt-6 [--gutter:--spacing(6)] lg:[--gutter:--spacing(10)]'
 
 const expiries = [
   { hours: 24, label: '1 day' },
@@ -62,6 +66,23 @@ function Person({ profile }: { profile?: Profile }) {
       <Avatar seed={profile.id} className="size-6" />
       <span className="text-zinc-950 dark:text-white">{profile.name}</span>
     </span>
+  )
+}
+
+function Loading() {
+  return (
+    <div className="flex justify-center py-16">
+      <LoadingSpinner />
+    </div>
+  )
+}
+
+function Empty({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="py-16 text-center">
+      <Subheading>{title}</Subheading>
+      <Text className="mt-1">{children}</Text>
+    </div>
   )
 }
 
@@ -209,15 +230,13 @@ function InviteRow({ invite }: { invite: Invite }) {
   return (
     <TableRow>
       <TableCell>
-        <div className="font-medium text-zinc-950 dark:text-white">
+        <div className="flex items-center gap-2 font-medium text-zinc-950 dark:text-white">
           {invite.note || invite.email || `Invite ${invite.id}`}
+          {invite.state !== InviteState.ACTIVE && <Badge color={color}>{label}</Badge>}
         </div>
         {invite.note && invite.email && (
           <div className="text-zinc-500 dark:text-zinc-400">{invite.email}</div>
         )}
-      </TableCell>
-      <TableCell>
-        <Badge color={color}>{label}</Badge>
       </TableCell>
       <TableCell>
         <div className="flex max-w-40 flex-wrap gap-1.5">
@@ -228,17 +247,17 @@ function InviteRow({ invite }: { invite: Invite }) {
           )}
         </div>
       </TableCell>
-      <TableCell className="tabular-nums">
-        {invite.uses} / {invite.maxUses}
-      </TableCell>
       <TableCell>
-        <div className="flex max-w-56 flex-wrap gap-x-3 gap-y-1">
-          {invite.usedBy.length === 0 ? (
-            <span className="text-zinc-500 dark:text-zinc-400">—</span>
-          ) : (
-            invite.usedBy.map((u) => <Person key={u.user?.id} profile={u.user} />)
-          )}
-        </div>
+        <span className="text-zinc-500 tabular-nums dark:text-zinc-400">
+          {invite.uses} of {invite.maxUses}
+        </span>
+        {invite.usedBy.length > 0 && (
+          <div className="mt-1 flex max-w-64 flex-wrap gap-x-3 gap-y-1">
+            {invite.usedBy.map((u) => (
+              <Person key={u.user?.id} profile={u.user} />
+            ))}
+          </div>
+        )}
       </TableCell>
       <TableCell className="text-zinc-500 dark:text-zinc-400">
         <When at={invite.expiresAt} />
@@ -261,222 +280,241 @@ function InviteRow({ invite }: { invite: Invite }) {
   )
 }
 
-function Invites() {
-  const { data, isPending, error } = useQuery(InviteService.method.listInvites, {})
-  const [showClosed, setShowClosed] = useState(false)
-  if (isPending) {
-    return (
-      <div className="flex justify-center py-16">
-        <LoadingSpinner />
-      </div>
-    )
+function InvitesTable({ invites }: { invites: Invite[] }) {
+  if (invites.length === 0) {
+    return <Empty title="No active invites">Anyone with an invite link can make an account.</Empty>
   }
-  if (error) return <QueryError title="Could not load invites" error={error} className="mt-8" />
-  const active = data.invites.filter((i) => i.state === InviteState.ACTIVE)
-  const shown = showClosed ? data.invites : active
-  const closed = data.invites.length - active.length
-
   return (
-    <>
-      {shown.length === 0 ? (
-        <p className="py-10 text-center text-sm/6 text-zinc-500 dark:text-zinc-400">
-          No active invites
-        </p>
-      ) : (
-        <Table className={tableClass}>
-          <TableHead>
-            <TableRow>
-              <TableHeader>Invite</TableHeader>
-              <TableHeader>Status</TableHeader>
-              <TableHeader>Groups</TableHeader>
-              <TableHeader>Uses</TableHeader>
-              <TableHeader>Used by</TableHeader>
-              <TableHeader>Expires</TableHeader>
-              <TableHeader>Created by</TableHeader>
-              <TableHeader className="relative w-0">
-                <span className="sr-only">Actions</span>
-              </TableHeader>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {shown.map((i) => (
-              <InviteRow key={String(i.id)} invite={i} />
-            ))}
-          </TableBody>
-        </Table>
-      )}
-      {closed > 0 && (
-        <div className="mt-6 flex justify-center">
-          <Button plain onClick={() => setShowClosed((s) => !s)}>
-            {showClosed ? 'Hide closed' : `Show ${closed} closed`}
-          </Button>
-        </div>
-      )}
-    </>
+    <Table className={tableClass}>
+      <TableHead>
+        <TableRow>
+          <TableHeader>Invite</TableHeader>
+          <TableHeader>Groups</TableHeader>
+          <TableHeader>Used</TableHeader>
+          <TableHeader>Expires</TableHeader>
+          <TableHeader>Created by</TableHeader>
+          <TableHeader className="relative w-0">
+            <span className="sr-only">Actions</span>
+          </TableHeader>
+        </TableRow>
+      </TableHead>
+      <TableBody>
+        {invites.map((i) => (
+          <InviteRow key={String(i.id)} invite={i} />
+        ))}
+      </TableBody>
+    </Table>
   )
 }
 
 function parseEmails(text: string) {
-  return text
-    .split(/[\s,;]+/)
-    .map((e) => e.trim())
-    .filter(Boolean)
+  return text.split(/[\s,;]+/).filter(Boolean)
 }
 
-function ApprovedEmails() {
-  const { data, isPending, error } = useQuery(InviteService.method.listApprovedEmails, {})
+function ApproveForm({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState('')
-  const [filter, setFilter] = useState('')
   const add = useMutation(InviteService.method.addApprovedEmails, {
     onSuccess: async (res) => {
-      setText('')
       await invalidateService(InviteService)
       flash.success(
         res.approvedEmails.length === 1
           ? 'Email approved'
           : `${res.approvedEmails.length} emails approved`,
       )
+      onClose()
     },
   })
+  const emails = parseEmails(text)
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        add.mutate({ emails })
+      }}
+    >
+      <DialogTitle>Approve emails</DialogTitle>
+      <DialogBody>
+        <FieldGroup>
+          <Field>
+            <Label>Emails</Label>
+            <Description>Separate them with commas, spaces, or new lines.</Description>
+            <Textarea
+              rows={5}
+              placeholder="wemby@wisc.edu, …"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+          </Field>
+          <FormError error={add.error} />
+        </FieldGroup>
+      </DialogBody>
+      <DialogActions>
+        <Button plain onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" color="sky" disabled={emails.length === 0 || add.isPending}>
+          {emails.length > 1 ? `Approve ${emails.length} emails` : 'Approve'}
+        </Button>
+      </DialogActions>
+    </form>
+  )
+}
+
+function ApprovedEmailsTable({ approved, search }: { approved: ApprovedEmail[]; search: string }) {
   const remove = useMutation(InviteService.method.removeApprovedEmail, {
     onSuccess: () => invalidateService(InviteService),
     onError: (err) => flash.error('Could not remove email', err),
   })
-  const emails = parseEmails(text)
-  const query = filter.trim().toLowerCase()
-  const rows = (data?.approvedEmails ?? []).filter((a) => !query || a.email.includes(query))
-
+  if (approved.length === 0) {
+    return (
+      <Empty title="No approved emails">
+        People with an approved email can sign up without a link.
+      </Empty>
+    )
+  }
+  const query = search.trim().toLowerCase()
+  const rows = approved.filter((a) => a.email.includes(query))
+  if (rows.length === 0) {
+    return (
+      <p className="py-16 text-center text-sm/6 text-zinc-500 dark:text-zinc-400">
+        No emails match “{search.trim()}”
+      </p>
+    )
+  }
   return (
-    <>
-      <form
-        className="mt-8 grid grid-cols-1 items-start gap-4 sm:grid-cols-[1fr_auto]"
-        onSubmit={(e) => {
-          e.preventDefault()
-          add.mutate({ emails })
-        }}
-      >
-        <Textarea
-          aria-label="Emails"
-          rows={2}
-          placeholder="wemby@wisc.edu, …"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-        <Button type="submit" color="sky" disabled={emails.length === 0 || add.isPending}>
-          Approve
-        </Button>
-      </form>
-      <FormError error={add.error} className="mt-4" />
-
-      {isPending ? (
-        <div className="flex justify-center py-16">
-          <LoadingSpinner />
-        </div>
-      ) : error ? (
-        <QueryError title="Could not load approved emails" error={error} className="mt-8" />
-      ) : data.approvedEmails.length === 0 ? (
-        <p className="py-10 text-center text-sm/6 text-zinc-500 dark:text-zinc-400">
-          No approved emails
-        </p>
-      ) : (
-        <>
-          {data.approvedEmails.length > 10 && (
-            <div className="mt-8 sm:max-w-xs">
-              <InputGroup>
-                <Input
-                  type="search"
-                  aria-label="Search approved emails"
-                  placeholder="Search"
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                />
-              </InputGroup>
-            </div>
-          )}
-          <Table className={tableClass}>
-            <TableHead>
-              <TableRow>
-                <TableHeader>Email</TableHeader>
-                <TableHeader>Status</TableHeader>
-                <TableHeader>Approved by</TableHeader>
-                <TableHeader className="relative w-0">
-                  <span className="sr-only">Actions</span>
-                </TableHeader>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {rows.map((a) => (
-                <TableRow key={a.email}>
-                  <TableCell>
-                    <span className="font-medium text-zinc-950 dark:text-white">{a.email}</span>
-                  </TableCell>
-                  <TableCell>
-                    {a.usedAt ? (
-                      <span className="flex items-center gap-2">
-                        <Badge color="emerald">Signed up</Badge>
-                        {a.usedBy && <Person profile={a.usedBy} />}
-                      </span>
-                    ) : (
-                      <Badge color="amber">Waiting</Badge>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <span className="flex items-center gap-2">
-                      <Person profile={a.createdBy} />
-                      <span className="text-zinc-500 dark:text-zinc-400">
-                        <When at={a.createdAt} />
-                      </span>
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      plain
-                      disabled={remove.isPending}
-                      onClick={() => remove.mutate({ email: a.email })}
-                    >
-                      Remove
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </>
-      )}
-    </>
+    <Table className={tableClass}>
+      <TableHead>
+        <TableRow>
+          <TableHeader>Email</TableHeader>
+          <TableHeader>Status</TableHeader>
+          <TableHeader>Approved</TableHeader>
+          <TableHeader>Approved by</TableHeader>
+          <TableHeader className="relative w-0">
+            <span className="sr-only">Actions</span>
+          </TableHeader>
+        </TableRow>
+      </TableHead>
+      <TableBody>
+        {rows.map((a) => (
+          <TableRow key={a.email}>
+            <TableCell className="font-medium text-zinc-950 dark:text-white">{a.email}</TableCell>
+            <TableCell>
+              {a.usedAt ? (
+                <span className="flex items-center gap-2">
+                  <Badge color="emerald">Signed up</Badge>
+                  {a.usedBy && <Person profile={a.usedBy} />}
+                </span>
+              ) : (
+                <Badge color="amber">Waiting</Badge>
+              )}
+            </TableCell>
+            <TableCell className="text-zinc-500 dark:text-zinc-400">
+              <When at={a.createdAt} />
+            </TableCell>
+            <TableCell>
+              <Person profile={a.createdBy} />
+            </TableCell>
+            <TableCell className="text-right">
+              <Button
+                plain
+                disabled={remove.isPending}
+                onClick={() => remove.mutate({ email: a.email })}
+              >
+                Remove
+              </Button>
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   )
 }
 
 const tabs = [
   { key: 'links', label: 'Links' },
-  { key: 'emails', label: 'Pre-approved emails' },
+  { key: 'emails', label: 'Approved emails' },
 ] as const
 
 export function InvitesPage() {
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'emails' ? 'emails' : 'links'
-  const [creating, setCreating] = useState(false)
+  const [adding, setAdding] = useState<'invite' | 'emails' | null>(null)
+  const [showClosed, setShowClosed] = useState(false)
+  const [search, setSearch] = useState('')
+  // Both load up front so switching tabs doesn't flash a spinner.
+  const links = useQuery(InviteService.method.listInvites, {})
+  const emails = useQuery(InviteService.method.listApprovedEmails, {})
+  const invites = links.data?.invites ?? []
+  const active = invites.filter((i) => i.state === InviteState.ACTIVE)
+  const approved = emails.data?.approvedEmails ?? []
 
   return (
     <PageContentBlock title="Invites · Admin · Wisconsin AUV Auth">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <Heading>Invites</Heading>
-        <div className="flex flex-wrap items-center gap-4">
-          <SegmentedTabs
-            options={tabs}
-            value={tab}
-            onChange={(key) => setParams(key === 'links' ? {} : { tab: key }, { replace: true })}
-          />
-          {tab === 'links' && (
-            <Button color="sky" onClick={() => setCreating(true)}>
-              <PlusIcon data-slot="icon" />
-              New invite
-            </Button>
-          )}
-        </div>
+        <Button color="sky" onClick={() => setAdding(tab === 'links' ? 'invite' : 'emails')}>
+          <PlusIcon data-slot="icon" />
+          {tab === 'links' ? 'New invite' : 'Approve emails'}
+        </Button>
       </div>
-      {tab === 'links' ? <Invites /> : <ApprovedEmails />}
-      <NewInviteDialog open={creating} onClose={() => setCreating(false)} />
+
+      {/* The tabs come first and the row is as tall as the search box, so
+          nothing moves when the controls beside them change. */}
+      <div className="mt-6 flex min-h-9 flex-wrap items-center justify-between gap-4">
+        <SegmentedTabs
+          options={tabs}
+          value={tab}
+          onChange={(key) => setParams(key === 'links' ? {} : { tab: key }, { replace: true })}
+        />
+        {tab === 'links' && invites.length > active.length && (
+          <Headless.Field className="flex items-center gap-3">
+            <Headless.Label className="text-sm/6 text-zinc-500 select-none dark:text-zinc-400">
+              Show closed ({invites.length - active.length})
+            </Headless.Label>
+            <Switch checked={showClosed} onChange={setShowClosed} />
+          </Headless.Field>
+        )}
+        {tab === 'emails' && approved.length > 10 && (
+          <div className="w-full sm:max-w-xs">
+            <InputGroup>
+              <MagnifyingGlassIcon data-slot="icon" />
+              <Input
+                type="search"
+                aria-label="Search approved emails"
+                placeholder="Search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </InputGroup>
+          </div>
+        )}
+      </div>
+
+      {tab === 'links' ? (
+        links.isPending ? (
+          <Loading />
+        ) : links.error ? (
+          <QueryError title="Could not load invites" error={links.error} className="mt-6" />
+        ) : (
+          <InvitesTable invites={showClosed ? invites : active} />
+        )
+      ) : emails.isPending ? (
+        <Loading />
+      ) : emails.error ? (
+        <QueryError title="Could not load approved emails" error={emails.error} className="mt-6" />
+      ) : (
+        <ApprovedEmailsTable
+          approved={approved}
+          // The box is hidden for a short list, so its text can't filter one.
+          search={approved.length > 10 ? search : ''}
+        />
+      )}
+
+      <NewInviteDialog open={adding === 'invite'} onClose={() => setAdding(null)} />
+      <Dialog open={adding === 'emails'} onClose={() => setAdding(null)}>
+        <ApproveForm onClose={() => setAdding(null)} />
+      </Dialog>
     </PageContentBlock>
   )
 }
