@@ -96,13 +96,6 @@ func (s *Service) GetSession(ctx context.Context, _ *authv1.GetSessionRequest) (
 		out.User = user
 	}
 	if !out.SignupEnabled {
-		n, err := s.q.CountUsers(ctx)
-		if err != nil {
-			return nil, rpc.Internal(err, "count users")
-		}
-		out.SignupEnabled = n == 0
-	}
-	if !out.SignupEnabled {
 		open, err := s.q.ApprovedSignupOpen(ctx)
 		if err != nil {
 			return nil, rpc.Internal(err, "check approved emails")

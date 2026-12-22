@@ -18,7 +18,6 @@ type Querier interface {
 	AdminExists(ctx context.Context) (bool, error)
 	ApprovedSignupOpen(ctx context.Context) (bool, error)
 	CountEmailCodeAttempt(ctx context.Context, arg CountEmailCodeAttemptParams) error
-	CountUsers(ctx context.Context) (int32, error)
 	CreateBackup(ctx context.Context, arg CreateBackupParams) (Backup, error)
 	CreateInvite(ctx context.Context, arg CreateInviteParams) (Invite, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) error
@@ -68,7 +67,6 @@ type Querier interface {
 	ListUsers(ctx context.Context) ([]ListUsersRow, error)
 	LockApprovedEmail(ctx context.Context, email string) (ApprovedEmail, error)
 	LockEmailCode(ctx context.Context, arg LockEmailCodeParams) (LockEmailCodeRow, error)
-	LockUsers(ctx context.Context) error
 	// Returns the session's active user. A session not seen for five minutes is
 	// marked seen in the same statement, so most requests don't write.
 	LookupSession(ctx context.Context, arg LookupSessionParams) (User, error)

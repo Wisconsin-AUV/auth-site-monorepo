@@ -23,17 +23,6 @@ func (q *Queries) AdminExists(ctx context.Context) (bool, error) {
 	return exists, err
 }
 
-const countUsers = `-- name: CountUsers :one
-SELECT count(*)::int FROM users
-`
-
-func (q *Queries) CountUsers(ctx context.Context) (int32, error) {
-	row := q.db.QueryRow(ctx, countUsers)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const createSession = `-- name: CreateSession :exec
 INSERT INTO sessions (token_hash, user_id, expires_at, ip, user_agent) VALUES ($1, $2, $3, $4, $5)
 `
@@ -295,15 +284,6 @@ func (q *Queries) ListUsers(ctx context.Context) ([]ListUsersRow, error) {
 		return nil, err
 	}
 	return items, nil
-}
-
-const lockUsers = `-- name: LockUsers :exec
-LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE
-`
-
-func (q *Queries) LockUsers(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, lockUsers)
-	return err
 }
 
 const lookupSession = `-- name: LookupSession :one

@@ -96,7 +96,6 @@ CREATE INDEX invite_uses_user_id_idx ON invite_uses (user_id);
 CREATE TABLE approved_emails (
     -- Lowercase, like users.email.
     email text PRIMARY KEY,
-    admin boolean NOT NULL DEFAULT false,
     created_by uuid REFERENCES users (id) ON DELETE SET NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     -- Set once the email signs up. It stays used if that account is deleted.

@@ -11,7 +11,6 @@ import (
 
 type ApprovedEmail struct {
 	Email     string             `json:"email"`
-	Admin     bool               `json:"admin"`
 	CreatedBy pgtype.UUID        `json:"created_by"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UsedBy    pgtype.UUID        `json:"used_by"`

@@ -86,13 +86,12 @@ message RevokeInviteResponse {
 
 message ApprovedEmail {
   string email = 1;
-  bool admin = 2;
   // Unset when the creator's account was deleted.
-  Profile created_by = 3;
-  google.protobuf.Timestamp created_at = 4;
+  Profile created_by = 2;
+  google.protobuf.Timestamp created_at = 3;
   // Unset until the email signs up, and after that account is deleted.
-  Profile used_by = 5;
-  google.protobuf.Timestamp used_at = 6;
+  Profile used_by = 4;
+  google.protobuf.Timestamp used_at = 5;
 }
 
 message ListApprovedEmailsRequest {}
@@ -103,7 +102,6 @@ message ListApprovedEmailsResponse {
 
 message AddApprovedEmailsRequest {
   repeated string emails = 1;
-  bool admin = 2;
 }
 
 message AddApprovedEmailsResponse {

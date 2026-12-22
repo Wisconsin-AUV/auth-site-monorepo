@@ -80,9 +80,7 @@ func cleanupUser(t *testing.T, s *Service, res *authv1.RegisterResponse) {
 	t.Cleanup(func() { _, _ = s.q.DeleteUser(context.Background(), uuid.MustParse(res.GetUser().GetId())) })
 }
 
-// On a fresh instance the first account gets past closed sign-up, but only
-// without admin access, and the next one is turned away.
-func TestFirstAccountIsNotAdmin(t *testing.T) {
+func TestFirstAccountGetsNoSpecialTreatment(t *testing.T) {
 	s, _ := testService(t)
 	ctx := t.Context()
 	tx, err := s.pool.Begin(ctx)
@@ -94,20 +92,16 @@ func TestFirstAccountIsNotAdmin(t *testing.T) {
 		t.Fatal(err)
 	}
 	q := s.q.WithTx(tx)
-	closed := signupRules{allowSignup: false}
 
-	g, err := grantSignup(ctx, q, closed, "", "first@example.com", false)
+	if _, err := grantSignup(ctx, q, signupRules{allowSignup: false}, "", "first@example.com", false); !errors.Is(err, errClosed) {
+		t.Errorf("closed sign-up err = %v, want sign-up closed", err)
+	}
+	g, err := grantSignup(ctx, q, signupRules{allowSignup: true}, "", "first@example.com", false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if g.admin {
-		t.Fatal("the first account to sign up became an admin")
-	}
-	if _, err := q.CreateUser(ctx, db.CreateUserParams{Name: "first", Username: "first", Email: "first@example.com", Admin: g.admin}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := grantSignup(ctx, q, closed, "", "second@example.com", false); !errors.Is(err, errClosed) {
-		t.Fatalf("second account err = %v, want sign-up closed", err)
+		t.Error("the first account to sign up became an admin")
 	}
 }
 
@@ -200,7 +194,7 @@ func TestInviteLastUseCantBeShared(t *testing.T) {
 func TestApprovedEmailSignsUpOnce(t *testing.T) {
 	s := closedService(t)
 	email := "t" + strings.ReplaceAll(uuid.NewString(), "-", "")[:12] + "@example.com"
-	if _, err := s.q.AddApprovedEmail(t.Context(), db.AddApprovedEmailParams{Email: email, Admin: true}); err != nil {
+	if _, err := s.q.AddApprovedEmail(t.Context(), db.AddApprovedEmailParams{Email: email}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = s.q.RemoveApprovedEmail(context.Background(), email) })
@@ -218,8 +212,8 @@ func TestApprovedEmailSignsUpOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !res.GetUser().GetAdmin() {
-		t.Error("an admin approval made an account without admin access")
+	if res.GetUser().GetAdmin() {
+		t.Error("an approved email became an admin")
 	}
 	if _, err := s.q.DeleteUser(t.Context(), uuid.MustParse(res.GetUser().GetId())); err != nil {
 		t.Fatal(err)

@@ -334,12 +334,10 @@ function parseEmails(text: string) {
 function ApprovedEmails() {
   const { data, isPending, error } = useQuery(InviteService.method.listApprovedEmails, {})
   const [text, setText] = useState('')
-  const [admin, setAdmin] = useState(false)
   const [filter, setFilter] = useState('')
   const add = useMutation(InviteService.method.addApprovedEmails, {
     onSuccess: async (res) => {
       setText('')
-      setAdmin(false)
       await invalidateService(InviteService)
       flash.success(
         res.approvedEmails.length === 1
@@ -359,10 +357,10 @@ function ApprovedEmails() {
   return (
     <>
       <form
-        className="mt-8 grid grid-cols-1 items-start gap-4 sm:grid-cols-[1fr_auto_auto]"
+        className="mt-8 grid grid-cols-1 items-start gap-4 sm:grid-cols-[1fr_auto]"
         onSubmit={(e) => {
           e.preventDefault()
-          add.mutate({ emails, admin })
+          add.mutate({ emails })
         }}
       >
         <Textarea
@@ -372,10 +370,6 @@ function ApprovedEmails() {
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
-        <CheckboxField className="sm:py-1.5">
-          <Checkbox color="sky" checked={admin} onChange={setAdmin} />
-          <Label>Admin</Label>
-        </CheckboxField>
         <Button type="submit" color="sky" disabled={emails.length === 0 || add.isPending}>
           Approve
         </Button>
@@ -422,10 +416,7 @@ function ApprovedEmails() {
               {rows.map((a) => (
                 <TableRow key={a.email}>
                   <TableCell>
-                    <span className="flex items-center gap-2 font-medium text-zinc-950 dark:text-white">
-                      {a.email}
-                      {a.admin && <Badge color="sky">Admin</Badge>}
-                    </span>
+                    <span className="font-medium text-zinc-950 dark:text-white">{a.email}</span>
                   </TableCell>
                   <TableCell>
                     {a.usedAt ? (

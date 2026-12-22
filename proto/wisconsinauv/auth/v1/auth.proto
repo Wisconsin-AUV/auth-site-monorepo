@@ -11,8 +11,8 @@ service AuthService {
   rpc GetSession(GetSessionRequest) returns (GetSessionResponse) {}
   // Login accepts a username or an email.
   rpc Login(LoginRequest) returns (LoginResponse) {}
-  // Register creates an account and signs it in. Only an invite or a
-  // pre-approved email can make it an admin.
+  // Register creates an account and signs it in. Only an invite can
+  // make it an admin.
   rpc Register(RegisterRequest) returns (RegisterResponse) {}
   rpc Logout(LogoutRequest) returns (LogoutResponse) {}
   rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse) {}

@@ -36,7 +36,7 @@ type Config struct {
 	// PublicURL is where browsers reach the app. Cookies are marked Secure
 	// when it is HTTPS.
 	PublicURL string
-	// AllowSignup lets anyone register. The first account always can.
+	// AllowSignup lets anyone register.
 	AllowSignup bool
 	// SignupEmailDomain limits password sign-up to emails at this domain.
 	// Empty allows any email.

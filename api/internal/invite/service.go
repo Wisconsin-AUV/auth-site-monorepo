@@ -289,7 +289,6 @@ func approvedProto(r db.ListApprovedEmailsRow) *authv1.ApprovedEmail {
 	a := r.ApprovedEmail
 	return &authv1.ApprovedEmail{
 		Email:     a.Email,
-		Admin:     a.Admin,
 		CreatedBy: profile(a.CreatedBy, r.CreatorName, r.CreatorUsername, r.CreatorCreatedAt),
 		CreatedAt: timestamp(a.CreatedAt),
 		UsedBy:    profile(a.UsedBy, r.UserName, r.UserUsername, r.UserCreatedAt),
@@ -339,7 +338,6 @@ func (s *Service) AddApprovedEmails(ctx context.Context, req *authv1.AddApproved
 	for _, e := range emails {
 		_, err := q.AddApprovedEmail(ctx, db.AddApprovedEmailParams{
 			Email:     e,
-			Admin:     req.GetAdmin(),
 			CreatedBy: pgtype.UUID{Bytes: sess.User.ID, Valid: sess.User.ID != uuid.Nil},
 		})
 		if err != nil {
@@ -350,7 +348,6 @@ func (s *Service) AddApprovedEmails(ctx context.Context, req *authv1.AddApproved
 			TargetType: audit.TargetApprovedEmail,
 			TargetID:   e,
 			TargetName: e,
-			Details:    map[string]any{"admin": req.GetAdmin()},
 		})
 		if err != nil {
 			return nil, rpc.Internal(err, "record audit entry")

@@ -48,7 +48,7 @@ var Settings = []Setting{
 		Key:         "AUTH_ALLOW_SIGNUP",
 		Group:       "Sign-up",
 		Label:       "Open sign-up",
-		Description: "Anyone can create an account. The first account can always sign up.",
+		Description: "Anyone can create an account.",
 		Kind:        KindBool,
 		Default:     "true",
 	},

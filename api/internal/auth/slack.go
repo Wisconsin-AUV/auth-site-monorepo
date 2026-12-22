@@ -44,7 +44,7 @@ type SlackConfig struct {
 
 // Slack implements Sign in with Slack, which is OpenID Connect and works on
 // free workspaces. Unknown Slack users get an account, which is an admin only
-// if the invite they followed or their pre-approved email says so. A Slack user
+// if the invite they followed says so. A Slack user
 // whose verified email matches an account is linked to it. Linking an account
 // whose email was never verified drops its password and sessions, since whoever
 // set them may not own the email.

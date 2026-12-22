@@ -563,8 +563,8 @@ export const AuthService: GenService<{
     output: typeof LoginResponseSchema;
   },
   /**
-   * Register creates an account and signs it in. Only an invite or a
-   * pre-approved email can make it an admin.
+   * Register creates an account and signs it in. Only an invite can
+   * make it an admin.
    *
    * @generated from rpc wisconsinauv.auth.v1.AuthService.Register
    */

@@ -49,26 +49,15 @@ type grant struct {
 }
 
 // grantSignup decides whether an account with email may sign up and whether
-// it is an admin. An invite token, then a pre-approved email, decides that and
-// skips the rules; failing both, the rules apply and the account is not an
-// admin. Without checkApproved a pre-approval is ignored, for emails Slack
-// hasn't verified. The first admin is made on the server with
+// it is an admin. An invite token or a pre-approved email skips the rules, but
+// only an invite can make an admin: an approved email is easy to guess and may
+// not be verified. Without checkApproved a pre-approval is ignored, for emails
+// Slack hasn't verified. The first admin is made on the server with
 // `auth user create`.
 //
 // It runs in the sign-up's transaction. A used invite or pre-approval stays
 // locked until it commits, so it can't be used twice at once.
 func grantSignup(ctx context.Context, q *db.Queries, rules signupRules, token, email string, checkApproved bool) (grant, error) {
-	// Closed sign-up still lets the first account in, since there is nobody
-	// yet to invite it. The table lock keeps that to one account.
-	if err := q.LockUsers(ctx); err != nil {
-		return grant{}, fmt.Errorf("lock users: %w", err)
-	}
-	n, err := q.CountUsers(ctx)
-	if err != nil {
-		return grant{}, fmt.Errorf("count users: %w", err)
-	}
-	open := rules.allowSignup || n == 0
-
 	if token != "" {
 		inv, err := q.UseInvite(ctx, hashToken(token))
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -86,10 +75,9 @@ func grantSignup(ctx context.Context, q *db.Queries, rules signupRules, token, e
 	}
 
 	if checkApproved {
-		approved, err := q.LockApprovedEmail(ctx, email)
+		_, err := q.LockApprovedEmail(ctx, email)
 		if err == nil {
 			return grant{
-				admin: approved.Admin,
 				redeem: func(ctx context.Context, q *db.Queries, userID uuid.UUID) error {
 					return q.UseApprovedEmail(ctx, db.UseApprovedEmailParams{Email: email, UsedBy: pgtype.UUID{Bytes: userID, Valid: true}})
 				},
@@ -103,7 +91,7 @@ func grantSignup(ctx context.Context, q *db.Queries, rules signupRules, token, e
 	if !InEmailDomain(email, rules.emailDomain) {
 		return grant{}, errDomain{rules.emailDomain}
 	}
-	if !open {
+	if !rules.allowSignup {
 		return grant{}, errClosed
 	}
 	return grant{}, nil

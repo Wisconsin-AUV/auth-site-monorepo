@@ -1,12 +1,6 @@
 -- name: CreateUser :one
 INSERT INTO users (name, username, email, admin) VALUES ($1, $2, $3, $4) RETURNING *;
 
--- name: LockUsers :exec
-LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE;
-
--- name: CountUsers :one
-SELECT count(*)::int FROM users;
-
 -- name: AdminExists :one
 SELECT EXISTS (SELECT 1 FROM users WHERE admin AND NOT disabled);
 

@@ -13,24 +13,22 @@ import (
 )
 
 const addApprovedEmail = `-- name: AddApprovedEmail :one
-INSERT INTO approved_emails (email, admin, created_by) VALUES ($1, $2, $3)
+INSERT INTO approved_emails (email, created_by) VALUES ($1, $2)
 ON CONFLICT (email) DO UPDATE
-SET admin = excluded.admin, created_by = excluded.created_by, created_at = now(), used_by = NULL, used_at = NULL
-RETURNING email, admin, created_by, created_at, used_by, used_at
+SET created_by = excluded.created_by, created_at = now(), used_by = NULL, used_at = NULL
+RETURNING email, created_by, created_at, used_by, used_at
 `
 
 type AddApprovedEmailParams struct {
 	Email     string      `json:"email"`
-	Admin     bool        `json:"admin"`
 	CreatedBy pgtype.UUID `json:"created_by"`
 }
 
 func (q *Queries) AddApprovedEmail(ctx context.Context, arg AddApprovedEmailParams) (ApprovedEmail, error) {
-	row := q.db.QueryRow(ctx, addApprovedEmail, arg.Email, arg.Admin, arg.CreatedBy)
+	row := q.db.QueryRow(ctx, addApprovedEmail, arg.Email, arg.CreatedBy)
 	var i ApprovedEmail
 	err := row.Scan(
 		&i.Email,
-		&i.Admin,
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UsedBy,
@@ -168,7 +166,7 @@ func (q *Queries) GetInviteByToken(ctx context.Context, tokenHash []byte) (Invit
 }
 
 const listApprovedEmails = `-- name: ListApprovedEmails :many
-SELECT a.email, a.admin, a.created_by, a.created_at, a.used_by, a.used_at,
+SELECT a.email, a.created_by, a.created_at, a.used_by, a.used_at,
     c.name AS creator_name, c.username AS creator_username,
     c.created_at AS creator_created_at,
     u.name AS user_name, u.username AS user_username, u.created_at AS user_created_at
@@ -199,7 +197,6 @@ func (q *Queries) ListApprovedEmails(ctx context.Context) ([]ListApprovedEmailsR
 		var i ListApprovedEmailsRow
 		if err := rows.Scan(
 			&i.ApprovedEmail.Email,
-			&i.ApprovedEmail.Admin,
 			&i.ApprovedEmail.CreatedBy,
 			&i.ApprovedEmail.CreatedAt,
 			&i.ApprovedEmail.UsedBy,
@@ -316,7 +313,7 @@ func (q *Queries) ListInvites(ctx context.Context) ([]ListInvitesRow, error) {
 }
 
 const lockApprovedEmail = `-- name: LockApprovedEmail :one
-SELECT email, admin, created_by, created_at, used_by, used_at FROM approved_emails WHERE email = $1 AND used_at IS NULL FOR UPDATE
+SELECT email, created_by, created_at, used_by, used_at FROM approved_emails WHERE email = $1 AND used_at IS NULL FOR UPDATE
 `
 
 func (q *Queries) LockApprovedEmail(ctx context.Context, email string) (ApprovedEmail, error) {
@@ -324,7 +321,6 @@ func (q *Queries) LockApprovedEmail(ctx context.Context, email string) (Approved
 	var i ApprovedEmail
 	err := row.Scan(
 		&i.Email,
-		&i.Admin,
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UsedBy,
@@ -334,7 +330,7 @@ func (q *Queries) LockApprovedEmail(ctx context.Context, email string) (Approved
 }
 
 const removeApprovedEmail = `-- name: RemoveApprovedEmail :one
-DELETE FROM approved_emails WHERE email = $1 RETURNING email, admin, created_by, created_at, used_by, used_at
+DELETE FROM approved_emails WHERE email = $1 RETURNING email, created_by, created_at, used_by, used_at
 `
 
 func (q *Queries) RemoveApprovedEmail(ctx context.Context, email string) (ApprovedEmail, error) {
@@ -342,7 +338,6 @@ func (q *Queries) RemoveApprovedEmail(ctx context.Context, email string) (Approv
 	var i ApprovedEmail
 	err := row.Scan(
 		&i.Email,
-		&i.Admin,
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UsedBy,

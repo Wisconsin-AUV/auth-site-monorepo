@@ -568,13 +568,12 @@ func (x *RevokeInviteResponse) GetInvite() *Invite {
 type ApprovedEmail struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Email string                 `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
-	Admin bool                   `protobuf:"varint,2,opt,name=admin,proto3" json:"admin,omitempty"`
 	// Unset when the creator's account was deleted.
-	CreatedBy *Profile               `protobuf:"bytes,3,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
-	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	CreatedBy *Profile               `protobuf:"bytes,2,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// Unset until the email signs up, and after that account is deleted.
-	UsedBy        *Profile               `protobuf:"bytes,5,opt,name=used_by,json=usedBy,proto3" json:"used_by,omitempty"`
-	UsedAt        *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=used_at,json=usedAt,proto3" json:"used_at,omitempty"`
+	UsedBy        *Profile               `protobuf:"bytes,4,opt,name=used_by,json=usedBy,proto3" json:"used_by,omitempty"`
+	UsedAt        *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=used_at,json=usedAt,proto3" json:"used_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -614,13 +613,6 @@ func (x *ApprovedEmail) GetEmail() string {
 		return x.Email
 	}
 	return ""
-}
-
-func (x *ApprovedEmail) GetAdmin() bool {
-	if x != nil {
-		return x.Admin
-	}
-	return false
 }
 
 func (x *ApprovedEmail) GetCreatedBy() *Profile {
@@ -734,7 +726,6 @@ func (x *ListApprovedEmailsResponse) GetApprovedEmails() []*ApprovedEmail {
 type AddApprovedEmailsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Emails        []string               `protobuf:"bytes,1,rep,name=emails,proto3" json:"emails,omitempty"`
-	Admin         bool                   `protobuf:"varint,2,opt,name=admin,proto3" json:"admin,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -774,13 +765,6 @@ func (x *AddApprovedEmailsRequest) GetEmails() []string {
 		return x.Emails
 	}
 	return nil
-}
-
-func (x *AddApprovedEmailsRequest) GetAdmin() bool {
-	if x != nil {
-		return x.Admin
-	}
-	return false
 }
 
 type AddApprovedEmailsResponse struct {
@@ -1053,22 +1037,20 @@ const file_wisconsinauv_auth_v1_invite_proto_rawDesc = "" +
 	"\x13RevokeInviteRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\"L\n" +
 	"\x14RevokeInviteResponse\x124\n" +
-	"\x06invite\x18\x01 \x01(\v2\x1c.wisconsinauv.auth.v1.InviteR\x06invite\"\xa1\x02\n" +
+	"\x06invite\x18\x01 \x01(\v2\x1c.wisconsinauv.auth.v1.InviteR\x06invite\"\x8b\x02\n" +
 	"\rApprovedEmail\x12\x14\n" +
-	"\x05email\x18\x01 \x01(\tR\x05email\x12\x14\n" +
-	"\x05admin\x18\x02 \x01(\bR\x05admin\x12<\n" +
+	"\x05email\x18\x01 \x01(\tR\x05email\x12<\n" +
 	"\n" +
-	"created_by\x18\x03 \x01(\v2\x1d.wisconsinauv.auth.v1.ProfileR\tcreatedBy\x129\n" +
+	"created_by\x18\x02 \x01(\v2\x1d.wisconsinauv.auth.v1.ProfileR\tcreatedBy\x129\n" +
 	"\n" +
-	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x126\n" +
-	"\aused_by\x18\x05 \x01(\v2\x1d.wisconsinauv.auth.v1.ProfileR\x06usedBy\x123\n" +
-	"\aused_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x06usedAt\"\x1b\n" +
+	"created_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x126\n" +
+	"\aused_by\x18\x04 \x01(\v2\x1d.wisconsinauv.auth.v1.ProfileR\x06usedBy\x123\n" +
+	"\aused_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06usedAt\"\x1b\n" +
 	"\x19ListApprovedEmailsRequest\"j\n" +
 	"\x1aListApprovedEmailsResponse\x12L\n" +
-	"\x0fapproved_emails\x18\x01 \x03(\v2#.wisconsinauv.auth.v1.ApprovedEmailR\x0eapprovedEmails\"H\n" +
+	"\x0fapproved_emails\x18\x01 \x03(\v2#.wisconsinauv.auth.v1.ApprovedEmailR\x0eapprovedEmails\"2\n" +
 	"\x18AddApprovedEmailsRequest\x12\x16\n" +
-	"\x06emails\x18\x01 \x03(\tR\x06emails\x12\x14\n" +
-	"\x05admin\x18\x02 \x01(\bR\x05admin\"i\n" +
+	"\x06emails\x18\x01 \x03(\tR\x06emails\"i\n" +
 	"\x19AddApprovedEmailsResponse\x12L\n" +
 	"\x0fapproved_emails\x18\x01 \x03(\v2#.wisconsinauv.auth.v1.ApprovedEmailR\x0eapprovedEmails\"2\n" +
 	"\x1aRemoveApprovedEmailRequest\x12\x14\n" +

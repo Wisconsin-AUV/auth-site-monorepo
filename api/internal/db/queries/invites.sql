@@ -51,9 +51,9 @@ LEFT JOIN users u ON u.id = a.used_by
 ORDER BY a.used_at IS NOT NULL, a.created_at DESC, a.email;
 
 -- name: AddApprovedEmail :one
-INSERT INTO approved_emails (email, admin, created_by) VALUES ($1, $2, $3)
+INSERT INTO approved_emails (email, created_by) VALUES ($1, $2)
 ON CONFLICT (email) DO UPDATE
-SET admin = excluded.admin, created_by = excluded.created_by, created_at = now(), used_by = NULL, used_at = NULL
+SET created_by = excluded.created_by, created_at = now(), used_by = NULL, used_at = NULL
 RETURNING *;
 
 -- name: RemoveApprovedEmail :one
