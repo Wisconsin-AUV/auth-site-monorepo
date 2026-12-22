@@ -3,17 +3,19 @@ syntax = "proto3";
 package wisconsinauv.auth.v1;
 
 import "google/protobuf/timestamp.proto";
+import "wisconsinauv/auth/v1/access.proto";
 import "wisconsinauv/auth/v1/user.proto";
 
 // AuthService signs users in with a session cookie. Slack sign-in is a
-// browser redirect to /auth/slack/login, not an RPC.
+// browser redirect to /auth/slack/login, not an RPC. The procedures that start
+// a session are only served on auth_url, and the account ones on id_url.
 service AuthService {
   // GetSession returns the signed-in user, or no user when signed out.
   rpc GetSession(GetSessionRequest) returns (GetSessionResponse) {}
   // Login accepts a username or an email.
   rpc Login(LoginRequest) returns (LoginResponse) {}
-  // Register creates an account and signs it in. Only an invite can
-  // make it an admin.
+  // Register creates an account and signs it in. Only an invite can put it
+  // in groups.
   rpc Register(RegisterRequest) returns (RegisterResponse) {}
   rpc Logout(LogoutRequest) returns (LogoutResponse) {}
   rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse) {}
@@ -32,6 +34,9 @@ service AuthService {
   // RequestSignInCode responds the same whether or not the account exists.
   rpc RequestSignInCode(RequestSignInCodeRequest) returns (RequestSignInCodeResponse) {}
   rpc SignInWithCode(SignInWithCodeRequest) returns (SignInWithCodeResponse) {}
+  // GetWaitingApp returns the app a sign-in is for, or NotFound once it has
+  // finished or timed out.
+  rpc GetWaitingApp(GetWaitingAppRequest) returns (GetWaitingAppResponse) {}
 }
 
 message GetSessionRequest {}
@@ -52,6 +57,10 @@ message GetSessionResponse {
   // When the user last proved who they are in this session. It changes when
   // they sign in again, which an app can ask for.
   google.protobuf.Timestamp signed_in_at = 8;
+  // Where the sign-in pages are, and where accounts and the admin panel are.
+  // Neither ends in a slash.
+  string auth_url = 9;
+  string id_url = 10;
 }
 
 message LoginRequest {
@@ -153,4 +162,13 @@ message SignInWithCodeRequest {
 
 message SignInWithCodeResponse {
   User user = 1;
+}
+
+message GetWaitingAppRequest {
+  // The request in /authorize/continue?request=.
+  string request_id = 1;
+}
+
+message GetWaitingAppResponse {
+  AppSummary app = 1;
 }

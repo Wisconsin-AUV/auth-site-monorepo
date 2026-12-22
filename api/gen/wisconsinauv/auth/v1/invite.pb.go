@@ -130,13 +130,11 @@ func (x *InviteUse) GetUsedAt() *timestamppb.Timestamp {
 }
 
 type Invite struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Accounts that sign up with it are admins.
-	Admin   bool   `protobuf:"varint,2,opt,name=admin,proto3" json:"admin,omitempty"`
-	MaxUses int32  `protobuf:"varint,3,opt,name=max_uses,json=maxUses,proto3" json:"max_uses,omitempty"`
-	Uses    int32  `protobuf:"varint,4,opt,name=uses,proto3" json:"uses,omitempty"`
-	Note    string `protobuf:"bytes,5,opt,name=note,proto3" json:"note,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Id      int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	MaxUses int32                  `protobuf:"varint,3,opt,name=max_uses,json=maxUses,proto3" json:"max_uses,omitempty"`
+	Uses    int32                  `protobuf:"varint,4,opt,name=uses,proto3" json:"uses,omitempty"`
+	Note    string                 `protobuf:"bytes,5,opt,name=note,proto3" json:"note,omitempty"`
 	// Where the link was emailed. Empty when it wasn't.
 	Email     string                 `protobuf:"bytes,6,opt,name=email,proto3" json:"email,omitempty"`
 	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
@@ -145,8 +143,10 @@ type Invite struct {
 	// Unset when the creator's account was deleted.
 	CreatedBy *Profile `protobuf:"bytes,10,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
 	// Accounts that signed up with it and still exist.
-	UsedBy        []*InviteUse `protobuf:"bytes,11,rep,name=used_by,json=usedBy,proto3" json:"used_by,omitempty"`
-	State         InviteState  `protobuf:"varint,12,opt,name=state,proto3,enum=wisconsinauv.auth.v1.InviteState" json:"state,omitempty"`
+	UsedBy []*InviteUse `protobuf:"bytes,11,rep,name=used_by,json=usedBy,proto3" json:"used_by,omitempty"`
+	State  InviteState  `protobuf:"varint,12,opt,name=state,proto3,enum=wisconsinauv.auth.v1.InviteState" json:"state,omitempty"`
+	// Accounts that sign up with it join these.
+	Groups        []*Group `protobuf:"bytes,13,rep,name=groups,proto3" json:"groups,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -186,13 +186,6 @@ func (x *Invite) GetId() int64 {
 		return x.Id
 	}
 	return 0
-}
-
-func (x *Invite) GetAdmin() bool {
-	if x != nil {
-		return x.Admin
-	}
-	return false
 }
 
 func (x *Invite) GetMaxUses() int32 {
@@ -263,6 +256,13 @@ func (x *Invite) GetState() InviteState {
 		return x.State
 	}
 	return InviteState_INVITE_STATE_UNSPECIFIED
+}
+
+func (x *Invite) GetGroups() []*Group {
+	if x != nil {
+		return x.Groups
+	}
+	return nil
 }
 
 type ListInvitesRequest struct {
@@ -347,7 +347,6 @@ func (x *ListInvitesResponse) GetInvites() []*Invite {
 
 type CreateInviteRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Admin bool                   `protobuf:"varint,1,opt,name=admin,proto3" json:"admin,omitempty"`
 	// From 1 to 100.
 	MaxUses int32 `protobuf:"varint,2,opt,name=max_uses,json=maxUses,proto3" json:"max_uses,omitempty"`
 	// From 1 hour to 90 days.
@@ -355,7 +354,9 @@ type CreateInviteRequest struct {
 	Note           string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
 	// Emails the link here when set. Fails with FailedPrecondition when the
 	// server can't send email.
-	Email         string `protobuf:"bytes,5,opt,name=email,proto3" json:"email,omitempty"`
+	Email string `protobuf:"bytes,5,opt,name=email,proto3" json:"email,omitempty"`
+	// Groups that accounts signing up with it join.
+	GroupIds      []string `protobuf:"bytes,6,rep,name=group_ids,json=groupIds,proto3" json:"group_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -390,13 +391,6 @@ func (*CreateInviteRequest) Descriptor() ([]byte, []int) {
 	return file_wisconsinauv_auth_v1_invite_proto_rawDescGZIP(), []int{4}
 }
 
-func (x *CreateInviteRequest) GetAdmin() bool {
-	if x != nil {
-		return x.Admin
-	}
-	return false
-}
-
 func (x *CreateInviteRequest) GetMaxUses() int32 {
 	if x != nil {
 		return x.MaxUses
@@ -423,6 +417,13 @@ func (x *CreateInviteRequest) GetEmail() string {
 		return x.Email
 	}
 	return ""
+}
+
+func (x *CreateInviteRequest) GetGroupIds() []string {
+	if x != nil {
+		return x.GroupIds
+	}
+	return nil
 }
 
 type CreateInviteResponse struct {
@@ -938,7 +939,6 @@ func (x *CheckInviteRequest) GetToken() string {
 type CheckInviteResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Valid bool                   `protobuf:"varint,1,opt,name=valid,proto3" json:"valid,omitempty"`
-	Admin bool                   `protobuf:"varint,2,opt,name=admin,proto3" json:"admin,omitempty"`
 	// Where the link was emailed, to fill in the sign-up form.
 	Email         string `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -982,13 +982,6 @@ func (x *CheckInviteResponse) GetValid() bool {
 	return false
 }
 
-func (x *CheckInviteResponse) GetAdmin() bool {
-	if x != nil {
-		return x.Admin
-	}
-	return false
-}
-
 func (x *CheckInviteResponse) GetEmail() string {
 	if x != nil {
 		return x.Email
@@ -1003,10 +996,9 @@ const file_wisconsinauv_auth_v1_invite_proto_rawDesc = "" +
 	"!wisconsinauv/auth/v1/invite.proto\x12\x14wisconsinauv.auth.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fwisconsinauv/auth/v1/user.proto\"s\n" +
 	"\tInviteUse\x121\n" +
 	"\x04user\x18\x01 \x01(\v2\x1d.wisconsinauv.auth.v1.ProfileR\x04user\x123\n" +
-	"\aused_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06usedAt\"\xe9\x03\n" +
+	"\aused_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06usedAt\"\x95\x04\n" +
 	"\x06Invite\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x14\n" +
-	"\x05admin\x18\x02 \x01(\bR\x05admin\x12\x19\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x19\n" +
 	"\bmax_uses\x18\x03 \x01(\x05R\amaxUses\x12\x12\n" +
 	"\x04uses\x18\x04 \x01(\x05R\x04uses\x12\x12\n" +
 	"\x04note\x18\x05 \x01(\tR\x04note\x12\x14\n" +
@@ -1021,16 +1013,17 @@ const file_wisconsinauv_auth_v1_invite_proto_rawDesc = "" +
 	"created_by\x18\n" +
 	" \x01(\v2\x1d.wisconsinauv.auth.v1.ProfileR\tcreatedBy\x128\n" +
 	"\aused_by\x18\v \x03(\v2\x1f.wisconsinauv.auth.v1.InviteUseR\x06usedBy\x127\n" +
-	"\x05state\x18\f \x01(\x0e2!.wisconsinauv.auth.v1.InviteStateR\x05state\"\x14\n" +
+	"\x05state\x18\f \x01(\x0e2!.wisconsinauv.auth.v1.InviteStateR\x05state\x123\n" +
+	"\x06groups\x18\r \x03(\v2\x1b.wisconsinauv.auth.v1.GroupR\x06groupsJ\x04\b\x02\x10\x03R\x05admin\"\x14\n" +
 	"\x12ListInvitesRequest\"M\n" +
 	"\x13ListInvitesResponse\x126\n" +
-	"\ainvites\x18\x01 \x03(\v2\x1c.wisconsinauv.auth.v1.InviteR\ainvites\"\x9a\x01\n" +
-	"\x13CreateInviteRequest\x12\x14\n" +
-	"\x05admin\x18\x01 \x01(\bR\x05admin\x12\x19\n" +
+	"\ainvites\x18\x01 \x03(\v2\x1c.wisconsinauv.auth.v1.InviteR\ainvites\"\xae\x01\n" +
+	"\x13CreateInviteRequest\x12\x19\n" +
 	"\bmax_uses\x18\x02 \x01(\x05R\amaxUses\x12(\n" +
 	"\x10expires_in_hours\x18\x03 \x01(\x05R\x0eexpiresInHours\x12\x12\n" +
 	"\x04note\x18\x04 \x01(\tR\x04note\x12\x14\n" +
-	"\x05email\x18\x05 \x01(\tR\x05email\"^\n" +
+	"\x05email\x18\x05 \x01(\tR\x05email\x12\x1b\n" +
+	"\tgroup_ids\x18\x06 \x03(\tR\bgroupIdsJ\x04\b\x01\x10\x02R\x05admin\"^\n" +
 	"\x14CreateInviteResponse\x124\n" +
 	"\x06invite\x18\x01 \x01(\v2\x1c.wisconsinauv.auth.v1.InviteR\x06invite\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\"%\n" +
@@ -1057,11 +1050,10 @@ const file_wisconsinauv_auth_v1_invite_proto_rawDesc = "" +
 	"\x05email\x18\x01 \x01(\tR\x05email\"\x1d\n" +
 	"\x1bRemoveApprovedEmailResponse\"*\n" +
 	"\x12CheckInviteRequest\x12\x14\n" +
-	"\x05token\x18\x01 \x01(\tR\x05token\"W\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"N\n" +
 	"\x13CheckInviteResponse\x12\x14\n" +
 	"\x05valid\x18\x01 \x01(\bR\x05valid\x12\x14\n" +
-	"\x05admin\x18\x02 \x01(\bR\x05admin\x12\x14\n" +
-	"\x05email\x18\x03 \x01(\tR\x05email*\x92\x01\n" +
+	"\x05email\x18\x03 \x01(\tR\x05emailJ\x04\b\x02\x10\x03R\x05admin*\x92\x01\n" +
 	"\vInviteState\x12\x1c\n" +
 	"\x18INVITE_STATE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13INVITE_STATE_ACTIVE\x10\x01\x12\x18\n" +
@@ -1113,6 +1105,7 @@ var file_wisconsinauv_auth_v1_invite_proto_goTypes = []any{
 	(*CheckInviteResponse)(nil),         // 17: wisconsinauv.auth.v1.CheckInviteResponse
 	(*Profile)(nil),                     // 18: wisconsinauv.auth.v1.Profile
 	(*timestamppb.Timestamp)(nil),       // 19: google.protobuf.Timestamp
+	(*Group)(nil),                       // 20: wisconsinauv.auth.v1.Group
 }
 var file_wisconsinauv_auth_v1_invite_proto_depIdxs = []int32{
 	18, // 0: wisconsinauv.auth.v1.InviteUse.user:type_name -> wisconsinauv.auth.v1.Profile
@@ -1123,34 +1116,35 @@ var file_wisconsinauv_auth_v1_invite_proto_depIdxs = []int32{
 	18, // 5: wisconsinauv.auth.v1.Invite.created_by:type_name -> wisconsinauv.auth.v1.Profile
 	1,  // 6: wisconsinauv.auth.v1.Invite.used_by:type_name -> wisconsinauv.auth.v1.InviteUse
 	0,  // 7: wisconsinauv.auth.v1.Invite.state:type_name -> wisconsinauv.auth.v1.InviteState
-	2,  // 8: wisconsinauv.auth.v1.ListInvitesResponse.invites:type_name -> wisconsinauv.auth.v1.Invite
-	2,  // 9: wisconsinauv.auth.v1.CreateInviteResponse.invite:type_name -> wisconsinauv.auth.v1.Invite
-	2,  // 10: wisconsinauv.auth.v1.RevokeInviteResponse.invite:type_name -> wisconsinauv.auth.v1.Invite
-	18, // 11: wisconsinauv.auth.v1.ApprovedEmail.created_by:type_name -> wisconsinauv.auth.v1.Profile
-	19, // 12: wisconsinauv.auth.v1.ApprovedEmail.created_at:type_name -> google.protobuf.Timestamp
-	18, // 13: wisconsinauv.auth.v1.ApprovedEmail.used_by:type_name -> wisconsinauv.auth.v1.Profile
-	19, // 14: wisconsinauv.auth.v1.ApprovedEmail.used_at:type_name -> google.protobuf.Timestamp
-	9,  // 15: wisconsinauv.auth.v1.ListApprovedEmailsResponse.approved_emails:type_name -> wisconsinauv.auth.v1.ApprovedEmail
-	9,  // 16: wisconsinauv.auth.v1.AddApprovedEmailsResponse.approved_emails:type_name -> wisconsinauv.auth.v1.ApprovedEmail
-	3,  // 17: wisconsinauv.auth.v1.InviteService.ListInvites:input_type -> wisconsinauv.auth.v1.ListInvitesRequest
-	5,  // 18: wisconsinauv.auth.v1.InviteService.CreateInvite:input_type -> wisconsinauv.auth.v1.CreateInviteRequest
-	7,  // 19: wisconsinauv.auth.v1.InviteService.RevokeInvite:input_type -> wisconsinauv.auth.v1.RevokeInviteRequest
-	10, // 20: wisconsinauv.auth.v1.InviteService.ListApprovedEmails:input_type -> wisconsinauv.auth.v1.ListApprovedEmailsRequest
-	12, // 21: wisconsinauv.auth.v1.InviteService.AddApprovedEmails:input_type -> wisconsinauv.auth.v1.AddApprovedEmailsRequest
-	14, // 22: wisconsinauv.auth.v1.InviteService.RemoveApprovedEmail:input_type -> wisconsinauv.auth.v1.RemoveApprovedEmailRequest
-	16, // 23: wisconsinauv.auth.v1.InviteService.CheckInvite:input_type -> wisconsinauv.auth.v1.CheckInviteRequest
-	4,  // 24: wisconsinauv.auth.v1.InviteService.ListInvites:output_type -> wisconsinauv.auth.v1.ListInvitesResponse
-	6,  // 25: wisconsinauv.auth.v1.InviteService.CreateInvite:output_type -> wisconsinauv.auth.v1.CreateInviteResponse
-	8,  // 26: wisconsinauv.auth.v1.InviteService.RevokeInvite:output_type -> wisconsinauv.auth.v1.RevokeInviteResponse
-	11, // 27: wisconsinauv.auth.v1.InviteService.ListApprovedEmails:output_type -> wisconsinauv.auth.v1.ListApprovedEmailsResponse
-	13, // 28: wisconsinauv.auth.v1.InviteService.AddApprovedEmails:output_type -> wisconsinauv.auth.v1.AddApprovedEmailsResponse
-	15, // 29: wisconsinauv.auth.v1.InviteService.RemoveApprovedEmail:output_type -> wisconsinauv.auth.v1.RemoveApprovedEmailResponse
-	17, // 30: wisconsinauv.auth.v1.InviteService.CheckInvite:output_type -> wisconsinauv.auth.v1.CheckInviteResponse
-	24, // [24:31] is the sub-list for method output_type
-	17, // [17:24] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	20, // 8: wisconsinauv.auth.v1.Invite.groups:type_name -> wisconsinauv.auth.v1.Group
+	2,  // 9: wisconsinauv.auth.v1.ListInvitesResponse.invites:type_name -> wisconsinauv.auth.v1.Invite
+	2,  // 10: wisconsinauv.auth.v1.CreateInviteResponse.invite:type_name -> wisconsinauv.auth.v1.Invite
+	2,  // 11: wisconsinauv.auth.v1.RevokeInviteResponse.invite:type_name -> wisconsinauv.auth.v1.Invite
+	18, // 12: wisconsinauv.auth.v1.ApprovedEmail.created_by:type_name -> wisconsinauv.auth.v1.Profile
+	19, // 13: wisconsinauv.auth.v1.ApprovedEmail.created_at:type_name -> google.protobuf.Timestamp
+	18, // 14: wisconsinauv.auth.v1.ApprovedEmail.used_by:type_name -> wisconsinauv.auth.v1.Profile
+	19, // 15: wisconsinauv.auth.v1.ApprovedEmail.used_at:type_name -> google.protobuf.Timestamp
+	9,  // 16: wisconsinauv.auth.v1.ListApprovedEmailsResponse.approved_emails:type_name -> wisconsinauv.auth.v1.ApprovedEmail
+	9,  // 17: wisconsinauv.auth.v1.AddApprovedEmailsResponse.approved_emails:type_name -> wisconsinauv.auth.v1.ApprovedEmail
+	3,  // 18: wisconsinauv.auth.v1.InviteService.ListInvites:input_type -> wisconsinauv.auth.v1.ListInvitesRequest
+	5,  // 19: wisconsinauv.auth.v1.InviteService.CreateInvite:input_type -> wisconsinauv.auth.v1.CreateInviteRequest
+	7,  // 20: wisconsinauv.auth.v1.InviteService.RevokeInvite:input_type -> wisconsinauv.auth.v1.RevokeInviteRequest
+	10, // 21: wisconsinauv.auth.v1.InviteService.ListApprovedEmails:input_type -> wisconsinauv.auth.v1.ListApprovedEmailsRequest
+	12, // 22: wisconsinauv.auth.v1.InviteService.AddApprovedEmails:input_type -> wisconsinauv.auth.v1.AddApprovedEmailsRequest
+	14, // 23: wisconsinauv.auth.v1.InviteService.RemoveApprovedEmail:input_type -> wisconsinauv.auth.v1.RemoveApprovedEmailRequest
+	16, // 24: wisconsinauv.auth.v1.InviteService.CheckInvite:input_type -> wisconsinauv.auth.v1.CheckInviteRequest
+	4,  // 25: wisconsinauv.auth.v1.InviteService.ListInvites:output_type -> wisconsinauv.auth.v1.ListInvitesResponse
+	6,  // 26: wisconsinauv.auth.v1.InviteService.CreateInvite:output_type -> wisconsinauv.auth.v1.CreateInviteResponse
+	8,  // 27: wisconsinauv.auth.v1.InviteService.RevokeInvite:output_type -> wisconsinauv.auth.v1.RevokeInviteResponse
+	11, // 28: wisconsinauv.auth.v1.InviteService.ListApprovedEmails:output_type -> wisconsinauv.auth.v1.ListApprovedEmailsResponse
+	13, // 29: wisconsinauv.auth.v1.InviteService.AddApprovedEmails:output_type -> wisconsinauv.auth.v1.AddApprovedEmailsResponse
+	15, // 30: wisconsinauv.auth.v1.InviteService.RemoveApprovedEmail:output_type -> wisconsinauv.auth.v1.RemoveApprovedEmailResponse
+	17, // 31: wisconsinauv.auth.v1.InviteService.CheckInvite:output_type -> wisconsinauv.auth.v1.CheckInviteResponse
+	25, // [25:32] is the sub-list for method output_type
+	18, // [18:25] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_wisconsinauv_auth_v1_invite_proto_init() }

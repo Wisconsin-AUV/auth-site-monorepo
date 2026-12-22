@@ -25,10 +25,11 @@ const (
 type User struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// UUID.
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Username      string                 `protobuf:"bytes,3,opt,name=username,proto3" json:"username,omitempty"`
-	Email         string                 `protobuf:"bytes,4,opt,name=email,proto3" json:"email,omitempty"`
+	Id       string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name     string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Username string `protobuf:"bytes,3,opt,name=username,proto3" json:"username,omitempty"`
+	Email    string `protobuf:"bytes,4,opt,name=email,proto3" json:"email,omitempty"`
+	// Has the admin role on this site.
 	Admin         bool                   `protobuf:"varint,5,opt,name=admin,proto3" json:"admin,omitempty"`
 	Disabled      bool                   `protobuf:"varint,6,opt,name=disabled,proto3" json:"disabled,omitempty"`
 	HasPassword   bool                   `protobuf:"varint,7,opt,name=has_password,json=hasPassword,proto3" json:"has_password,omitempty"`
@@ -235,6 +236,60 @@ func (x *Profile) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+// Group is a set of people who get the same access to apps.
+type Group struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// UUID.
+	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Group) Reset() {
+	*x = Group{}
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Group) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Group) ProtoMessage() {}
+
+func (x *Group) ProtoReflect() protoreflect.Message {
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Group.ProtoReflect.Descriptor instead.
+func (*Group) Descriptor() ([]byte, []int) {
+	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *Group) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Group) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
 type ListUsersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -243,7 +298,7 @@ type ListUsersRequest struct {
 
 func (x *ListUsersRequest) Reset() {
 	*x = ListUsersRequest{}
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[2]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -255,7 +310,7 @@ func (x *ListUsersRequest) String() string {
 func (*ListUsersRequest) ProtoMessage() {}
 
 func (x *ListUsersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[2]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -268,7 +323,7 @@ func (x *ListUsersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsersRequest.ProtoReflect.Descriptor instead.
 func (*ListUsersRequest) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{2}
+	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{3}
 }
 
 type ListUsersResponse struct {
@@ -280,7 +335,7 @@ type ListUsersResponse struct {
 
 func (x *ListUsersResponse) Reset() {
 	*x = ListUsersResponse{}
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[3]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -292,7 +347,7 @@ func (x *ListUsersResponse) String() string {
 func (*ListUsersResponse) ProtoMessage() {}
 
 func (x *ListUsersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[3]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -305,117 +360,12 @@ func (x *ListUsersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsersResponse.ProtoReflect.Descriptor instead.
 func (*ListUsersResponse) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{3}
+	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListUsersResponse) GetUsers() []*User {
 	if x != nil {
 		return x.Users
-	}
-	return nil
-}
-
-type UpdateUserRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Admin *bool                  `protobuf:"varint,2,opt,name=admin,proto3,oneof" json:"admin,omitempty"`
-	// Disabling a user signs them out everywhere.
-	Disabled      *bool `protobuf:"varint,3,opt,name=disabled,proto3,oneof" json:"disabled,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UpdateUserRequest) Reset() {
-	*x = UpdateUserRequest{}
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UpdateUserRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UpdateUserRequest) ProtoMessage() {}
-
-func (x *UpdateUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UpdateUserRequest.ProtoReflect.Descriptor instead.
-func (*UpdateUserRequest) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *UpdateUserRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *UpdateUserRequest) GetAdmin() bool {
-	if x != nil && x.Admin != nil {
-		return *x.Admin
-	}
-	return false
-}
-
-func (x *UpdateUserRequest) GetDisabled() bool {
-	if x != nil && x.Disabled != nil {
-		return *x.Disabled
-	}
-	return false
-}
-
-type UpdateUserResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	User          *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UpdateUserResponse) Reset() {
-	*x = UpdateUserResponse{}
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UpdateUserResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UpdateUserResponse) ProtoMessage() {}
-
-func (x *UpdateUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UpdateUserResponse.ProtoReflect.Descriptor instead.
-func (*UpdateUserResponse) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *UpdateUserResponse) GetUser() *User {
-	if x != nil {
-		return x.User
 	}
 	return nil
 }
@@ -430,7 +380,7 @@ type SetUserPasswordRequest struct {
 
 func (x *SetUserPasswordRequest) Reset() {
 	*x = SetUserPasswordRequest{}
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[6]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -442,7 +392,7 @@ func (x *SetUserPasswordRequest) String() string {
 func (*SetUserPasswordRequest) ProtoMessage() {}
 
 func (x *SetUserPasswordRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[6]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -455,7 +405,7 @@ func (x *SetUserPasswordRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetUserPasswordRequest.ProtoReflect.Descriptor instead.
 func (*SetUserPasswordRequest) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{6}
+	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SetUserPasswordRequest) GetId() string {
@@ -480,7 +430,7 @@ type SetUserPasswordResponse struct {
 
 func (x *SetUserPasswordResponse) Reset() {
 	*x = SetUserPasswordResponse{}
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[7]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -492,7 +442,7 @@ func (x *SetUserPasswordResponse) String() string {
 func (*SetUserPasswordResponse) ProtoMessage() {}
 
 func (x *SetUserPasswordResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[7]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -505,7 +455,7 @@ func (x *SetUserPasswordResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetUserPasswordResponse.ProtoReflect.Descriptor instead.
 func (*SetUserPasswordResponse) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{7}
+	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{6}
 }
 
 type DeleteUserRequest struct {
@@ -517,7 +467,7 @@ type DeleteUserRequest struct {
 
 func (x *DeleteUserRequest) Reset() {
 	*x = DeleteUserRequest{}
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[8]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -529,7 +479,7 @@ func (x *DeleteUserRequest) String() string {
 func (*DeleteUserRequest) ProtoMessage() {}
 
 func (x *DeleteUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[8]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -542,7 +492,7 @@ func (x *DeleteUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteUserRequest.ProtoReflect.Descriptor instead.
 func (*DeleteUserRequest) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{8}
+	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *DeleteUserRequest) GetId() string {
@@ -560,7 +510,7 @@ type DeleteUserResponse struct {
 
 func (x *DeleteUserResponse) Reset() {
 	*x = DeleteUserResponse{}
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[9]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -572,7 +522,7 @@ func (x *DeleteUserResponse) String() string {
 func (*DeleteUserResponse) ProtoMessage() {}
 
 func (x *DeleteUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[9]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -585,7 +535,7 @@ func (x *DeleteUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteUserResponse.ProtoReflect.Descriptor instead.
 func (*DeleteUserResponse) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{9}
+	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{8}
 }
 
 type SignOutUserRequest struct {
@@ -597,7 +547,7 @@ type SignOutUserRequest struct {
 
 func (x *SignOutUserRequest) Reset() {
 	*x = SignOutUserRequest{}
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[10]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -609,7 +559,7 @@ func (x *SignOutUserRequest) String() string {
 func (*SignOutUserRequest) ProtoMessage() {}
 
 func (x *SignOutUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[10]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -622,7 +572,7 @@ func (x *SignOutUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignOutUserRequest.ProtoReflect.Descriptor instead.
 func (*SignOutUserRequest) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{10}
+	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SignOutUserRequest) GetId() string {
@@ -640,7 +590,7 @@ type SignOutUserResponse struct {
 
 func (x *SignOutUserResponse) Reset() {
 	*x = SignOutUserResponse{}
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[11]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -652,7 +602,7 @@ func (x *SignOutUserResponse) String() string {
 func (*SignOutUserResponse) ProtoMessage() {}
 
 func (x *SignOutUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[11]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -665,7 +615,7 @@ func (x *SignOutUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignOutUserResponse.ProtoReflect.Descriptor instead.
 func (*SignOutUserResponse) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{11}
+	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{10}
 }
 
 type MarkEmailVerifiedRequest struct {
@@ -677,7 +627,7 @@ type MarkEmailVerifiedRequest struct {
 
 func (x *MarkEmailVerifiedRequest) Reset() {
 	*x = MarkEmailVerifiedRequest{}
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[12]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -689,7 +639,7 @@ func (x *MarkEmailVerifiedRequest) String() string {
 func (*MarkEmailVerifiedRequest) ProtoMessage() {}
 
 func (x *MarkEmailVerifiedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[12]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -702,7 +652,7 @@ func (x *MarkEmailVerifiedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkEmailVerifiedRequest.ProtoReflect.Descriptor instead.
 func (*MarkEmailVerifiedRequest) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{12}
+	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *MarkEmailVerifiedRequest) GetId() string {
@@ -721,7 +671,7 @@ type MarkEmailVerifiedResponse struct {
 
 func (x *MarkEmailVerifiedResponse) Reset() {
 	*x = MarkEmailVerifiedResponse{}
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[13]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -733,7 +683,7 @@ func (x *MarkEmailVerifiedResponse) String() string {
 func (*MarkEmailVerifiedResponse) ProtoMessage() {}
 
 func (x *MarkEmailVerifiedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[13]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -746,7 +696,7 @@ func (x *MarkEmailVerifiedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkEmailVerifiedResponse.ProtoReflect.Descriptor instead.
 func (*MarkEmailVerifiedResponse) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{13}
+	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *MarkEmailVerifiedResponse) GetUser() *User {
@@ -765,7 +715,7 @@ type DeactivateUserRequest struct {
 
 func (x *DeactivateUserRequest) Reset() {
 	*x = DeactivateUserRequest{}
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[14]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -777,7 +727,7 @@ func (x *DeactivateUserRequest) String() string {
 func (*DeactivateUserRequest) ProtoMessage() {}
 
 func (x *DeactivateUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[14]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -790,7 +740,7 @@ func (x *DeactivateUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeactivateUserRequest.ProtoReflect.Descriptor instead.
 func (*DeactivateUserRequest) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{14}
+	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *DeactivateUserRequest) GetId() string {
@@ -810,7 +760,7 @@ type DeactivateUserResponse struct {
 
 func (x *DeactivateUserResponse) Reset() {
 	*x = DeactivateUserResponse{}
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[15]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -822,7 +772,7 @@ func (x *DeactivateUserResponse) String() string {
 func (*DeactivateUserResponse) ProtoMessage() {}
 
 func (x *DeactivateUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[15]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -835,7 +785,7 @@ func (x *DeactivateUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeactivateUserResponse.ProtoReflect.Descriptor instead.
 func (*DeactivateUserResponse) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{15}
+	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *DeactivateUserResponse) GetUser() *User {
@@ -861,7 +811,7 @@ type ReactivateUserRequest struct {
 
 func (x *ReactivateUserRequest) Reset() {
 	*x = ReactivateUserRequest{}
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[16]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -873,7 +823,7 @@ func (x *ReactivateUserRequest) String() string {
 func (*ReactivateUserRequest) ProtoMessage() {}
 
 func (x *ReactivateUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[16]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -886,7 +836,7 @@ func (x *ReactivateUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactivateUserRequest.ProtoReflect.Descriptor instead.
 func (*ReactivateUserRequest) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{16}
+	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ReactivateUserRequest) GetId() string {
@@ -905,7 +855,7 @@ type ReactivateUserResponse struct {
 
 func (x *ReactivateUserResponse) Reset() {
 	*x = ReactivateUserResponse{}
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[17]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -917,7 +867,7 @@ func (x *ReactivateUserResponse) String() string {
 func (*ReactivateUserResponse) ProtoMessage() {}
 
 func (x *ReactivateUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[17]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -930,7 +880,7 @@ func (x *ReactivateUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactivateUserResponse.ProtoReflect.Descriptor instead.
 func (*ReactivateUserResponse) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{17}
+	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ReactivateUserResponse) GetUser() *User {
@@ -949,7 +899,7 @@ type SendPasswordResetRequest struct {
 
 func (x *SendPasswordResetRequest) Reset() {
 	*x = SendPasswordResetRequest{}
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[18]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -961,7 +911,7 @@ func (x *SendPasswordResetRequest) String() string {
 func (*SendPasswordResetRequest) ProtoMessage() {}
 
 func (x *SendPasswordResetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[18]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -974,7 +924,7 @@ func (x *SendPasswordResetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendPasswordResetRequest.ProtoReflect.Descriptor instead.
 func (*SendPasswordResetRequest) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{18}
+	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *SendPasswordResetRequest) GetId() string {
@@ -992,7 +942,7 @@ type SendPasswordResetResponse struct {
 
 func (x *SendPasswordResetResponse) Reset() {
 	*x = SendPasswordResetResponse{}
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[19]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1004,7 +954,7 @@ func (x *SendPasswordResetResponse) String() string {
 func (*SendPasswordResetResponse) ProtoMessage() {}
 
 func (x *SendPasswordResetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[19]
+	mi := &file_wisconsinauv_auth_v1_user_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1017,7 +967,7 @@ func (x *SendPasswordResetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendPasswordResetResponse.ProtoReflect.Descriptor instead.
 func (*SendPasswordResetResponse) Descriptor() ([]byte, []int) {
-	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{19}
+	return file_wisconsinauv_auth_v1_user_proto_rawDescGZIP(), []int{18}
 }
 
 var File_wisconsinauv_auth_v1_user_proto protoreflect.FileDescriptor
@@ -1046,18 +996,13 @@ const file_wisconsinauv_auth_v1_user_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
 	"\busername\x18\x03 \x01(\tR\busername\x129\n" +
 	"\n" +
-	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x12\n" +
+	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"+\n" +
+	"\x05Group\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\x12\n" +
 	"\x10ListUsersRequest\"E\n" +
 	"\x11ListUsersResponse\x120\n" +
-	"\x05users\x18\x01 \x03(\v2\x1a.wisconsinauv.auth.v1.UserR\x05users\"v\n" +
-	"\x11UpdateUserRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
-	"\x05admin\x18\x02 \x01(\bH\x00R\x05admin\x88\x01\x01\x12\x1f\n" +
-	"\bdisabled\x18\x03 \x01(\bH\x01R\bdisabled\x88\x01\x01B\b\n" +
-	"\x06_adminB\v\n" +
-	"\t_disabled\"D\n" +
-	"\x12UpdateUserResponse\x12.\n" +
-	"\x04user\x18\x01 \x01(\v2\x1a.wisconsinauv.auth.v1.UserR\x04user\"D\n" +
+	"\x05users\x18\x01 \x03(\v2\x1a.wisconsinauv.auth.v1.UserR\x05users\"D\n" +
 	"\x16SetUserPasswordRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\"\x19\n" +
@@ -1083,11 +1028,9 @@ const file_wisconsinauv_auth_v1_user_proto_rawDesc = "" +
 	"\x04user\x18\x01 \x01(\v2\x1a.wisconsinauv.auth.v1.UserR\x04user\"*\n" +
 	"\x18SendPasswordResetRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x1b\n" +
-	"\x19SendPasswordResetResponse2\xd9\a\n" +
+	"\x19SendPasswordResetResponse2\xf6\x06\n" +
 	"\vUserService\x12^\n" +
-	"\tListUsers\x12&.wisconsinauv.auth.v1.ListUsersRequest\x1a'.wisconsinauv.auth.v1.ListUsersResponse\"\x00\x12a\n" +
-	"\n" +
-	"UpdateUser\x12'.wisconsinauv.auth.v1.UpdateUserRequest\x1a(.wisconsinauv.auth.v1.UpdateUserResponse\"\x00\x12p\n" +
+	"\tListUsers\x12&.wisconsinauv.auth.v1.ListUsersRequest\x1a'.wisconsinauv.auth.v1.ListUsersResponse\"\x00\x12p\n" +
 	"\x0fSetUserPassword\x12,.wisconsinauv.auth.v1.SetUserPasswordRequest\x1a-.wisconsinauv.auth.v1.SetUserPasswordResponse\"\x00\x12a\n" +
 	"\n" +
 	"DeleteUser\x12'.wisconsinauv.auth.v1.DeleteUserRequest\x1a(.wisconsinauv.auth.v1.DeleteUserResponse\"\x00\x12d\n" +
@@ -1110,62 +1053,58 @@ func file_wisconsinauv_auth_v1_user_proto_rawDescGZIP() []byte {
 	return file_wisconsinauv_auth_v1_user_proto_rawDescData
 }
 
-var file_wisconsinauv_auth_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_wisconsinauv_auth_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_wisconsinauv_auth_v1_user_proto_goTypes = []any{
 	(*User)(nil),                      // 0: wisconsinauv.auth.v1.User
 	(*Profile)(nil),                   // 1: wisconsinauv.auth.v1.Profile
-	(*ListUsersRequest)(nil),          // 2: wisconsinauv.auth.v1.ListUsersRequest
-	(*ListUsersResponse)(nil),         // 3: wisconsinauv.auth.v1.ListUsersResponse
-	(*UpdateUserRequest)(nil),         // 4: wisconsinauv.auth.v1.UpdateUserRequest
-	(*UpdateUserResponse)(nil),        // 5: wisconsinauv.auth.v1.UpdateUserResponse
-	(*SetUserPasswordRequest)(nil),    // 6: wisconsinauv.auth.v1.SetUserPasswordRequest
-	(*SetUserPasswordResponse)(nil),   // 7: wisconsinauv.auth.v1.SetUserPasswordResponse
-	(*DeleteUserRequest)(nil),         // 8: wisconsinauv.auth.v1.DeleteUserRequest
-	(*DeleteUserResponse)(nil),        // 9: wisconsinauv.auth.v1.DeleteUserResponse
-	(*SignOutUserRequest)(nil),        // 10: wisconsinauv.auth.v1.SignOutUserRequest
-	(*SignOutUserResponse)(nil),       // 11: wisconsinauv.auth.v1.SignOutUserResponse
-	(*MarkEmailVerifiedRequest)(nil),  // 12: wisconsinauv.auth.v1.MarkEmailVerifiedRequest
-	(*MarkEmailVerifiedResponse)(nil), // 13: wisconsinauv.auth.v1.MarkEmailVerifiedResponse
-	(*DeactivateUserRequest)(nil),     // 14: wisconsinauv.auth.v1.DeactivateUserRequest
-	(*DeactivateUserResponse)(nil),    // 15: wisconsinauv.auth.v1.DeactivateUserResponse
-	(*ReactivateUserRequest)(nil),     // 16: wisconsinauv.auth.v1.ReactivateUserRequest
-	(*ReactivateUserResponse)(nil),    // 17: wisconsinauv.auth.v1.ReactivateUserResponse
-	(*SendPasswordResetRequest)(nil),  // 18: wisconsinauv.auth.v1.SendPasswordResetRequest
-	(*SendPasswordResetResponse)(nil), // 19: wisconsinauv.auth.v1.SendPasswordResetResponse
-	(*timestamppb.Timestamp)(nil),     // 20: google.protobuf.Timestamp
+	(*Group)(nil),                     // 2: wisconsinauv.auth.v1.Group
+	(*ListUsersRequest)(nil),          // 3: wisconsinauv.auth.v1.ListUsersRequest
+	(*ListUsersResponse)(nil),         // 4: wisconsinauv.auth.v1.ListUsersResponse
+	(*SetUserPasswordRequest)(nil),    // 5: wisconsinauv.auth.v1.SetUserPasswordRequest
+	(*SetUserPasswordResponse)(nil),   // 6: wisconsinauv.auth.v1.SetUserPasswordResponse
+	(*DeleteUserRequest)(nil),         // 7: wisconsinauv.auth.v1.DeleteUserRequest
+	(*DeleteUserResponse)(nil),        // 8: wisconsinauv.auth.v1.DeleteUserResponse
+	(*SignOutUserRequest)(nil),        // 9: wisconsinauv.auth.v1.SignOutUserRequest
+	(*SignOutUserResponse)(nil),       // 10: wisconsinauv.auth.v1.SignOutUserResponse
+	(*MarkEmailVerifiedRequest)(nil),  // 11: wisconsinauv.auth.v1.MarkEmailVerifiedRequest
+	(*MarkEmailVerifiedResponse)(nil), // 12: wisconsinauv.auth.v1.MarkEmailVerifiedResponse
+	(*DeactivateUserRequest)(nil),     // 13: wisconsinauv.auth.v1.DeactivateUserRequest
+	(*DeactivateUserResponse)(nil),    // 14: wisconsinauv.auth.v1.DeactivateUserResponse
+	(*ReactivateUserRequest)(nil),     // 15: wisconsinauv.auth.v1.ReactivateUserRequest
+	(*ReactivateUserResponse)(nil),    // 16: wisconsinauv.auth.v1.ReactivateUserResponse
+	(*SendPasswordResetRequest)(nil),  // 17: wisconsinauv.auth.v1.SendPasswordResetRequest
+	(*SendPasswordResetResponse)(nil), // 18: wisconsinauv.auth.v1.SendPasswordResetResponse
+	(*timestamppb.Timestamp)(nil),     // 19: google.protobuf.Timestamp
 }
 var file_wisconsinauv_auth_v1_user_proto_depIdxs = []int32{
-	20, // 0: wisconsinauv.auth.v1.User.created_at:type_name -> google.protobuf.Timestamp
-	20, // 1: wisconsinauv.auth.v1.User.last_login_at:type_name -> google.protobuf.Timestamp
-	20, // 2: wisconsinauv.auth.v1.Profile.created_at:type_name -> google.protobuf.Timestamp
+	19, // 0: wisconsinauv.auth.v1.User.created_at:type_name -> google.protobuf.Timestamp
+	19, // 1: wisconsinauv.auth.v1.User.last_login_at:type_name -> google.protobuf.Timestamp
+	19, // 2: wisconsinauv.auth.v1.Profile.created_at:type_name -> google.protobuf.Timestamp
 	0,  // 3: wisconsinauv.auth.v1.ListUsersResponse.users:type_name -> wisconsinauv.auth.v1.User
-	0,  // 4: wisconsinauv.auth.v1.UpdateUserResponse.user:type_name -> wisconsinauv.auth.v1.User
-	0,  // 5: wisconsinauv.auth.v1.MarkEmailVerifiedResponse.user:type_name -> wisconsinauv.auth.v1.User
-	0,  // 6: wisconsinauv.auth.v1.DeactivateUserResponse.user:type_name -> wisconsinauv.auth.v1.User
-	0,  // 7: wisconsinauv.auth.v1.ReactivateUserResponse.user:type_name -> wisconsinauv.auth.v1.User
-	2,  // 8: wisconsinauv.auth.v1.UserService.ListUsers:input_type -> wisconsinauv.auth.v1.ListUsersRequest
-	4,  // 9: wisconsinauv.auth.v1.UserService.UpdateUser:input_type -> wisconsinauv.auth.v1.UpdateUserRequest
-	6,  // 10: wisconsinauv.auth.v1.UserService.SetUserPassword:input_type -> wisconsinauv.auth.v1.SetUserPasswordRequest
-	8,  // 11: wisconsinauv.auth.v1.UserService.DeleteUser:input_type -> wisconsinauv.auth.v1.DeleteUserRequest
-	10, // 12: wisconsinauv.auth.v1.UserService.SignOutUser:input_type -> wisconsinauv.auth.v1.SignOutUserRequest
-	12, // 13: wisconsinauv.auth.v1.UserService.MarkEmailVerified:input_type -> wisconsinauv.auth.v1.MarkEmailVerifiedRequest
-	14, // 14: wisconsinauv.auth.v1.UserService.DeactivateUser:input_type -> wisconsinauv.auth.v1.DeactivateUserRequest
-	16, // 15: wisconsinauv.auth.v1.UserService.ReactivateUser:input_type -> wisconsinauv.auth.v1.ReactivateUserRequest
-	18, // 16: wisconsinauv.auth.v1.UserService.SendPasswordReset:input_type -> wisconsinauv.auth.v1.SendPasswordResetRequest
-	3,  // 17: wisconsinauv.auth.v1.UserService.ListUsers:output_type -> wisconsinauv.auth.v1.ListUsersResponse
-	5,  // 18: wisconsinauv.auth.v1.UserService.UpdateUser:output_type -> wisconsinauv.auth.v1.UpdateUserResponse
-	7,  // 19: wisconsinauv.auth.v1.UserService.SetUserPassword:output_type -> wisconsinauv.auth.v1.SetUserPasswordResponse
-	9,  // 20: wisconsinauv.auth.v1.UserService.DeleteUser:output_type -> wisconsinauv.auth.v1.DeleteUserResponse
-	11, // 21: wisconsinauv.auth.v1.UserService.SignOutUser:output_type -> wisconsinauv.auth.v1.SignOutUserResponse
-	13, // 22: wisconsinauv.auth.v1.UserService.MarkEmailVerified:output_type -> wisconsinauv.auth.v1.MarkEmailVerifiedResponse
-	15, // 23: wisconsinauv.auth.v1.UserService.DeactivateUser:output_type -> wisconsinauv.auth.v1.DeactivateUserResponse
-	17, // 24: wisconsinauv.auth.v1.UserService.ReactivateUser:output_type -> wisconsinauv.auth.v1.ReactivateUserResponse
-	19, // 25: wisconsinauv.auth.v1.UserService.SendPasswordReset:output_type -> wisconsinauv.auth.v1.SendPasswordResetResponse
-	17, // [17:26] is the sub-list for method output_type
-	8,  // [8:17] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	0,  // 4: wisconsinauv.auth.v1.MarkEmailVerifiedResponse.user:type_name -> wisconsinauv.auth.v1.User
+	0,  // 5: wisconsinauv.auth.v1.DeactivateUserResponse.user:type_name -> wisconsinauv.auth.v1.User
+	0,  // 6: wisconsinauv.auth.v1.ReactivateUserResponse.user:type_name -> wisconsinauv.auth.v1.User
+	3,  // 7: wisconsinauv.auth.v1.UserService.ListUsers:input_type -> wisconsinauv.auth.v1.ListUsersRequest
+	5,  // 8: wisconsinauv.auth.v1.UserService.SetUserPassword:input_type -> wisconsinauv.auth.v1.SetUserPasswordRequest
+	7,  // 9: wisconsinauv.auth.v1.UserService.DeleteUser:input_type -> wisconsinauv.auth.v1.DeleteUserRequest
+	9,  // 10: wisconsinauv.auth.v1.UserService.SignOutUser:input_type -> wisconsinauv.auth.v1.SignOutUserRequest
+	11, // 11: wisconsinauv.auth.v1.UserService.MarkEmailVerified:input_type -> wisconsinauv.auth.v1.MarkEmailVerifiedRequest
+	13, // 12: wisconsinauv.auth.v1.UserService.DeactivateUser:input_type -> wisconsinauv.auth.v1.DeactivateUserRequest
+	15, // 13: wisconsinauv.auth.v1.UserService.ReactivateUser:input_type -> wisconsinauv.auth.v1.ReactivateUserRequest
+	17, // 14: wisconsinauv.auth.v1.UserService.SendPasswordReset:input_type -> wisconsinauv.auth.v1.SendPasswordResetRequest
+	4,  // 15: wisconsinauv.auth.v1.UserService.ListUsers:output_type -> wisconsinauv.auth.v1.ListUsersResponse
+	6,  // 16: wisconsinauv.auth.v1.UserService.SetUserPassword:output_type -> wisconsinauv.auth.v1.SetUserPasswordResponse
+	8,  // 17: wisconsinauv.auth.v1.UserService.DeleteUser:output_type -> wisconsinauv.auth.v1.DeleteUserResponse
+	10, // 18: wisconsinauv.auth.v1.UserService.SignOutUser:output_type -> wisconsinauv.auth.v1.SignOutUserResponse
+	12, // 19: wisconsinauv.auth.v1.UserService.MarkEmailVerified:output_type -> wisconsinauv.auth.v1.MarkEmailVerifiedResponse
+	14, // 20: wisconsinauv.auth.v1.UserService.DeactivateUser:output_type -> wisconsinauv.auth.v1.DeactivateUserResponse
+	16, // 21: wisconsinauv.auth.v1.UserService.ReactivateUser:output_type -> wisconsinauv.auth.v1.ReactivateUserResponse
+	18, // 22: wisconsinauv.auth.v1.UserService.SendPasswordReset:output_type -> wisconsinauv.auth.v1.SendPasswordResetResponse
+	15, // [15:23] is the sub-list for method output_type
+	7,  // [7:15] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_wisconsinauv_auth_v1_user_proto_init() }
@@ -1173,14 +1112,13 @@ func file_wisconsinauv_auth_v1_user_proto_init() {
 	if File_wisconsinauv_auth_v1_user_proto != nil {
 		return
 	}
-	file_wisconsinauv_auth_v1_user_proto_msgTypes[4].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_wisconsinauv_auth_v1_user_proto_rawDesc), len(file_wisconsinauv_auth_v1_user_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

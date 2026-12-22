@@ -67,6 +67,9 @@ const (
 	// AuthServiceSignInWithCodeProcedure is the fully-qualified name of the AuthService's
 	// SignInWithCode RPC.
 	AuthServiceSignInWithCodeProcedure = "/wisconsinauv.auth.v1.AuthService/SignInWithCode"
+	// AuthServiceGetWaitingAppProcedure is the fully-qualified name of the AuthService's GetWaitingApp
+	// RPC.
+	AuthServiceGetWaitingAppProcedure = "/wisconsinauv.auth.v1.AuthService/GetWaitingApp"
 )
 
 // AuthServiceClient is a client for the wisconsinauv.auth.v1.AuthService service.
@@ -75,8 +78,8 @@ type AuthServiceClient interface {
 	GetSession(context.Context, *v1.GetSessionRequest) (*v1.GetSessionResponse, error)
 	// Login accepts a username or an email.
 	Login(context.Context, *v1.LoginRequest) (*v1.LoginResponse, error)
-	// Register creates an account and signs it in. Only an invite can
-	// make it an admin.
+	// Register creates an account and signs it in. Only an invite can put it
+	// in groups.
 	Register(context.Context, *v1.RegisterRequest) (*v1.RegisterResponse, error)
 	Logout(context.Context, *v1.LogoutRequest) (*v1.LogoutResponse, error)
 	UpdateProfile(context.Context, *v1.UpdateProfileRequest) (*v1.UpdateProfileResponse, error)
@@ -95,6 +98,9 @@ type AuthServiceClient interface {
 	// RequestSignInCode responds the same whether or not the account exists.
 	RequestSignInCode(context.Context, *v1.RequestSignInCodeRequest) (*v1.RequestSignInCodeResponse, error)
 	SignInWithCode(context.Context, *v1.SignInWithCodeRequest) (*v1.SignInWithCodeResponse, error)
+	// GetWaitingApp returns the app a sign-in is for, or NotFound once it has
+	// finished or timed out.
+	GetWaitingApp(context.Context, *v1.GetWaitingAppRequest) (*v1.GetWaitingAppResponse, error)
 }
 
 // NewAuthServiceClient constructs a client for the wisconsinauv.auth.v1.AuthService service. By
@@ -186,6 +192,12 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(authServiceMethods.ByName("SignInWithCode")),
 			connect.WithClientOptions(opts...),
 		),
+		getWaitingApp: connect.NewClient[v1.GetWaitingAppRequest, v1.GetWaitingAppResponse](
+			httpClient,
+			baseURL+AuthServiceGetWaitingAppProcedure,
+			connect.WithSchema(authServiceMethods.ByName("GetWaitingApp")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -204,6 +216,7 @@ type authServiceClient struct {
 	resetPassword        *connect.Client[v1.ResetPasswordRequest, v1.ResetPasswordResponse]
 	requestSignInCode    *connect.Client[v1.RequestSignInCodeRequest, v1.RequestSignInCodeResponse]
 	signInWithCode       *connect.Client[v1.SignInWithCodeRequest, v1.SignInWithCodeResponse]
+	getWaitingApp        *connect.Client[v1.GetWaitingAppRequest, v1.GetWaitingAppResponse]
 }
 
 // GetSession calls wisconsinauv.auth.v1.AuthService.GetSession.
@@ -323,14 +336,23 @@ func (c *authServiceClient) SignInWithCode(ctx context.Context, req *v1.SignInWi
 	return nil, err
 }
 
+// GetWaitingApp calls wisconsinauv.auth.v1.AuthService.GetWaitingApp.
+func (c *authServiceClient) GetWaitingApp(ctx context.Context, req *v1.GetWaitingAppRequest) (*v1.GetWaitingAppResponse, error) {
+	response, err := c.getWaitingApp.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // AuthServiceHandler is an implementation of the wisconsinauv.auth.v1.AuthService service.
 type AuthServiceHandler interface {
 	// GetSession returns the signed-in user, or no user when signed out.
 	GetSession(context.Context, *v1.GetSessionRequest) (*v1.GetSessionResponse, error)
 	// Login accepts a username or an email.
 	Login(context.Context, *v1.LoginRequest) (*v1.LoginResponse, error)
-	// Register creates an account and signs it in. Only an invite can
-	// make it an admin.
+	// Register creates an account and signs it in. Only an invite can put it
+	// in groups.
 	Register(context.Context, *v1.RegisterRequest) (*v1.RegisterResponse, error)
 	Logout(context.Context, *v1.LogoutRequest) (*v1.LogoutResponse, error)
 	UpdateProfile(context.Context, *v1.UpdateProfileRequest) (*v1.UpdateProfileResponse, error)
@@ -349,6 +371,9 @@ type AuthServiceHandler interface {
 	// RequestSignInCode responds the same whether or not the account exists.
 	RequestSignInCode(context.Context, *v1.RequestSignInCodeRequest) (*v1.RequestSignInCodeResponse, error)
 	SignInWithCode(context.Context, *v1.SignInWithCodeRequest) (*v1.SignInWithCodeResponse, error)
+	// GetWaitingApp returns the app a sign-in is for, or NotFound once it has
+	// finished or timed out.
+	GetWaitingApp(context.Context, *v1.GetWaitingAppRequest) (*v1.GetWaitingAppResponse, error)
 }
 
 // NewAuthServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -436,6 +461,12 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(authServiceMethods.ByName("SignInWithCode")),
 		connect.WithHandlerOptions(opts...),
 	)
+	authServiceGetWaitingAppHandler := connect.NewUnaryHandlerSimple(
+		AuthServiceGetWaitingAppProcedure,
+		svc.GetWaitingApp,
+		connect.WithSchema(authServiceMethods.ByName("GetWaitingApp")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/wisconsinauv.auth.v1.AuthService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AuthServiceGetSessionProcedure:
@@ -464,6 +495,8 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 			authServiceRequestSignInCodeHandler.ServeHTTP(w, r)
 		case AuthServiceSignInWithCodeProcedure:
 			authServiceSignInWithCodeHandler.ServeHTTP(w, r)
+		case AuthServiceGetWaitingAppProcedure:
+			authServiceGetWaitingAppHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -523,4 +556,8 @@ func (UnimplementedAuthServiceHandler) RequestSignInCode(context.Context, *v1.Re
 
 func (UnimplementedAuthServiceHandler) SignInWithCode(context.Context, *v1.SignInWithCodeRequest) (*v1.SignInWithCodeResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("wisconsinauv.auth.v1.AuthService.SignInWithCode is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) GetWaitingApp(context.Context, *v1.GetWaitingAppRequest) (*v1.GetWaitingAppResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("wisconsinauv.auth.v1.AuthService.GetWaitingApp is not implemented"))
 }

@@ -7,9 +7,6 @@ import "google/protobuf/timestamp.proto";
 // UserService is for admins managing accounts.
 service UserService {
   rpc ListUsers(ListUsersRequest) returns (ListUsersResponse) {}
-  // UpdateUser fails when an admin takes away their own access or disables
-  // themselves, so there is always at least one admin.
-  rpc UpdateUser(UpdateUserRequest) returns (UpdateUserResponse) {}
   // SetUserPassword signs the user out everywhere.
   rpc SetUserPassword(SetUserPasswordRequest) returns (SetUserPasswordResponse) {}
   rpc DeleteUser(DeleteUserRequest) returns (DeleteUserResponse) {}
@@ -17,7 +14,8 @@ service UserService {
   // MarkEmailVerified trusts the user's current email without a code.
   rpc MarkEmailVerified(MarkEmailVerifiedRequest) returns (MarkEmailVerifiedResponse) {}
   // DeactivateUser signs the user out everywhere. They can't sign in by any
-  // method until reactivated.
+  // method until reactivated. Like DeleteUser, it fails for the caller's own
+  // account, so there is always at least one admin.
   rpc DeactivateUser(DeactivateUserRequest) returns (DeactivateUserResponse) {}
   rpc ReactivateUser(ReactivateUserRequest) returns (ReactivateUserResponse) {}
   // SendPasswordReset emails the user a password reset code. It fails with
@@ -31,6 +29,7 @@ message User {
   string name = 2;
   string username = 3;
   string email = 4;
+  // Has the admin role on this site.
   bool admin = 5;
   bool disabled = 6;
   bool has_password = 7;
@@ -53,21 +52,17 @@ message Profile {
   google.protobuf.Timestamp created_at = 4;
 }
 
+// Group is a set of people who get the same access to apps.
+message Group {
+  // UUID.
+  string id = 1;
+  string name = 2;
+}
+
 message ListUsersRequest {}
 
 message ListUsersResponse {
   repeated User users = 1;
-}
-
-message UpdateUserRequest {
-  string id = 1;
-  optional bool admin = 2;
-  // Disabling a user signs them out everywhere.
-  optional bool disabled = 3;
-}
-
-message UpdateUserResponse {
-  User user = 1;
 }
 
 message SetUserPasswordRequest {

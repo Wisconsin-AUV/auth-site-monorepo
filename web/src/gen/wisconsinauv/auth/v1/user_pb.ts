@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file wisconsinauv/auth/v1/user.proto.
  */
 export const file_wisconsinauv_auth_v1_user: GenFile = /*@__PURE__*/
-  fileDesc("Ch93aXNjb25zaW5hdXYvYXV0aC92MS91c2VyLnByb3RvEhR3aXNjb25zaW5hdXYuYXV0aC52MSK5AgoEVXNlchIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCHVzZXJuYW1lGAMgASgJEg0KBWVtYWlsGAQgASgJEg0KBWFkbWluGAUgASgIEhAKCGRpc2FibGVkGAYgASgIEhQKDGhhc19wYXNzd29yZBgHIAEoCBIUCgxzbGFja19saW5rZWQYCCABKAgSLgoKY3JlYXRlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMQoNbGFzdF9sb2dpbl9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFgoOZW1haWxfdmVyaWZpZWQYCyABKAgSFQoNcGVuZGluZ19lbWFpbBgMIAEoCRIXCg9hY3RpdmVfc2Vzc2lvbnMYDSABKAUiZQoHUHJvZmlsZRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCHVzZXJuYW1lGAMgASgJEi4KCmNyZWF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhIKEExpc3RVc2Vyc1JlcXVlc3QiPgoRTGlzdFVzZXJzUmVzcG9uc2USKQoFdXNlcnMYASADKAsyGi53aXNjb25zaW5hdXYuYXV0aC52MS5Vc2VyImEKEVVwZGF0ZVVzZXJSZXF1ZXN0EgoKAmlkGAEgASgJEhIKBWFkbWluGAIgASgISACIAQESFQoIZGlzYWJsZWQYAyABKAhIAYgBAUIICgZfYWRtaW5CCwoJX2Rpc2FibGVkIj4KElVwZGF0ZVVzZXJSZXNwb25zZRIoCgR1c2VyGAEgASgLMhoud2lzY29uc2luYXV2LmF1dGgudjEuVXNlciI2ChZTZXRVc2VyUGFzc3dvcmRSZXF1ZXN0EgoKAmlkGAEgASgJEhAKCHBhc3N3b3JkGAIgASgJIhkKF1NldFVzZXJQYXNzd29yZFJlc3BvbnNlIh8KEURlbGV0ZVVzZXJSZXF1ZXN0EgoKAmlkGAEgASgJIhQKEkRlbGV0ZVVzZXJSZXNwb25zZSIgChJTaWduT3V0VXNlclJlcXVlc3QSCgoCaWQYASABKAkiFQoTU2lnbk91dFVzZXJSZXNwb25zZSImChhNYXJrRW1haWxWZXJpZmllZFJlcXVlc3QSCgoCaWQYASABKAkiRQoZTWFya0VtYWlsVmVyaWZpZWRSZXNwb25zZRIoCgR1c2VyGAEgASgLMhoud2lzY29uc2luYXV2LmF1dGgudjEuVXNlciIjChVEZWFjdGl2YXRlVXNlclJlcXVlc3QSCgoCaWQYASABKAkiWgoWRGVhY3RpdmF0ZVVzZXJSZXNwb25zZRIoCgR1c2VyGAEgASgLMhoud2lzY29uc2luYXV2LmF1dGgudjEuVXNlchIWCg5zZXNzaW9uc19lbmRlZBgCIAEoAyIjChVSZWFjdGl2YXRlVXNlclJlcXVlc3QSCgoCaWQYASABKAkiQgoWUmVhY3RpdmF0ZVVzZXJSZXNwb25zZRIoCgR1c2VyGAEgASgLMhoud2lzY29uc2luYXV2LmF1dGgudjEuVXNlciImChhTZW5kUGFzc3dvcmRSZXNldFJlcXVlc3QSCgoCaWQYASABKAkiGwoZU2VuZFBhc3N3b3JkUmVzZXRSZXNwb25zZTLZBwoLVXNlclNlcnZpY2USXgoJTGlzdFVzZXJzEiYud2lzY29uc2luYXV2LmF1dGgudjEuTGlzdFVzZXJzUmVxdWVzdBonLndpc2NvbnNpbmF1di5hdXRoLnYxLkxpc3RVc2Vyc1Jlc3BvbnNlIgASYQoKVXBkYXRlVXNlchInLndpc2NvbnNpbmF1di5hdXRoLnYxLlVwZGF0ZVVzZXJSZXF1ZXN0Gigud2lzY29uc2luYXV2LmF1dGgudjEuVXBkYXRlVXNlclJlc3BvbnNlIgAScAoPU2V0VXNlclBhc3N3b3JkEiwud2lzY29uc2luYXV2LmF1dGgudjEuU2V0VXNlclBhc3N3b3JkUmVxdWVzdBotLndpc2NvbnNpbmF1di5hdXRoLnYxLlNldFVzZXJQYXNzd29yZFJlc3BvbnNlIgASYQoKRGVsZXRlVXNlchInLndpc2NvbnNpbmF1di5hdXRoLnYxLkRlbGV0ZVVzZXJSZXF1ZXN0Gigud2lzY29uc2luYXV2LmF1dGgudjEuRGVsZXRlVXNlclJlc3BvbnNlIgASZAoLU2lnbk91dFVzZXISKC53aXNjb25zaW5hdXYuYXV0aC52MS5TaWduT3V0VXNlclJlcXVlc3QaKS53aXNjb25zaW5hdXYuYXV0aC52MS5TaWduT3V0VXNlclJlc3BvbnNlIgASdgoRTWFya0VtYWlsVmVyaWZpZWQSLi53aXNjb25zaW5hdXYuYXV0aC52MS5NYXJrRW1haWxWZXJpZmllZFJlcXVlc3QaLy53aXNjb25zaW5hdXYuYXV0aC52MS5NYXJrRW1haWxWZXJpZmllZFJlc3BvbnNlIgASbQoORGVhY3RpdmF0ZVVzZXISKy53aXNjb25zaW5hdXYuYXV0aC52MS5EZWFjdGl2YXRlVXNlclJlcXVlc3QaLC53aXNjb25zaW5hdXYuYXV0aC52MS5EZWFjdGl2YXRlVXNlclJlc3BvbnNlIgASbQoOUmVhY3RpdmF0ZVVzZXISKy53aXNjb25zaW5hdXYuYXV0aC52MS5SZWFjdGl2YXRlVXNlclJlcXVlc3QaLC53aXNjb25zaW5hdXYuYXV0aC52MS5SZWFjdGl2YXRlVXNlclJlc3BvbnNlIgASdgoRU2VuZFBhc3N3b3JkUmVzZXQSLi53aXNjb25zaW5hdXYuYXV0aC52MS5TZW5kUGFzc3dvcmRSZXNldFJlcXVlc3QaLy53aXNjb25zaW5hdXYuYXV0aC52MS5TZW5kUGFzc3dvcmRSZXNldFJlc3BvbnNlIgBC6AEKGGNvbS53aXNjb25zaW5hdXYuYXV0aC52MUIJVXNlclByb3RvUAFaT2dpdGh1Yi5jb20vV2lzY29uc2luLUFVVi9hdXRoLXNpdGUtbW9ub3JlcG8vYXBpL2dlbi93aXNjb25zaW5hdXYvYXV0aC92MTthdXRodjGiAgNXQViqAhRXaXNjb25zaW5hdXYuQXV0aC5WMcoCFFdpc2NvbnNpbmF1dlxBdXRoXFYx4gIgV2lzY29uc2luYXV2XEF1dGhcVjFcR1BCTWV0YWRhdGHqAhZXaXNjb25zaW5hdXY6OkF1dGg6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("Ch93aXNjb25zaW5hdXYvYXV0aC92MS91c2VyLnByb3RvEhR3aXNjb25zaW5hdXYuYXV0aC52MSK5AgoEVXNlchIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCHVzZXJuYW1lGAMgASgJEg0KBWVtYWlsGAQgASgJEg0KBWFkbWluGAUgASgIEhAKCGRpc2FibGVkGAYgASgIEhQKDGhhc19wYXNzd29yZBgHIAEoCBIUCgxzbGFja19saW5rZWQYCCABKAgSLgoKY3JlYXRlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMQoNbGFzdF9sb2dpbl9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFgoOZW1haWxfdmVyaWZpZWQYCyABKAgSFQoNcGVuZGluZ19lbWFpbBgMIAEoCRIXCg9hY3RpdmVfc2Vzc2lvbnMYDSABKAUiZQoHUHJvZmlsZRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCHVzZXJuYW1lGAMgASgJEi4KCmNyZWF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIiEKBUdyb3VwEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkiEgoQTGlzdFVzZXJzUmVxdWVzdCI+ChFMaXN0VXNlcnNSZXNwb25zZRIpCgV1c2VycxgBIAMoCzIaLndpc2NvbnNpbmF1di5hdXRoLnYxLlVzZXIiNgoWU2V0VXNlclBhc3N3b3JkUmVxdWVzdBIKCgJpZBgBIAEoCRIQCghwYXNzd29yZBgCIAEoCSIZChdTZXRVc2VyUGFzc3dvcmRSZXNwb25zZSIfChFEZWxldGVVc2VyUmVxdWVzdBIKCgJpZBgBIAEoCSIUChJEZWxldGVVc2VyUmVzcG9uc2UiIAoSU2lnbk91dFVzZXJSZXF1ZXN0EgoKAmlkGAEgASgJIhUKE1NpZ25PdXRVc2VyUmVzcG9uc2UiJgoYTWFya0VtYWlsVmVyaWZpZWRSZXF1ZXN0EgoKAmlkGAEgASgJIkUKGU1hcmtFbWFpbFZlcmlmaWVkUmVzcG9uc2USKAoEdXNlchgBIAEoCzIaLndpc2NvbnNpbmF1di5hdXRoLnYxLlVzZXIiIwoVRGVhY3RpdmF0ZVVzZXJSZXF1ZXN0EgoKAmlkGAEgASgJIloKFkRlYWN0aXZhdGVVc2VyUmVzcG9uc2USKAoEdXNlchgBIAEoCzIaLndpc2NvbnNpbmF1di5hdXRoLnYxLlVzZXISFgoOc2Vzc2lvbnNfZW5kZWQYAiABKAMiIwoVUmVhY3RpdmF0ZVVzZXJSZXF1ZXN0EgoKAmlkGAEgASgJIkIKFlJlYWN0aXZhdGVVc2VyUmVzcG9uc2USKAoEdXNlchgBIAEoCzIaLndpc2NvbnNpbmF1di5hdXRoLnYxLlVzZXIiJgoYU2VuZFBhc3N3b3JkUmVzZXRSZXF1ZXN0EgoKAmlkGAEgASgJIhsKGVNlbmRQYXNzd29yZFJlc2V0UmVzcG9uc2Uy9gYKC1VzZXJTZXJ2aWNlEl4KCUxpc3RVc2VycxImLndpc2NvbnNpbmF1di5hdXRoLnYxLkxpc3RVc2Vyc1JlcXVlc3QaJy53aXNjb25zaW5hdXYuYXV0aC52MS5MaXN0VXNlcnNSZXNwb25zZSIAEnAKD1NldFVzZXJQYXNzd29yZBIsLndpc2NvbnNpbmF1di5hdXRoLnYxLlNldFVzZXJQYXNzd29yZFJlcXVlc3QaLS53aXNjb25zaW5hdXYuYXV0aC52MS5TZXRVc2VyUGFzc3dvcmRSZXNwb25zZSIAEmEKCkRlbGV0ZVVzZXISJy53aXNjb25zaW5hdXYuYXV0aC52MS5EZWxldGVVc2VyUmVxdWVzdBooLndpc2NvbnNpbmF1di5hdXRoLnYxLkRlbGV0ZVVzZXJSZXNwb25zZSIAEmQKC1NpZ25PdXRVc2VyEigud2lzY29uc2luYXV2LmF1dGgudjEuU2lnbk91dFVzZXJSZXF1ZXN0Gikud2lzY29uc2luYXV2LmF1dGgudjEuU2lnbk91dFVzZXJSZXNwb25zZSIAEnYKEU1hcmtFbWFpbFZlcmlmaWVkEi4ud2lzY29uc2luYXV2LmF1dGgudjEuTWFya0VtYWlsVmVyaWZpZWRSZXF1ZXN0Gi8ud2lzY29uc2luYXV2LmF1dGgudjEuTWFya0VtYWlsVmVyaWZpZWRSZXNwb25zZSIAEm0KDkRlYWN0aXZhdGVVc2VyEisud2lzY29uc2luYXV2LmF1dGgudjEuRGVhY3RpdmF0ZVVzZXJSZXF1ZXN0Giwud2lzY29uc2luYXV2LmF1dGgudjEuRGVhY3RpdmF0ZVVzZXJSZXNwb25zZSIAEm0KDlJlYWN0aXZhdGVVc2VyEisud2lzY29uc2luYXV2LmF1dGgudjEuUmVhY3RpdmF0ZVVzZXJSZXF1ZXN0Giwud2lzY29uc2luYXV2LmF1dGgudjEuUmVhY3RpdmF0ZVVzZXJSZXNwb25zZSIAEnYKEVNlbmRQYXNzd29yZFJlc2V0Ei4ud2lzY29uc2luYXV2LmF1dGgudjEuU2VuZFBhc3N3b3JkUmVzZXRSZXF1ZXN0Gi8ud2lzY29uc2luYXV2LmF1dGgudjEuU2VuZFBhc3N3b3JkUmVzZXRSZXNwb25zZSIAQugBChhjb20ud2lzY29uc2luYXV2LmF1dGgudjFCCVVzZXJQcm90b1ABWk9naXRodWIuY29tL1dpc2NvbnNpbi1BVVYvYXV0aC1zaXRlLW1vbm9yZXBvL2FwaS9nZW4vd2lzY29uc2luYXV2L2F1dGgvdjE7YXV0aHYxogIDV0FYqgIUV2lzY29uc2luYXV2LkF1dGguVjHKAhRXaXNjb25zaW5hdXZcQXV0aFxWMeICIFdpc2NvbnNpbmF1dlxBdXRoXFYxXEdQQk1ldGFkYXRh6gIWV2lzY29uc2luYXV2OjpBdXRoOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message wisconsinauv.auth.v1.User
@@ -41,6 +41,8 @@ export type User = Message<"wisconsinauv.auth.v1.User"> & {
   email: string;
 
   /**
+   * Has the admin role on this site.
+   *
    * @generated from field: bool admin = 5;
    */
   admin: boolean;
@@ -134,6 +136,32 @@ export const ProfileSchema: GenMessage<Profile> = /*@__PURE__*/
   messageDesc(file_wisconsinauv_auth_v1_user, 1);
 
 /**
+ * Group is a set of people who get the same access to apps.
+ *
+ * @generated from message wisconsinauv.auth.v1.Group
+ */
+export type Group = Message<"wisconsinauv.auth.v1.Group"> & {
+  /**
+   * UUID.
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message wisconsinauv.auth.v1.Group.
+ * Use `create(GroupSchema)` to create a new message.
+ */
+export const GroupSchema: GenMessage<Group> = /*@__PURE__*/
+  messageDesc(file_wisconsinauv_auth_v1_user, 2);
+
+/**
  * @generated from message wisconsinauv.auth.v1.ListUsersRequest
  */
 export type ListUsersRequest = Message<"wisconsinauv.auth.v1.ListUsersRequest"> & {
@@ -144,7 +172,7 @@ export type ListUsersRequest = Message<"wisconsinauv.auth.v1.ListUsersRequest"> 
  * Use `create(ListUsersRequestSchema)` to create a new message.
  */
 export const ListUsersRequestSchema: GenMessage<ListUsersRequest> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_user, 2);
+  messageDesc(file_wisconsinauv_auth_v1_user, 3);
 
 /**
  * @generated from message wisconsinauv.auth.v1.ListUsersResponse
@@ -161,53 +189,7 @@ export type ListUsersResponse = Message<"wisconsinauv.auth.v1.ListUsersResponse"
  * Use `create(ListUsersResponseSchema)` to create a new message.
  */
 export const ListUsersResponseSchema: GenMessage<ListUsersResponse> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_user, 3);
-
-/**
- * @generated from message wisconsinauv.auth.v1.UpdateUserRequest
- */
-export type UpdateUserRequest = Message<"wisconsinauv.auth.v1.UpdateUserRequest"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-
-  /**
-   * @generated from field: optional bool admin = 2;
-   */
-  admin?: boolean | undefined;
-
-  /**
-   * Disabling a user signs them out everywhere.
-   *
-   * @generated from field: optional bool disabled = 3;
-   */
-  disabled?: boolean | undefined;
-};
-
-/**
- * Describes the message wisconsinauv.auth.v1.UpdateUserRequest.
- * Use `create(UpdateUserRequestSchema)` to create a new message.
- */
-export const UpdateUserRequestSchema: GenMessage<UpdateUserRequest> = /*@__PURE__*/
   messageDesc(file_wisconsinauv_auth_v1_user, 4);
-
-/**
- * @generated from message wisconsinauv.auth.v1.UpdateUserResponse
- */
-export type UpdateUserResponse = Message<"wisconsinauv.auth.v1.UpdateUserResponse"> & {
-  /**
-   * @generated from field: wisconsinauv.auth.v1.User user = 1;
-   */
-  user?: User | undefined;
-};
-
-/**
- * Describes the message wisconsinauv.auth.v1.UpdateUserResponse.
- * Use `create(UpdateUserResponseSchema)` to create a new message.
- */
-export const UpdateUserResponseSchema: GenMessage<UpdateUserResponse> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_user, 5);
 
 /**
  * @generated from message wisconsinauv.auth.v1.SetUserPasswordRequest
@@ -229,7 +211,7 @@ export type SetUserPasswordRequest = Message<"wisconsinauv.auth.v1.SetUserPasswo
  * Use `create(SetUserPasswordRequestSchema)` to create a new message.
  */
 export const SetUserPasswordRequestSchema: GenMessage<SetUserPasswordRequest> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_user, 6);
+  messageDesc(file_wisconsinauv_auth_v1_user, 5);
 
 /**
  * @generated from message wisconsinauv.auth.v1.SetUserPasswordResponse
@@ -242,7 +224,7 @@ export type SetUserPasswordResponse = Message<"wisconsinauv.auth.v1.SetUserPassw
  * Use `create(SetUserPasswordResponseSchema)` to create a new message.
  */
 export const SetUserPasswordResponseSchema: GenMessage<SetUserPasswordResponse> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_user, 7);
+  messageDesc(file_wisconsinauv_auth_v1_user, 6);
 
 /**
  * @generated from message wisconsinauv.auth.v1.DeleteUserRequest
@@ -259,7 +241,7 @@ export type DeleteUserRequest = Message<"wisconsinauv.auth.v1.DeleteUserRequest"
  * Use `create(DeleteUserRequestSchema)` to create a new message.
  */
 export const DeleteUserRequestSchema: GenMessage<DeleteUserRequest> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_user, 8);
+  messageDesc(file_wisconsinauv_auth_v1_user, 7);
 
 /**
  * @generated from message wisconsinauv.auth.v1.DeleteUserResponse
@@ -272,7 +254,7 @@ export type DeleteUserResponse = Message<"wisconsinauv.auth.v1.DeleteUserRespons
  * Use `create(DeleteUserResponseSchema)` to create a new message.
  */
 export const DeleteUserResponseSchema: GenMessage<DeleteUserResponse> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_user, 9);
+  messageDesc(file_wisconsinauv_auth_v1_user, 8);
 
 /**
  * @generated from message wisconsinauv.auth.v1.SignOutUserRequest
@@ -289,7 +271,7 @@ export type SignOutUserRequest = Message<"wisconsinauv.auth.v1.SignOutUserReques
  * Use `create(SignOutUserRequestSchema)` to create a new message.
  */
 export const SignOutUserRequestSchema: GenMessage<SignOutUserRequest> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_user, 10);
+  messageDesc(file_wisconsinauv_auth_v1_user, 9);
 
 /**
  * @generated from message wisconsinauv.auth.v1.SignOutUserResponse
@@ -302,7 +284,7 @@ export type SignOutUserResponse = Message<"wisconsinauv.auth.v1.SignOutUserRespo
  * Use `create(SignOutUserResponseSchema)` to create a new message.
  */
 export const SignOutUserResponseSchema: GenMessage<SignOutUserResponse> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_user, 11);
+  messageDesc(file_wisconsinauv_auth_v1_user, 10);
 
 /**
  * @generated from message wisconsinauv.auth.v1.MarkEmailVerifiedRequest
@@ -319,7 +301,7 @@ export type MarkEmailVerifiedRequest = Message<"wisconsinauv.auth.v1.MarkEmailVe
  * Use `create(MarkEmailVerifiedRequestSchema)` to create a new message.
  */
 export const MarkEmailVerifiedRequestSchema: GenMessage<MarkEmailVerifiedRequest> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_user, 12);
+  messageDesc(file_wisconsinauv_auth_v1_user, 11);
 
 /**
  * @generated from message wisconsinauv.auth.v1.MarkEmailVerifiedResponse
@@ -336,7 +318,7 @@ export type MarkEmailVerifiedResponse = Message<"wisconsinauv.auth.v1.MarkEmailV
  * Use `create(MarkEmailVerifiedResponseSchema)` to create a new message.
  */
 export const MarkEmailVerifiedResponseSchema: GenMessage<MarkEmailVerifiedResponse> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_user, 13);
+  messageDesc(file_wisconsinauv_auth_v1_user, 12);
 
 /**
  * @generated from message wisconsinauv.auth.v1.DeactivateUserRequest
@@ -353,7 +335,7 @@ export type DeactivateUserRequest = Message<"wisconsinauv.auth.v1.DeactivateUser
  * Use `create(DeactivateUserRequestSchema)` to create a new message.
  */
 export const DeactivateUserRequestSchema: GenMessage<DeactivateUserRequest> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_user, 14);
+  messageDesc(file_wisconsinauv_auth_v1_user, 13);
 
 /**
  * @generated from message wisconsinauv.auth.v1.DeactivateUserResponse
@@ -375,7 +357,7 @@ export type DeactivateUserResponse = Message<"wisconsinauv.auth.v1.DeactivateUse
  * Use `create(DeactivateUserResponseSchema)` to create a new message.
  */
 export const DeactivateUserResponseSchema: GenMessage<DeactivateUserResponse> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_user, 15);
+  messageDesc(file_wisconsinauv_auth_v1_user, 14);
 
 /**
  * @generated from message wisconsinauv.auth.v1.ReactivateUserRequest
@@ -392,7 +374,7 @@ export type ReactivateUserRequest = Message<"wisconsinauv.auth.v1.ReactivateUser
  * Use `create(ReactivateUserRequestSchema)` to create a new message.
  */
 export const ReactivateUserRequestSchema: GenMessage<ReactivateUserRequest> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_user, 16);
+  messageDesc(file_wisconsinauv_auth_v1_user, 15);
 
 /**
  * @generated from message wisconsinauv.auth.v1.ReactivateUserResponse
@@ -409,7 +391,7 @@ export type ReactivateUserResponse = Message<"wisconsinauv.auth.v1.ReactivateUse
  * Use `create(ReactivateUserResponseSchema)` to create a new message.
  */
 export const ReactivateUserResponseSchema: GenMessage<ReactivateUserResponse> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_user, 17);
+  messageDesc(file_wisconsinauv_auth_v1_user, 16);
 
 /**
  * @generated from message wisconsinauv.auth.v1.SendPasswordResetRequest
@@ -426,7 +408,7 @@ export type SendPasswordResetRequest = Message<"wisconsinauv.auth.v1.SendPasswor
  * Use `create(SendPasswordResetRequestSchema)` to create a new message.
  */
 export const SendPasswordResetRequestSchema: GenMessage<SendPasswordResetRequest> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_user, 18);
+  messageDesc(file_wisconsinauv_auth_v1_user, 17);
 
 /**
  * @generated from message wisconsinauv.auth.v1.SendPasswordResetResponse
@@ -439,7 +421,7 @@ export type SendPasswordResetResponse = Message<"wisconsinauv.auth.v1.SendPasswo
  * Use `create(SendPasswordResetResponseSchema)` to create a new message.
  */
 export const SendPasswordResetResponseSchema: GenMessage<SendPasswordResetResponse> = /*@__PURE__*/
-  messageDesc(file_wisconsinauv_auth_v1_user, 19);
+  messageDesc(file_wisconsinauv_auth_v1_user, 18);
 
 /**
  * UserService is for admins managing accounts.
@@ -454,17 +436,6 @@ export const UserService: GenService<{
     methodKind: "unary";
     input: typeof ListUsersRequestSchema;
     output: typeof ListUsersResponseSchema;
-  },
-  /**
-   * UpdateUser fails when an admin takes away their own access or disables
-   * themselves, so there is always at least one admin.
-   *
-   * @generated from rpc wisconsinauv.auth.v1.UserService.UpdateUser
-   */
-  updateUser: {
-    methodKind: "unary";
-    input: typeof UpdateUserRequestSchema;
-    output: typeof UpdateUserResponseSchema;
   },
   /**
    * SetUserPassword signs the user out everywhere.
@@ -504,7 +475,8 @@ export const UserService: GenService<{
   },
   /**
    * DeactivateUser signs the user out everywhere. They can't sign in by any
-   * method until reactivated.
+   * method until reactivated. Like DeleteUser, it fails for the caller's own
+   * account, so there is always at least one admin.
    *
    * @generated from rpc wisconsinauv.auth.v1.UserService.DeactivateUser
    */

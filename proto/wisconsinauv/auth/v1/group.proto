@@ -1,0 +1,94 @@
+syntax = "proto3";
+
+package wisconsinauv.auth.v1;
+
+import "google/protobuf/timestamp.proto";
+import "wisconsinauv/auth/v1/access.proto";
+import "wisconsinauv/auth/v1/user.proto";
+
+// GroupService is for admins managing groups. AccessService.SetGroupAccess
+// decides what a group gives.
+service GroupService {
+  rpc ListGroups(ListGroupsRequest) returns (ListGroupsResponse) {}
+  rpc GetGroup(GetGroupRequest) returns (GetGroupResponse) {}
+  rpc CreateGroup(CreateGroupRequest) returns (CreateGroupResponse) {}
+  rpc UpdateGroup(UpdateGroupRequest) returns (UpdateGroupResponse) {}
+  rpc DeleteGroup(DeleteGroupRequest) returns (DeleteGroupResponse) {}
+  // AddGroupMembers skips people who are already in it.
+  rpc AddGroupMembers(AddGroupMembersRequest) returns (AddGroupMembersResponse) {}
+  rpc RemoveGroupMember(RemoveGroupMemberRequest) returns (RemoveGroupMemberResponse) {}
+}
+
+message GroupApp {
+  AppSummary app = 1;
+  // Unset when the group gives access without a role.
+  Role role = 2;
+}
+
+message GroupMember {
+  Profile user = 1;
+  string email = 2;
+  bool disabled = 3;
+  google.protobuf.Timestamp added_at = 4;
+}
+
+message GroupSummary {
+  Group group = 1;
+  string description = 2;
+  int32 member_count = 3;
+  repeated GroupApp apps = 4;
+}
+
+message ListGroupsRequest {}
+
+message ListGroupsResponse {
+  repeated GroupSummary groups = 1;
+}
+
+message GetGroupRequest {
+  string id = 1;
+}
+
+message GetGroupResponse {
+  GroupSummary group = 1;
+  repeated GroupMember members = 2;
+}
+
+message CreateGroupRequest {
+  string name = 1;
+  string description = 2;
+}
+
+message CreateGroupResponse {
+  Group group = 1;
+}
+
+message UpdateGroupRequest {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+}
+
+message UpdateGroupResponse {
+  Group group = 1;
+}
+
+message DeleteGroupRequest {
+  string id = 1;
+}
+
+message DeleteGroupResponse {}
+
+message AddGroupMembersRequest {
+  string group_id = 1;
+  repeated string user_ids = 2;
+}
+
+message AddGroupMembersResponse {}
+
+message RemoveGroupMemberRequest {
+  string group_id = 1;
+  string user_id = 2;
+}
+
+message RemoveGroupMemberResponse {}

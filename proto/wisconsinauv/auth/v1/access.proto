@@ -1,0 +1,128 @@
+syntax = "proto3";
+
+package wisconsinauv.auth.v1;
+
+import "wisconsinauv/auth/v1/user.proto";
+
+// AccessService is for admins deciding who can use which app, and as what. For
+// one person and one app, the first of these that applies wins: the account is
+// deactivated, their own setting, their groups, the app being open to everyone.
+service AccessService {
+  // ListUserAccess returns one entry for every app.
+  rpc ListUserAccess(ListUserAccessRequest) returns (ListUserAccessResponse) {}
+  // ListAppAccess returns one entry for every user, with or without access.
+  rpc ListAppAccess(ListAppAccessRequest) returns (ListAppAccessResponse) {}
+  // SetUserAccess fails with FailedPrecondition when it would take away the
+  // caller's own admin role, as does anything else that would.
+  rpc SetUserAccess(SetUserAccessRequest) returns (SetUserAccessResponse) {}
+  rpc SetGroupAccess(SetGroupAccessRequest) returns (SetGroupAccessResponse) {}
+}
+
+enum AccessSource {
+  ACCESS_SOURCE_UNSPECIFIED = 0;
+  ACCESS_SOURCE_DEACTIVATED = 1;
+  // The person's own setting, which overrides their groups.
+  ACCESS_SOURCE_OWN = 2;
+  ACCESS_SOURCE_GROUPS = 3;
+  // The app is open to everyone.
+  ACCESS_SOURCE_EVERYONE = 4;
+  // Nothing gives them access.
+  ACCESS_SOURCE_NONE = 5;
+}
+
+message Role {
+  // What the app calls it, and what the app receives.
+  string key = 1;
+  string label = 2;
+  // What it lets someone do, for people to read.
+  repeated string permissions = 3;
+  // The app no longer has this role. People keep it, but nobody new can be
+  // given it.
+  bool removed = 4;
+}
+
+// AppSummary is the part of an app shown next to someone's access.
+message AppSummary {
+  // UUID.
+  string id = 1;
+  string name = 2;
+  // A data: URL of a small image, or empty.
+  string icon = 3;
+  // Where the app opens. Empty when it has no page to open.
+  string url = 4;
+  // This site itself, whose admin role gives access to the admin panel.
+  bool internal = 5;
+}
+
+message GroupGrant {
+  Group group = 1;
+  // Empty when the group gives access without a role.
+  string role_key = 2;
+}
+
+message Access {
+  bool allowed = 1;
+  // Lowest to highest. Can be empty with access.
+  repeated Role roles = 2;
+  AccessSource source = 3;
+  // What their groups give in this app, even while something else applies.
+  repeated GroupGrant groups = 4;
+}
+
+message AppAccess {
+  AppSummary app = 1;
+  Access access = 2;
+  // Every role that can be given, and any removed one still held.
+  repeated Role available_roles = 3;
+}
+
+message UserAccess {
+  Profile user = 1;
+  string email = 2;
+  Access access = 3;
+}
+
+message ListUserAccessRequest {
+  string user_id = 1;
+}
+
+message ListUserAccessResponse {
+  repeated AppAccess apps = 1;
+  // The groups they are in.
+  repeated Group groups = 2;
+}
+
+message ListAppAccessRequest {
+  string app_id = 1;
+}
+
+message ListAppAccessResponse {
+  repeated UserAccess users = 1;
+}
+
+message OwnAccess {
+  // Without this they are kept out, whatever their groups give.
+  bool allowed = 1;
+  // Exactly the roles they get.
+  repeated string role_keys = 2;
+}
+
+message SetUserAccessRequest {
+  string user_id = 1;
+  string app_id = 2;
+  // Unset removes their own setting, so their groups apply again.
+  OwnAccess own = 3;
+}
+
+message SetUserAccessResponse {}
+
+message SetGroupAccessRequest {
+  string group_id = 1;
+  string app_id = 2;
+  // False takes the app away from the group.
+  bool allowed = 3;
+  // Empty gives access without a role.
+  string role_key = 4;
+}
+
+message SetGroupAccessResponse {}

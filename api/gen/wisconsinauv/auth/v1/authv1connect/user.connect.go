@@ -35,8 +35,6 @@ const (
 const (
 	// UserServiceListUsersProcedure is the fully-qualified name of the UserService's ListUsers RPC.
 	UserServiceListUsersProcedure = "/wisconsinauv.auth.v1.UserService/ListUsers"
-	// UserServiceUpdateUserProcedure is the fully-qualified name of the UserService's UpdateUser RPC.
-	UserServiceUpdateUserProcedure = "/wisconsinauv.auth.v1.UserService/UpdateUser"
 	// UserServiceSetUserPasswordProcedure is the fully-qualified name of the UserService's
 	// SetUserPassword RPC.
 	UserServiceSetUserPasswordProcedure = "/wisconsinauv.auth.v1.UserService/SetUserPassword"
@@ -61,9 +59,6 @@ const (
 // UserServiceClient is a client for the wisconsinauv.auth.v1.UserService service.
 type UserServiceClient interface {
 	ListUsers(context.Context, *v1.ListUsersRequest) (*v1.ListUsersResponse, error)
-	// UpdateUser fails when an admin takes away their own access or disables
-	// themselves, so there is always at least one admin.
-	UpdateUser(context.Context, *v1.UpdateUserRequest) (*v1.UpdateUserResponse, error)
 	// SetUserPassword signs the user out everywhere.
 	SetUserPassword(context.Context, *v1.SetUserPasswordRequest) (*v1.SetUserPasswordResponse, error)
 	DeleteUser(context.Context, *v1.DeleteUserRequest) (*v1.DeleteUserResponse, error)
@@ -71,7 +66,8 @@ type UserServiceClient interface {
 	// MarkEmailVerified trusts the user's current email without a code.
 	MarkEmailVerified(context.Context, *v1.MarkEmailVerifiedRequest) (*v1.MarkEmailVerifiedResponse, error)
 	// DeactivateUser signs the user out everywhere. They can't sign in by any
-	// method until reactivated.
+	// method until reactivated. Like DeleteUser, it fails for the caller's own
+	// account, so there is always at least one admin.
 	DeactivateUser(context.Context, *v1.DeactivateUserRequest) (*v1.DeactivateUserResponse, error)
 	ReactivateUser(context.Context, *v1.ReactivateUserRequest) (*v1.ReactivateUserResponse, error)
 	// SendPasswordReset emails the user a password reset code. It fails with
@@ -94,12 +90,6 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+UserServiceListUsersProcedure,
 			connect.WithSchema(userServiceMethods.ByName("ListUsers")),
-			connect.WithClientOptions(opts...),
-		),
-		updateUser: connect.NewClient[v1.UpdateUserRequest, v1.UpdateUserResponse](
-			httpClient,
-			baseURL+UserServiceUpdateUserProcedure,
-			connect.WithSchema(userServiceMethods.ByName("UpdateUser")),
 			connect.WithClientOptions(opts...),
 		),
 		setUserPassword: connect.NewClient[v1.SetUserPasswordRequest, v1.SetUserPasswordResponse](
@@ -150,7 +140,6 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 // userServiceClient implements UserServiceClient.
 type userServiceClient struct {
 	listUsers         *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
-	updateUser        *connect.Client[v1.UpdateUserRequest, v1.UpdateUserResponse]
 	setUserPassword   *connect.Client[v1.SetUserPasswordRequest, v1.SetUserPasswordResponse]
 	deleteUser        *connect.Client[v1.DeleteUserRequest, v1.DeleteUserResponse]
 	signOutUser       *connect.Client[v1.SignOutUserRequest, v1.SignOutUserResponse]
@@ -163,15 +152,6 @@ type userServiceClient struct {
 // ListUsers calls wisconsinauv.auth.v1.UserService.ListUsers.
 func (c *userServiceClient) ListUsers(ctx context.Context, req *v1.ListUsersRequest) (*v1.ListUsersResponse, error) {
 	response, err := c.listUsers.CallUnary(ctx, connect.NewRequest(req))
-	if response != nil {
-		return response.Msg, err
-	}
-	return nil, err
-}
-
-// UpdateUser calls wisconsinauv.auth.v1.UserService.UpdateUser.
-func (c *userServiceClient) UpdateUser(ctx context.Context, req *v1.UpdateUserRequest) (*v1.UpdateUserResponse, error) {
-	response, err := c.updateUser.CallUnary(ctx, connect.NewRequest(req))
 	if response != nil {
 		return response.Msg, err
 	}
@@ -244,9 +224,6 @@ func (c *userServiceClient) SendPasswordReset(ctx context.Context, req *v1.SendP
 // UserServiceHandler is an implementation of the wisconsinauv.auth.v1.UserService service.
 type UserServiceHandler interface {
 	ListUsers(context.Context, *v1.ListUsersRequest) (*v1.ListUsersResponse, error)
-	// UpdateUser fails when an admin takes away their own access or disables
-	// themselves, so there is always at least one admin.
-	UpdateUser(context.Context, *v1.UpdateUserRequest) (*v1.UpdateUserResponse, error)
 	// SetUserPassword signs the user out everywhere.
 	SetUserPassword(context.Context, *v1.SetUserPasswordRequest) (*v1.SetUserPasswordResponse, error)
 	DeleteUser(context.Context, *v1.DeleteUserRequest) (*v1.DeleteUserResponse, error)
@@ -254,7 +231,8 @@ type UserServiceHandler interface {
 	// MarkEmailVerified trusts the user's current email without a code.
 	MarkEmailVerified(context.Context, *v1.MarkEmailVerifiedRequest) (*v1.MarkEmailVerifiedResponse, error)
 	// DeactivateUser signs the user out everywhere. They can't sign in by any
-	// method until reactivated.
+	// method until reactivated. Like DeleteUser, it fails for the caller's own
+	// account, so there is always at least one admin.
 	DeactivateUser(context.Context, *v1.DeactivateUserRequest) (*v1.DeactivateUserResponse, error)
 	ReactivateUser(context.Context, *v1.ReactivateUserRequest) (*v1.ReactivateUserResponse, error)
 	// SendPasswordReset emails the user a password reset code. It fails with
@@ -273,12 +251,6 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 		UserServiceListUsersProcedure,
 		svc.ListUsers,
 		connect.WithSchema(userServiceMethods.ByName("ListUsers")),
-		connect.WithHandlerOptions(opts...),
-	)
-	userServiceUpdateUserHandler := connect.NewUnaryHandlerSimple(
-		UserServiceUpdateUserProcedure,
-		svc.UpdateUser,
-		connect.WithSchema(userServiceMethods.ByName("UpdateUser")),
 		connect.WithHandlerOptions(opts...),
 	)
 	userServiceSetUserPasswordHandler := connect.NewUnaryHandlerSimple(
@@ -327,8 +299,6 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 		switch r.URL.Path {
 		case UserServiceListUsersProcedure:
 			userServiceListUsersHandler.ServeHTTP(w, r)
-		case UserServiceUpdateUserProcedure:
-			userServiceUpdateUserHandler.ServeHTTP(w, r)
 		case UserServiceSetUserPasswordProcedure:
 			userServiceSetUserPasswordHandler.ServeHTTP(w, r)
 		case UserServiceDeleteUserProcedure:
@@ -354,10 +324,6 @@ type UnimplementedUserServiceHandler struct{}
 
 func (UnimplementedUserServiceHandler) ListUsers(context.Context, *v1.ListUsersRequest) (*v1.ListUsersResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("wisconsinauv.auth.v1.UserService.ListUsers is not implemented"))
-}
-
-func (UnimplementedUserServiceHandler) UpdateUser(context.Context, *v1.UpdateUserRequest) (*v1.UpdateUserResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("wisconsinauv.auth.v1.UserService.UpdateUser is not implemented"))
 }
 
 func (UnimplementedUserServiceHandler) SetUserPassword(context.Context, *v1.SetUserPasswordRequest) (*v1.SetUserPasswordResponse, error) {

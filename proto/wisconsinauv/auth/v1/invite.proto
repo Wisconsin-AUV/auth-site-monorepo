@@ -35,9 +35,10 @@ message InviteUse {
 }
 
 message Invite {
+  reserved 2;
+  reserved "admin";
+
   int64 id = 1;
-  // Accounts that sign up with it are admins.
-  bool admin = 2;
   int32 max_uses = 3;
   int32 uses = 4;
   string note = 5;
@@ -51,6 +52,8 @@ message Invite {
   // Accounts that signed up with it and still exist.
   repeated InviteUse used_by = 11;
   InviteState state = 12;
+  // Accounts that sign up with it join these.
+  repeated Group groups = 13;
 }
 
 message ListInvitesRequest {}
@@ -60,7 +63,9 @@ message ListInvitesResponse {
 }
 
 message CreateInviteRequest {
-  bool admin = 1;
+  reserved 1;
+  reserved "admin";
+
   // From 1 to 100.
   int32 max_uses = 2;
   // From 1 hour to 90 days.
@@ -69,6 +74,8 @@ message CreateInviteRequest {
   // Emails the link here when set. Fails with FailedPrecondition when the
   // server can't send email.
   string email = 5;
+  // Groups that accounts signing up with it join.
+  repeated string group_ids = 6;
 }
 
 message CreateInviteResponse {
@@ -119,8 +126,10 @@ message CheckInviteRequest {
 }
 
 message CheckInviteResponse {
+  reserved 2;
+  reserved "admin";
+
   bool valid = 1;
-  bool admin = 2;
   // Where the link was emailed, to fill in the sign-up form.
   string email = 3;
 }
