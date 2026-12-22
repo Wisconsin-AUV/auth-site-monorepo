@@ -12,6 +12,13 @@ import { Badge, type BadgeColor } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { FormError, QueryError } from '@/components/ui/Callout'
 import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog'
+import {
+  Dropdown,
+  DropdownButton,
+  DropdownItem,
+  DropdownLabel,
+  DropdownMenu,
+} from '@/components/ui/Dropdown'
 import { Description, Field, FieldGroup, Label } from '@/components/ui/Fieldset'
 import { Heading, Subheading } from '@/components/ui/Heading'
 import { Input, InputGroup } from '@/components/ui/Input'
@@ -221,6 +228,45 @@ function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void
   )
 }
 
+const maxAvatars = 3
+
+// An invite can have 100 uses, so the names are in a menu to keep rows short.
+function UsedBy({ people }: { people: Profile[] }) {
+  const more = people.length - maxAvatars
+  return (
+    <Dropdown>
+      <DropdownButton
+        as="button"
+        aria-label="Show who used it"
+        className="flex items-center rounded-full focus:not-data-focus:outline-hidden data-focus:outline-2 data-focus:outline-offset-2 data-focus:outline-blue-500"
+      >
+        <span className="flex -space-x-1.5">
+          {people.slice(0, maxAvatars).map((p) => (
+            <Avatar
+              key={p.id}
+              seed={p.id}
+              className="size-6 ring-2 ring-white dark:ring-zinc-900"
+            />
+          ))}
+        </span>
+        {more > 0 && (
+          <span className="ml-1.5 text-xs/6 font-medium text-zinc-500 dark:text-zinc-400">
+            +{more}
+          </span>
+        )}
+      </DropdownButton>
+      <DropdownMenu anchor="bottom start" className="max-h-80">
+        {people.map((p) => (
+          <DropdownItem key={p.id} to={`/admin/users/${p.id}`}>
+            <Avatar seed={p.id} className="col-start-1 row-start-1 mr-2 size-5" />
+            <DropdownLabel>{p.name}</DropdownLabel>
+          </DropdownItem>
+        ))}
+      </DropdownMenu>
+    </Dropdown>
+  )
+}
+
 function InviteRow({ invite }: { invite: Invite }) {
   const revoke = useMutation(InviteService.method.revokeInvite, {
     onSuccess: () => invalidateService(InviteService),
@@ -239,7 +285,7 @@ function InviteRow({ invite }: { invite: Invite }) {
         )}
       </TableCell>
       <TableCell>
-        <div className="flex max-w-40 flex-wrap gap-1.5">
+        <div className="flex max-w-64 flex-wrap gap-1.5">
           {invite.groups.length === 0 ? (
             <span className="text-zinc-500 dark:text-zinc-400">—</span>
           ) : (
@@ -248,16 +294,14 @@ function InviteRow({ invite }: { invite: Invite }) {
         </div>
       </TableCell>
       <TableCell>
-        <span className="text-zinc-500 tabular-nums dark:text-zinc-400">
-          {invite.uses} of {invite.maxUses}
-        </span>
-        {invite.usedBy.length > 0 && (
-          <div className="mt-1 flex max-w-64 flex-wrap gap-x-3 gap-y-1">
-            {invite.usedBy.map((u) => (
-              <Person key={u.user?.id} profile={u.user} />
-            ))}
-          </div>
-        )}
+        <div className="flex items-center gap-3">
+          <span className="text-zinc-500 tabular-nums dark:text-zinc-400">
+            {invite.uses} of {invite.maxUses}
+          </span>
+          {invite.usedBy.length > 0 && (
+            <UsedBy people={invite.usedBy.flatMap(({ user }) => user ?? [])} />
+          )}
+        </div>
       </TableCell>
       <TableCell className="text-zinc-500 dark:text-zinc-400">
         <When at={invite.expiresAt} />
@@ -269,6 +313,8 @@ function InviteRow({ invite }: { invite: Invite }) {
         {invite.state === InviteState.ACTIVE && (
           <Button
             plain
+            // Keeps rows with a button as short as the ones without.
+            className="-my-1.5"
             disabled={revoke.isPending}
             onClick={() => revoke.mutate({ id: invite.id })}
           >
