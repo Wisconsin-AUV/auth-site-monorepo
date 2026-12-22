@@ -26,6 +26,7 @@ type Querier interface {
 	ConfirmIDSession(ctx context.Context, tokenHash []byte) (int64, error)
 	CopySession(ctx context.Context, arg CopySessionParams) (uuid.UUID, error)
 	CountEmailCodeAttempt(ctx context.Context, arg CountEmailCodeAttemptParams) error
+	CountRecentRefreshTokens(ctx context.Context, appSessionID uuid.UUID) (int64, error)
 	CreateAccessToken(ctx context.Context, arg CreateAccessTokenParams) (CreateAccessTokenRow, error)
 	CreateApp(ctx context.Context, arg CreateAppParams) (App, error)
 	CreateAppSession(ctx context.Context, arg CreateAppSessionParams) (AppSession, error)
@@ -165,7 +166,8 @@ type Querier interface {
 	// password could start a session just after a new one ended them all.
 	LockUser(ctx context.Context, id uuid.UUID) (User, error)
 	// Returns the session behind a sign-in to the account pages, unless the person
-	// can't use them. It is marked seen like in LookupSession.
+	// can't use them or has signed in again since, as this could be a copy of the
+	// cookie they had before. It is marked seen like in LookupSession.
 	LookupIDSession(ctx context.Context, arg LookupIDSessionParams) (LookupIDSessionRow, error)
 	// Returns the session with its active user. A session not seen for five minutes is
 	// marked seen in the same statement, so most requests don't write.
@@ -177,7 +179,8 @@ type Querier interface {
 	RemoveAppRoles(ctx context.Context, arg RemoveAppRolesParams) error
 	RemoveApprovedEmail(ctx context.Context, email string) (ApprovedEmail, error)
 	RemoveGroupMember(ctx context.Context, arg RemoveGroupMemberParams) (int64, error)
-	// Signs the same person in again on the session they have.
+	// Signs the same person in again on the session they have. Browsers have to
+	// sign in to the account pages again after it.
 	RenewSession(ctx context.Context, arg RenewSessionParams) (int64, error)
 	ReplaceRefreshToken(ctx context.Context, tokenHash []byte) error
 	RevokeInvite(ctx context.Context, id int64) (Invite, error)

@@ -54,28 +54,30 @@ func confirmed(ctx context.Context) context.Context {
 }
 
 func TestOldSessionsCantUseSensitiveProcedures(t *testing.T) {
-	want := []string{
-		authv1connect.AccessServiceSetGroupAccessProcedure,
-		authv1connect.AccessServiceSetUserAccessProcedure,
-		authv1connect.AdminServiceUpdateSettingsProcedure,
-		authv1connect.AppServiceCreateAppProcedure,
-		authv1connect.AppServiceCreateAppSecretProcedure,
-		authv1connect.AppServiceSetAppOpenProcedure,
-		authv1connect.AppServiceUpdateAppProcedure,
-		authv1connect.DatabaseServiceGetBackupDownloadProcedure,
-		authv1connect.GroupServiceAddGroupMembersProcedure,
-		authv1connect.GroupServiceDeleteGroupProcedure,
-		authv1connect.InviteServiceCreateInviteProcedure,
-		authv1connect.UserServiceMarkEmailVerifiedProcedure,
-		authv1connect.UserServiceSetUserPasswordProcedure,
+	// These change nothing a copied session could profit from. Every other change
+	// an admin can make has to ask who they are.
+	harmless := []string{
+		authv1connect.AdminServiceSendTestEmailProcedure,
+		authv1connect.DatabaseServiceCreateBackupProcedure,
+		authv1connect.SettingsCheckServiceCheckSlackCredentialsProcedure,
+		authv1connect.SettingsCheckServiceSendEmailPreviewProcedure,
+		authv1connect.SettingsCheckServiceStartSlackTestProcedure,
+		authv1connect.UserServiceSendPasswordResetProcedure,
 	}
 	var got []string
 	for procedure, need := range policies[AccountSite] {
-		if need == recentAdmin {
+		_, method, _ := strings.Cut(strings.TrimPrefix(procedure, "/"), "/")
+		switch {
+		case need == recentAdmin:
 			got = append(got, procedure)
+		case need == admin && !strings.HasPrefix(method, "List") && !strings.HasPrefix(method, "Get") && !slices.Contains(harmless, procedure):
+			t.Errorf("%s doesn't need a recent sign-in", procedure)
 		}
 	}
-	for _, procedure := range want {
+	for _, procedure := range []string{
+		authv1connect.DatabaseServiceGetBackupDownloadProcedure,
+		authv1connect.UserServiceDeactivateUserProcedure,
+	} {
 		if !slices.Contains(got, procedure) {
 			t.Errorf("%s doesn't need a recent sign-in", procedure)
 		}

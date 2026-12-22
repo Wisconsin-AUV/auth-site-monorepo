@@ -56,14 +56,14 @@ var policies = map[Site]map[string]access{
 		authv1connect.SessionServiceRevokeMySessionProcedure:   signedIn,
 
 		authv1connect.SessionServiceListSessionsProcedure:  admin,
-		authv1connect.SessionServiceRevokeSessionProcedure: admin,
+		authv1connect.SessionServiceRevokeSessionProcedure: recentAdmin,
 
 		authv1connect.UserServiceListUsersProcedure:         admin,
 		authv1connect.UserServiceSetUserPasswordProcedure:   recentAdmin,
 		authv1connect.UserServiceDeleteUserProcedure:        recentAdmin,
-		authv1connect.UserServiceSignOutUserProcedure:       admin,
+		authv1connect.UserServiceSignOutUserProcedure:       recentAdmin,
 		authv1connect.UserServiceMarkEmailVerifiedProcedure: recentAdmin,
-		authv1connect.UserServiceDeactivateUserProcedure:    admin,
+		authv1connect.UserServiceDeactivateUserProcedure:    recentAdmin,
 		authv1connect.UserServiceReactivateUserProcedure:    recentAdmin,
 		authv1connect.UserServiceSendPasswordResetProcedure: admin,
 
@@ -75,15 +75,15 @@ var policies = map[Site]map[string]access{
 		authv1connect.AppServiceSetAppOpenProcedure:      recentAdmin,
 		authv1connect.AppServiceSetAppRolesProcedure:     recentAdmin,
 		authv1connect.AppServiceCreateAppSecretProcedure: recentAdmin,
-		authv1connect.AppServiceDeleteAppSecretProcedure: admin,
+		authv1connect.AppServiceDeleteAppSecretProcedure: recentAdmin,
 
 		authv1connect.GroupServiceListGroupsProcedure:        admin,
 		authv1connect.GroupServiceGetGroupProcedure:          admin,
-		authv1connect.GroupServiceCreateGroupProcedure:       admin,
-		authv1connect.GroupServiceUpdateGroupProcedure:       admin,
+		authv1connect.GroupServiceCreateGroupProcedure:       recentAdmin,
+		authv1connect.GroupServiceUpdateGroupProcedure:       recentAdmin,
 		authv1connect.GroupServiceDeleteGroupProcedure:       recentAdmin,
 		authv1connect.GroupServiceAddGroupMembersProcedure:   recentAdmin,
-		authv1connect.GroupServiceRemoveGroupMemberProcedure: admin,
+		authv1connect.GroupServiceRemoveGroupMemberProcedure: recentAdmin,
 
 		authv1connect.AccessServiceListUserAccessProcedure: admin,
 		authv1connect.AccessServiceListAppAccessProcedure:  admin,
@@ -92,10 +92,10 @@ var policies = map[Site]map[string]access{
 
 		authv1connect.InviteServiceListInvitesProcedure:         admin,
 		authv1connect.InviteServiceCreateInviteProcedure:        recentAdmin,
-		authv1connect.InviteServiceRevokeInviteProcedure:        admin,
+		authv1connect.InviteServiceRevokeInviteProcedure:        recentAdmin,
 		authv1connect.InviteServiceListApprovedEmailsProcedure:  admin,
-		authv1connect.InviteServiceAddApprovedEmailsProcedure:   admin,
-		authv1connect.InviteServiceRemoveApprovedEmailProcedure: admin,
+		authv1connect.InviteServiceAddApprovedEmailsProcedure:   recentAdmin,
+		authv1connect.InviteServiceRemoveApprovedEmailProcedure: recentAdmin,
 
 		authv1connect.AuditServiceListAuditLogProcedure:     admin,
 		authv1connect.AuditServiceListAuditFiltersProcedure: admin,

@@ -58,7 +58,8 @@ SELECT @token_hash, s.user_id, s.expires_at, s.ip, s.user_agent, s.method FROM s
 RETURNING sessions.id;
 
 -- name: RenewSession :execrows
--- Signs the same person in again on the session they have.
+-- Signs the same person in again on the session they have. Browsers have to
+-- sign in to the account pages again after it.
 UPDATE sessions
 SET token_hash = @token_hash, expires_at = @expires_at, ip = @ip, user_agent = @user_agent,
     method = @method, signed_in_at = now(), last_seen_at = now()
@@ -86,22 +87,24 @@ WHERE s.id = @session_id AND s.user_id = @user_id AND s.expires_at > now();
 
 -- name: LookupIDSession :one
 -- Returns the session behind a sign-in to the account pages, unless the person
--- can't use them. It is marked seen like in LookupSession.
+-- can't use them or has signed in again since, as this could be a copy of the
+-- cookie they had before. It is marked seen like in LookupSession.
 WITH seen AS (
     UPDATE sessions
     SET last_seen_at = now(), ip = CASE WHEN @ip::text = '' THEN sessions.ip ELSE @ip::text END
     FROM id_sessions i
     WHERE i.token_hash = @token_hash AND sessions.id = i.session_id
+        AND i.created_at >= sessions.signed_in_at
         AND sessions.expires_at > now()
         AND sessions.last_seen_at < now() - interval '5 minutes'
 )
-SELECT sqlc.embed(u), s.id, s.signed_in_at, i.created_at AS started_at, i.confirmed_at, s.method, ('admin' = ANY (x.roles))::boolean AS admin
+SELECT sqlc.embed(u), s.id, s.signed_in_at, i.confirmed_at, s.method, ('admin' = ANY (x.roles))::boolean AS admin
 FROM id_sessions i
 JOIN sessions s ON s.id = i.session_id
 JOIN users u ON u.id = s.user_id
 JOIN app_access x ON x.user_id = u.id
 JOIN apps a ON a.id = x.app_id AND a.internal
-WHERE i.token_hash = @token_hash AND s.expires_at > now() AND x.allowed;
+WHERE i.token_hash = @token_hash AND i.created_at >= s.signed_in_at AND s.expires_at > now() AND x.allowed;
 
 -- name: ConfirmIDSession :execrows
 UPDATE id_sessions SET confirmed_at = now() WHERE token_hash = $1;

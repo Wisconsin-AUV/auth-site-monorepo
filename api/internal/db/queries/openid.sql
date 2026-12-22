@@ -106,6 +106,9 @@ DELETE FROM access_tokens WHERE id IN (
 -- name: CreateRefreshToken :exec
 INSERT INTO refresh_tokens (token_hash, app_session_id, parent_hash) VALUES ($1, $2, $3);
 
+-- name: CountRecentRefreshTokens :one
+SELECT count(*) FROM refresh_tokens WHERE app_session_id = $1 AND created_at > now() - interval '1 hour';
+
 -- name: GetRefreshTokenAppSession :one
 SELECT app_session_id FROM refresh_tokens WHERE token_hash = $1;
 

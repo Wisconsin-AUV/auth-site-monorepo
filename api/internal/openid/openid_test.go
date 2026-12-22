@@ -1050,13 +1050,14 @@ func (a testApp) wantRoles(tok *oauth2.Token, want ...string) {
 func TestAppGetsRoles(t *testing.T) {
 	a := newServer(t).newApp(true)
 	a.wantRoles(a.tokens())
-	a.setAccess(a.user, true, "labeler", "admin")
-	tok := a.tokens()
-	a.wantRoles(tok, "labeler", "admin")
-
-	// A change reaches the app the next time it refreshes.
 	a.setAccess(a.user, true, "labeler")
-	a.wantRoles(a.mustRefresh(tok.RefreshToken), "labeler")
+	tok := a.tokens()
+	a.wantRoles(tok, "labeler")
+
+	// A new role reaches the app the next time it refreshes. Losing one ends the
+	// sign-in.
+	a.setAccess(a.user, true, "labeler", "admin")
+	a.wantRoles(a.mustRefresh(tok.RefreshToken), "labeler", "admin")
 }
 
 func TestNoAccess(t *testing.T) {
@@ -1090,4 +1091,61 @@ func TestLosingAccessEndsTokens(t *testing.T) {
 	a.wantEnded(tok)
 	_, err := a.exchange(code)
 	a.wantRefused(err, "invalid_grant")
+}
+
+func TestOnlyItsOwnIDTokenIsAHint(t *testing.T) {
+	s := newServer(t)
+	a, other := s.newApp(true), s.newApp(true)
+	b := s.newBrowser()
+	b.signIn(s.user)
+	mine, err := a.exchange(a.code(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	theirs, err := other.exchange(other.code(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, own := a.idToken(mine)
+	_, others := other.idToken(theirs)
+	var claims struct {
+		SessionID uuid.UUID `json:"sid"`
+	}
+	if err := id.Claims(&claims); err != nil {
+		t.Fatal(err)
+	}
+	logout, err := s.p.logoutToken(SignOutArgs{AppID: uuid.MustParse(a.ClientID), UserID: s.user.ID, SessionID: claims.SessionID})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for name, hint := range map[string]string{"another app's": others, "a logout token": logout} {
+		to := b.open(a.authURL(oauth2.SetAuthURLParam("id_token_hint", hint)))
+		if got := to.Query().Get("error"); got != "login_required" {
+			t.Errorf("signing in with %s: sent to %s", name, to)
+		}
+	}
+	a.code(b, oauth2.SetAuthURLParam("id_token_hint", own))
+	if to := b.open(s.url + "/end_session?id_token_hint=" + logout); to.Path != signOutPage {
+		t.Errorf("signing out with a logout token: sent to %s", to)
+	}
+	other.wantWorking(theirs)
+}
+
+func TestAppCantRefreshForever(t *testing.T) {
+	s := newServer(t)
+	a := s.newApp(true)
+	tok := a.tokens()
+	for range maxRefreshes - 1 {
+		tok = a.mustRefresh(tok.RefreshToken)
+	}
+	_, err := a.refresh(tok.RefreshToken)
+	var refused *oauth2.RetrieveError
+	if !errors.As(err, &refused) || refused.Response.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("err = %v", err)
+	}
+	// It isn't told the token is bad, and can use it later.
+	s.exec(`UPDATE refresh_tokens SET created_at = now() - interval '2 hours'
+		WHERE app_session_id = (SELECT app_session_id FROM refresh_tokens WHERE token_hash = $1)`, hashToken(tok.RefreshToken))
+	a.mustRefresh(tok.RefreshToken)
 }

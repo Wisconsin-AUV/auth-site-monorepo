@@ -162,6 +162,11 @@ func NewRequestLimit(maxRequests int, window time.Duration, header func() string
 
 // Allow counts r, unless its address has used up the limit.
 func (l *RequestLimit) Allow(r *http.Request) bool {
-	blocked, _ := l.seen.attempt(limitKey(clientIP(r.RemoteAddr, r.Header, l.header())))
+	return l.AllowKey(limitKey(clientIP(r.RemoteAddr, r.Header, l.header())))
+}
+
+// AllowKey is Allow for whoever key names instead of an address.
+func (l *RequestLimit) AllowKey(key string) bool {
+	blocked, _ := l.seen.attempt(key)
 	return !blocked
 }

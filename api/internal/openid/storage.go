@@ -30,6 +30,9 @@ const (
 	// refreshGrace is how long an app that lost our answer can send the same
 	// refresh token again.
 	refreshGrace = 30 * time.Second
+	// maxRefreshes is how many times an app can refresh one sign-in in an hour.
+	// Access tokens last long enough to need about six.
+	maxRefreshes = 100
 	// maxAgeLimit keeps a huge max_age from overflowing a Postgres interval.
 	maxAgeLimit = 10 * 365 * 24 * 60 * 60
 	maxHint     = 254
@@ -187,6 +190,16 @@ func (s *storage) CreateAccessAndRefreshTokens(ctx context.Context, req op.Token
 
 	var parent []byte
 	if current != "" {
+		// They're kept to notice when an old one is used again, so an app could
+		// fill the disk.
+		n, err := q.CountRecentRefreshTokens(ctx, in.id)
+		if err != nil {
+			return "", "", time.Time{}, serverError(err, "count refresh tokens")
+		}
+		if n >= maxRefreshes {
+			tokenCallFrom(ctx).busy = true
+			return "", "", time.Time{}, oidc.ErrServerError().WithDescription("refreshed too often")
+		}
 		parent = hashToken(current)
 		ok, err := replaceRefreshToken(ctx, q, parent)
 		if err != nil {

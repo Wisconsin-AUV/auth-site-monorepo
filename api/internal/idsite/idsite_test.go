@@ -376,20 +376,25 @@ func TestChangingThePasswordEndsCopiedSessions(t *testing.T) {
 	}
 }
 
-func TestSigningInAgainOnlyCountsForThatBrowser(t *testing.T) {
+func TestSigningInAgainEndsCopiedAccountSessions(t *testing.T) {
 	f := newFixture(t)
 	b := f.browser(t)
 	f.signIn(b, "/")
-	thief := b.thief()
-	delete(thief.cookies, "id.example.com")
-	thief.open(accountURL + "/sign-in")
+	copied, own := b.thief(), b.thief()
+	delete(own.cookies, "id.example.com")
+	own.open(accountURL + "/sign-in")
 	f.ageSessions(t)
 
 	if _, err := b.auth(signInURL).Login(t.Context(), &authv1.LoginRequest{Login: f.user.Email, Password: password}); err != nil {
 		t.Fatal(err)
 	}
-	if err := thief.changeEmail(f.user, "evil-"+f.user.Email); connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Errorf("err = %v", err)
+	for name, thief := range map[string]*browser{"same session": copied, "its own": own} {
+		if thief.user(accountURL) != nil {
+			t.Errorf("%s: still signed in", name)
+		}
+	}
+	if b.open(accountURL + "/sign-in"); b.user(accountURL) == nil {
+		t.Error("whoever signed in can't get back to their account")
 	}
 }
 

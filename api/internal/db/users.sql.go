@@ -378,16 +378,17 @@ WITH seen AS (
     SET last_seen_at = now(), ip = CASE WHEN $2::text = '' THEN sessions.ip ELSE $2::text END
     FROM id_sessions i
     WHERE i.token_hash = $1 AND sessions.id = i.session_id
+        AND i.created_at >= sessions.signed_in_at
         AND sessions.expires_at > now()
         AND sessions.last_seen_at < now() - interval '5 minutes'
 )
-SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.pending_email, u.disabled, u.created_at, u.last_login_at, s.id, s.signed_in_at, i.created_at AS started_at, i.confirmed_at, s.method, ('admin' = ANY (x.roles))::boolean AS admin
+SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.pending_email, u.disabled, u.created_at, u.last_login_at, s.id, s.signed_in_at, i.confirmed_at, s.method, ('admin' = ANY (x.roles))::boolean AS admin
 FROM id_sessions i
 JOIN sessions s ON s.id = i.session_id
 JOIN users u ON u.id = s.user_id
 JOIN app_access x ON x.user_id = u.id
 JOIN apps a ON a.id = x.app_id AND a.internal
-WHERE i.token_hash = $1 AND s.expires_at > now() AND x.allowed
+WHERE i.token_hash = $1 AND i.created_at >= s.signed_in_at AND s.expires_at > now() AND x.allowed
 `
 
 type LookupIDSessionParams struct {
@@ -399,14 +400,14 @@ type LookupIDSessionRow struct {
 	User        User               `json:"user"`
 	ID          uuid.UUID          `json:"id"`
 	SignedInAt  pgtype.Timestamptz `json:"signed_in_at"`
-	StartedAt   pgtype.Timestamptz `json:"started_at"`
 	ConfirmedAt pgtype.Timestamptz `json:"confirmed_at"`
 	Method      string             `json:"method"`
 	Admin       bool               `json:"admin"`
 }
 
 // Returns the session behind a sign-in to the account pages, unless the person
-// can't use them. It is marked seen like in LookupSession.
+// can't use them or has signed in again since, as this could be a copy of the
+// cookie they had before. It is marked seen like in LookupSession.
 func (q *Queries) LookupIDSession(ctx context.Context, arg LookupIDSessionParams) (LookupIDSessionRow, error) {
 	row := q.db.QueryRow(ctx, lookupIDSession, arg.TokenHash, arg.Ip)
 	var i LookupIDSessionRow
@@ -422,7 +423,6 @@ func (q *Queries) LookupIDSession(ctx context.Context, arg LookupIDSessionParams
 		&i.User.LastLoginAt,
 		&i.ID,
 		&i.SignedInAt,
-		&i.StartedAt,
 		&i.ConfirmedAt,
 		&i.Method,
 		&i.Admin,
@@ -521,7 +521,8 @@ type RenewSessionParams struct {
 	UserID    uuid.UUID          `json:"user_id"`
 }
 
-// Signs the same person in again on the session they have.
+// Signs the same person in again on the session they have. Browsers have to
+// sign in to the account pages again after it.
 func (q *Queries) RenewSession(ctx context.Context, arg RenewSessionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, renewSession,
 		arg.TokenHash,

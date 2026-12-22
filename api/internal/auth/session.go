@@ -40,9 +40,6 @@ type Session struct {
 	// SignedInAt is when they last proved who they are, not when the session
 	// was last used.
 	SignedInAt time.Time
-	// Older is set on the account site if this browser got its cookie before
-	// SignedInAt, so whoever has it isn't who signed in then.
-	Older bool
 	// ConfirmedAt is when they last typed their password on the account site,
 	// or zero.
 	ConfirmedAt time.Time
@@ -125,7 +122,6 @@ func LookupSessions(q *db.Queries) SessionLookup {
 				User:        row.User,
 				Admin:       row.Admin,
 				SignedInAt:  row.SignedInAt.Time,
-				Older:       row.StartedAt.Time.Before(row.SignedInAt.Time),
 				ConfirmedAt: row.ConfirmedAt.Time,
 				Method:      row.Method,
 				idHash:      tokenHash,

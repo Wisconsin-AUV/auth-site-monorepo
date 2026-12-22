@@ -332,3 +332,28 @@ func TestManageApp(t *testing.T) {
 		t.Error("still listed after being deleted")
 	}
 }
+
+func TestAppCantFloodTheAuditLog(t *testing.T) {
+	pool := testPool(t)
+	a, secret := testApp(t, pool)
+	h := RolesHandler(pool)
+	send := func(label string) int {
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/app/roles",
+			strings.NewReader(`{"roles": [{"key": "labeler", "label": "`+label+`"}]}`))
+		r.SetBasicAuth(a.ID.String(), secret)
+		w := httptest.NewRecorder()
+		h(w, r)
+		return w.Code
+	}
+	for i := range maxRoleCalls {
+		if status := send([]string{"A", "B"}[i%2]); status != http.StatusNoContent {
+			t.Fatalf("call %d: status = %d", i, status)
+		}
+	}
+	if status := send("C"); status != http.StatusTooManyRequests {
+		t.Errorf("status = %d", status)
+	}
+	if n := auditCount(t, pool, "app.roles", a); n != maxRoleCalls {
+		t.Errorf("%d audit entries, want %d", n, maxRoleCalls)
+	}
+}

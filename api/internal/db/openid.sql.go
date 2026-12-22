@@ -12,6 +12,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countRecentRefreshTokens = `-- name: CountRecentRefreshTokens :one
+SELECT count(*) FROM refresh_tokens WHERE app_session_id = $1 AND created_at > now() - interval '1 hour'
+`
+
+func (q *Queries) CountRecentRefreshTokens(ctx context.Context, appSessionID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countRecentRefreshTokens, appSessionID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createAccessToken = `-- name: CreateAccessToken :one
 INSERT INTO access_tokens (app_session_id, scopes, expires_at)
 VALUES ($1, $2, now() + make_interval(secs => $3::float8))

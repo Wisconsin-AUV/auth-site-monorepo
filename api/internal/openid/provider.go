@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -215,6 +216,8 @@ func (p *Provider) ValidateAuthRequest(ctx context.Context, req *oidc.AuthReques
 		return "", err
 	}
 	switch {
+	case req.IDTokenHint != "" && !issuedTo(req.IDTokenHint, req.ClientID):
+		return "", oidc.ErrLoginRequired().WithDescription("the id_token_hint isn't an ID token of this app")
 	case !slices.Contains(req.Scopes, oidc.ScopeOpenID):
 		return "", oidc.ErrInvalidScope().WithDescription("the openid scope is required")
 	case req.CodeChallenge == "" && app.App.RequirePkce:
@@ -362,6 +365,8 @@ type tokenCall struct {
 	appID uuid.UUID
 	// fault is an error of ours that the library would report as the app's.
 	fault error
+	// busy is whether the app refreshed too often.
+	busy bool
 }
 
 type tokenCallKey struct{}
@@ -400,6 +405,12 @@ func (p *Provider) token(w http.ResponseWriter, r *http.Request) {
 	}
 	// Told that a good token is bad, an app would throw it away.
 	op.Exchange(&errorReplacer{ResponseWriter: w, replace: func(w http.ResponseWriter) bool {
+		if call.busy {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusTooManyRequests)
+			_, _ = io.WriteString(w, `{"error":"temporarily_unavailable","error_description":"refreshed too often; use the access token until it expires"}`)
+			return true
+		}
 		if call.fault == nil {
 			return false
 		}
@@ -494,7 +505,13 @@ func (p *Provider) endSession(w http.ResponseWriter, r *http.Request) {
 		// A token we can't check proves nothing. That can be an honest one, if its
 		// key has been replaced since.
 		_, err := op.VerifyIDTokenHint[*oidc.IDTokenClaims](ctx, parsed.IdTokenHint, p.IDTokenHintVerifier(ctx))
-		if err != nil && !errors.As(err, &op.IDTokenHintExpiredError{}) {
+		if errors.As(err, &op.IDTokenHintExpiredError{}) {
+			err = nil
+		}
+		if err == nil {
+			_, err = idToken(parsed.IdTokenHint)
+		}
+		if err != nil {
 			slog.WarnContext(ctx, "end session: ignored the ID token", "err", err)
 			parsed.IdTokenHint = ""
 		}
@@ -529,6 +546,24 @@ func (p *Provider) endSession(w http.ResponseWriter, r *http.Request) {
 	}
 	//nolint:gosec // checked against the registered addresses
 	http.Redirect(w, r, req.RedirectURI, http.StatusSeeOther)
+}
+
+// idToken reads a hint whose signature the library checked. It takes anything we
+// signed, and logout tokens can end up in an app's logs.
+func idToken(raw string) (*oidc.IDTokenClaims, error) {
+	claims := &oidc.IDTokenClaims{}
+	if _, err := oidc.ParseToken(raw, claims); err != nil {
+		return nil, fmt.Errorf("read token: %w", err)
+	}
+	if claims.Claims["events"] != nil {
+		return nil, errors.New("it's a logout token")
+	}
+	return claims, nil
+}
+
+func issuedTo(raw, clientID string) bool {
+	claims, err := idToken(raw)
+	return err == nil && slices.Contains(claims.Audience, clientID)
 }
 
 func (p *Provider) endAppSignIn(ctx context.Context, req *op.EndSessionRequest) error {

@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -18,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/audit"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
 )
 
@@ -26,6 +28,9 @@ const (
 	maxPermissions = 50
 	maxPermission  = 200
 	maxRolesBody   = 256 << 10
+	// maxRoleCalls is how often an app can send its roles in an hour. It only has
+	// to when it starts.
+	maxRoleCalls = 60
 )
 
 // RoleSpec describes one of an app's roles.
@@ -143,6 +148,8 @@ func setRoles(ctx context.Context, q *db.Queries, a db.App, roles []RoleSpec, by
 // with its client ID and secret. An app can only describe its own roles, not
 // give them to anyone.
 func RolesHandler(pool *pgxpool.Pool) http.HandlerFunc {
+	// Every change is audited, and an app could bury everything else in there.
+	limit := auth.NewRequestLimit(maxRoleCalls, time.Hour, nil)
 	return func(w http.ResponseWriter, r *http.Request) {
 		answer := func(status int, msg string) {
 			w.Header().Set("Content-Type", "application/json")
@@ -166,6 +173,10 @@ func RolesHandler(pool *pgxpool.Pool) http.HandlerFunc {
 		if err != nil {
 			w.Header().Set("WWW-Authenticate", `Basic realm="client ID and secret"`)
 			answer(http.StatusUnauthorized, ErrWrongSecret.Error())
+			return
+		}
+		if !limit.AllowKey(id.String()) {
+			answer(http.StatusTooManyRequests, "the app has sent its roles too often; try again in an hour")
 			return
 		}
 
