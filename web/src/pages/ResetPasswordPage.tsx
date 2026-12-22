@@ -8,6 +8,7 @@ import { ResendCode } from '@/components/auth/ResendCode'
 import { useCodeSubmit } from '@/components/auth/useCodeSubmit'
 import { useStep } from '@/components/auth/useStep'
 import { atLeastContinue, swapStep } from '@/components/auth/motion'
+import { BigLink } from '@/components/auth/BigLink'
 import { PasswordInput } from '@/components/PasswordInput'
 import { Button } from '@/components/ui/Button'
 import { FormError } from '@/components/ui/Callout'
@@ -16,7 +17,7 @@ import { Heading } from '@/components/ui/Heading'
 import { Input } from '@/components/ui/Input'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
-import { Strong, Text, TextButton, TextLink } from '@/components/ui/Text'
+import { Strong, Text, TextButton } from '@/components/ui/Text'
 import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
 import { refreshSession, useSession, withNext } from '@/lib/auth'
 import { flash } from '@/lib/flash'
@@ -112,9 +113,9 @@ export function ResetPasswordPage() {
 
   const signInLink = (
     <Text className="text-center">
-      <TextLink to={withNext('/login', params)}>
+      <BigLink to={withNext('/login', params)}>
         <Strong>Back to sign in</Strong>
-      </TextLink>
+      </BigLink>
     </Text>
   )
 

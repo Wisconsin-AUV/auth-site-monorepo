@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router'
 import React from 'react'
 import { clsx } from 'clsx'
+import { TouchTarget } from './Button'
 
 export function Text({ className, ...props }: React.ComponentPropsWithoutRef<'p'>) {
   return (
@@ -24,16 +25,22 @@ export function TextLink({ className, ...props }: React.ComponentPropsWithoutRef
   )
 }
 
-export function TextButton({ className, ...props }: React.ComponentPropsWithoutRef<'button'>) {
+export function TextButton({
+  className,
+  children,
+  ...props
+}: React.ComponentPropsWithoutRef<'button'>) {
   return (
     <button
       type="button"
       {...props}
       className={clsx(
         className,
-        'text-base/6 font-normal text-zinc-500 hover:text-zinc-950 sm:text-sm/6 dark:text-zinc-400 dark:hover:text-white',
+        'relative text-base/6 font-normal text-zinc-500 hover:text-zinc-950 sm:text-sm/6 dark:text-zinc-400 dark:hover:text-white',
       )}
-    />
+    >
+      <TouchTarget>{children}</TouchTarget>
+    </button>
   )
 }
 

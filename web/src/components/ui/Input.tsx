@@ -50,11 +50,11 @@ export const Input = forwardRef(function Input(
         // Background color is moved to control and shadow is removed in dark mode so hide `before` pseudo
         'dark:before:hidden',
         // Focus ring
-        'after:pointer-events-none after:absolute after:inset-0 after:rounded-lg after:ring-transparent after:ring-inset sm:focus-within:after:ring-2 sm:focus-within:after:ring-blue-500',
+        'after:pointer-events-none after:absolute after:inset-0 after:rounded-lg after:ring-transparent after:ring-inset focus-within:after:ring-2 focus-within:after:ring-blue-500',
         'after:transition-[box-shadow] after:duration-200 after:ease-out',
         // Error ring: red when blurred or alerting, and back to the focus ring otherwise
         'has-data-invalid:not-focus-within:after:ring-2 has-data-invalid:not-focus-within:after:ring-red-500',
-        'data-alert:after:ring-2 data-alert:after:ring-red-500 data-alert:after:duration-0 sm:data-alert:after:ring-red-500',
+        'data-alert:after:ring-2 data-alert:after:ring-red-500 data-alert:after:duration-0',
         // Read-only: filled, like a value that was already chosen
         'has-[input:read-only:not(:disabled)]:before:hidden',
         // Disabled state

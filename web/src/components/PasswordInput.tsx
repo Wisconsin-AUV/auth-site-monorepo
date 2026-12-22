@@ -6,6 +6,7 @@ import {
 } from '@heroicons/react/16/solid'
 import { clsx } from 'clsx'
 import { useState } from 'react'
+import { TouchTarget } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { useShake } from '@/components/useShake'
 import { MIN_CHAR_TYPES, MIN_PASSWORD_LENGTH, MIN_SCORE, type PasswordCheck } from '@/lib/password'
@@ -158,7 +159,9 @@ export function PasswordInput({
           title={label}
           className="absolute top-1/2 right-1.5 z-10 -translate-y-1/2 rounded-md p-1.5 text-zinc-500 hover:bg-zinc-950/5 hover:text-zinc-700 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-zinc-200"
         >
-          <Icon className="size-4" />
+          <TouchTarget>
+            <Icon className="size-4" />
+          </TouchTarget>
         </button>
       </div>
       {/* Waits for typing so it doesn't cover a password manager's menu, which opens on focus.

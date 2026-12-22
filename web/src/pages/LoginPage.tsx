@@ -11,6 +11,7 @@ import { LastUsedBadge } from '@/components/auth/LastUsedBadge'
 import { OrDivider } from '@/components/auth/OrDivider'
 import { atLeastContinue, CONTINUE_MS, revealPassword } from '@/components/auth/motion'
 import { SlackButton } from '@/components/auth/SlackButton'
+import { BigLink } from '@/components/auth/BigLink'
 import { PasswordInput } from '@/components/PasswordInput'
 import { Button } from '@/components/ui/Button'
 import { Callout, FormError } from '@/components/ui/Callout'
@@ -19,7 +20,7 @@ import { Heading } from '@/components/ui/Heading'
 import { Input } from '@/components/ui/Input'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
-import { Strong, Text, TextButton, TextLink } from '@/components/ui/Text'
+import { Strong, Text, TextButton } from '@/components/ui/Text'
 import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
 import { lastLoginMethod, refreshSession, useSession, useWaitingApp, withNext } from '@/lib/auth'
 import { errorMessage } from '@/lib/errors'
@@ -175,12 +176,12 @@ export function LoginPage() {
                 <LabelRow
                   action={
                     data?.emailCodesEnabled && (
-                      <TextLink
+                      <BigLink
                         to={withNext('/reset-password', params, { login })}
                         className="text-base/6 sm:text-sm/6"
                       >
                         Forgot password?
-                      </TextLink>
+                      </BigLink>
                     )
                   }
                 >
@@ -248,9 +249,9 @@ export function LoginPage() {
         {(data?.signupEnabled || data?.approvedSignupOpen) && !onPasswordStep && (
           <Text className="text-center">
             Don’t have an account?{' '}
-            <TextLink to={withNext('/register', params)}>
+            <BigLink to={withNext('/register', params)}>
               <Strong>Sign up</Strong>
-            </TextLink>
+            </BigLink>
           </Text>
         )}
       </form>
