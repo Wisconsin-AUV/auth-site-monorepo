@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@connectrpc/connect-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { SlackButton } from '@/components/auth/SlackButton'
 import { PasswordInput } from '@/components/PasswordInput'
@@ -14,6 +14,8 @@ import { Strong, Text, TextLink } from '@/components/ui/Text'
 import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
 import { InviteService } from '@/gen/wisconsinauv/auth/v1/invite_pb'
 import { refreshSession, useSession, withNext } from '@/lib/auth'
+import { errorMessage } from '@/lib/errors'
+import { fieldOf, type SignupField } from '@/lib/signupError'
 import { usePasswordCheck } from '@/lib/password'
 
 export function RegisterPage() {
@@ -34,9 +36,34 @@ export function RegisterPage() {
   const check = usePasswordCheck(form.password, [form.name, form.username, form.email])
   const register = useMutation(AuthService.method.register, {
     onSuccess: () => refreshSession(),
+    onError: (err) => {
+      const field = fieldOf(err)
+      if (field) inputs.current[field]?.focus()
+    },
   })
-  const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setForm((f) => ({ ...f, [key]: e.target.value }))
+  const inputs = useRef<Partial<Record<SignupField, HTMLInputElement | null>>>({})
+  const [weak, setWeak] = useState(false)
+  const ready = !invite || checked.data?.valid
+  useEffect(() => {
+    if (ready) inputs.current.name?.focus()
+  }, [ready])
+  const badField = fieldOf(register.error)
+  const errorOf = (field: SignupField) =>
+    badField === field ? errorMessage(register.error) : undefined
+
+  function change(key: SignupField, value: string) {
+    setForm((f) => ({ ...f, [key]: value }))
+    if (badField === key) register.reset()
+  }
+  const input = (key: SignupField) => ({
+    ref: (el: HTMLInputElement | null) => {
+      inputs.current[key] = el
+    },
+    name: key,
+    value: form[key],
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => change(key, e.target.value),
+    required: true,
+  })
 
   const signInLink = (
     <Text className="text-center">
@@ -52,6 +79,23 @@ export function RegisterPage() {
       <div className="flex justify-center py-16">
         <LoadingSpinner />
       </div>
+    )
+  }
+
+  if (checked.error) {
+    return (
+      <PageContentBlock title="Sign up · Wisconsin AUV Auth" width="w-full max-w-sm">
+        <div className="grid grid-cols-1 gap-6">
+          <div className="mb-2 space-y-2 text-center">
+            <Heading>We couldn’t check your invite</Heading>
+            <Text>{errorMessage(checked.error)}. Your invite may still work.</Text>
+          </div>
+          <Button className="w-full" onClick={() => checked.refetch()}>
+            Try again
+          </Button>
+          {signInLink}
+        </div>
+      </PageContentBlock>
     )
   }
 
@@ -93,59 +137,50 @@ export function RegisterPage() {
         className="grid grid-cols-1 gap-6"
         onSubmit={(e) => {
           e.preventDefault()
+          if (!check.ok) {
+            setWeak(true)
+            inputs.current.password?.focus()
+            return
+          }
           register.mutate({ ...form, inviteToken: invite })
         }}
       >
         <Heading className="mb-2 text-center text-balance">
           Create your Wisconsin AUV account
         </Heading>
-        <FormError error={register.error} />
-        <Field>
+        <FormError error={badField ? null : register.error} />
+        <Field error={errorOf('name')}>
           <Label>Name</Label>
-          <Input
-            name="name"
-            value={form.name}
-            onChange={set('name')}
-            autoComplete="name"
-            required
-            maxLength={100}
-          />
+          <Input {...input('name')} autoComplete="name" maxLength={100} />
         </Field>
-        <Field>
+        <Field error={errorOf('username')}>
           <Label>Username</Label>
           <Input
-            name="username"
-            value={form.username}
-            onChange={set('username')}
+            {...input('username')}
             autoComplete="username"
-            required
+            autoCapitalize="none"
             minLength={2}
             maxLength={32}
             pattern="[A-Za-z0-9][A-Za-z0-9_.\-]*"
           />
         </Field>
-        <Field>
+        <Field error={errorOf('email')}>
           <Label>Email</Label>
           {domain && <Description>Use your @{domain} email.</Description>}
-          <Input
-            type="email"
-            name="email"
-            value={form.email}
-            onChange={set('email')}
-            autoComplete="email"
-            required
-          />
+          <Input {...input('email')} type="email" autoComplete="email" />
         </Field>
-        <Field>
+        <Field error={errorOf('password')}>
           <Label>Password</Label>
           <PasswordInput
+            inputRef={input('password').ref}
             value={form.password}
-            onChange={(password) => setForm((f) => ({ ...f, password }))}
+            onChange={(password) => change('password', password)}
+            invalid={weak && !check.ok}
             check={check}
             placement="right"
           />
         </Field>
-        <Button type="submit" className="w-full" disabled={register.isPending || !check.ok}>
+        <Button type="submit" className="w-full" disabled={register.isPending}>
           Create account
         </Button>
         {data?.slackEnabled && (

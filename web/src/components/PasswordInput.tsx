@@ -161,8 +161,11 @@ export function PasswordInput({
           <Icon className="size-4" />
         </button>
       </div>
-      {/* Waits for typing so it doesn't cover a password manager's menu, which opens on focus. */}
-      {check && focused && value && <Requirements check={check} placement={placement} />}
+      {/* Waits for typing so it doesn't cover a password manager's menu, which opens on focus.
+          Stays while the password isn't good enough, to say why. */}
+      {check && value && (focused || !check.ok) && (
+        <Requirements check={check} placement={placement} />
+      )}
     </div>
   )
 }

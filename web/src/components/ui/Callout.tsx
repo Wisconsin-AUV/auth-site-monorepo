@@ -4,6 +4,7 @@ import {
   ExclamationTriangleIcon,
 } from '@heroicons/react/20/solid'
 import { clsx } from 'clsx'
+import { useEffect, useRef } from 'react'
 import { errorMessage, isCancelled } from '@/lib/errors'
 
 const styles = {
@@ -54,8 +55,18 @@ export function Callout({
 }
 
 export function FormError({ error, className }: { error: unknown; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  // On a phone the button that failed can be a screen below this.
+  useEffect(() => {
+    if (error) ref.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [error])
+
   if (!error || isCancelled(error)) return null
-  return <Callout className={className}>{errorMessage(error)}</Callout>
+  return (
+    <div ref={ref} className={clsx(className, 'scroll-my-6')}>
+      <Callout>{errorMessage(error)}</Callout>
+    </div>
+  )
 }
 
 export function QueryError({
