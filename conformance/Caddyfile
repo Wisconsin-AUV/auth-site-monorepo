@@ -1,0 +1,13 @@
+{
+	local_certs
+	skip_install_trust
+	auto_https disable_redirects
+}
+
+auth.test {
+	reverse_proxy host.docker.internal:{$PROVIDER_PORT}
+}
+
+localhost.emobix.co.uk:8443 {
+	reverse_proxy suite:8080
+}

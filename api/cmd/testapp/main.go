@@ -1,0 +1,234 @@
+// Command testapp is a small app that signs people in with Wisconsin AUV Auth,
+// for trying the OpenID provider by hand. `just testapp` connects and runs it.
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"html/template"
+	"log"
+	"net/http"
+	"net/url"
+	"os"
+	"sync"
+	"time"
+
+	"github.com/coreos/go-oidc/v3/oidc"
+	"golang.org/x/oauth2"
+)
+
+const (
+	addr       = "localhost:3002"
+	home       = "http://" + addr + "/"
+	cookieName = "testapp"
+)
+
+//go:embed page.html
+var files embed.FS
+
+var page = template.Must(template.ParseFS(files, "page.html"))
+
+func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
+	if len(os.Args) != 2 {
+		return errors.New("usage: testapp <file from `auth app create --json`>")
+	}
+	raw, err := os.ReadFile(os.Args[1]) //nolint:gosec // whoever runs this picks the file
+	if err != nil {
+		return err
+	}
+	var saved struct {
+		Issuer       string `json:"issuer"`
+		ClientID     string `json:"client_id"`
+		ClientSecret string `json:"client_secret"`
+	}
+	if err := json.Unmarshal(raw, &saved); err != nil {
+		return fmt.Errorf("read %s: %w", os.Args[1], err)
+	}
+	provider, err := oidc.NewProvider(context.Background(), saved.Issuer)
+	if err != nil {
+		return fmt.Errorf("is Wisconsin AUV Auth running? %w", err)
+	}
+	var found struct {
+		EndSession string `json:"end_session_endpoint"`
+	}
+	if err := provider.Claims(&found); err != nil {
+		return err
+	}
+	a := &app{
+		provider:   provider,
+		endSession: found.EndSession,
+		oauth: oauth2.Config{
+			ClientID:     saved.ClientID,
+			ClientSecret: saved.ClientSecret,
+			Endpoint:     provider.Endpoint(),
+			RedirectURL:  home + "callback",
+			Scopes:       []string{oidc.ScopeOpenID, "profile", "email", oidc.ScopeOfflineAccess},
+		},
+		visitors: map[string]*visitor{},
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", a.home)
+	mux.HandleFunc("GET /sign-in", a.signIn)
+	mux.HandleFunc("GET /callback", a.callback)
+	mux.HandleFunc("POST /refresh", a.refresh)
+	mux.HandleFunc("POST /sign-out", a.signOut)
+	log.Printf("Open %s", home)
+	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	return srv.ListenAndServe()
+}
+
+type app struct {
+	provider   *oidc.Provider
+	endSession string
+	oauth      oauth2.Config
+
+	mu       sync.Mutex
+	visitors map[string]*visitor
+}
+
+// visitor is one browser. The secrets stay here and only its cookie goes out.
+type visitor struct {
+	state, nonce, verifier string
+
+	token     *oauth2.Token
+	idToken   string
+	Claims    string
+	Profile   string
+	Refreshes int
+	Message   string
+}
+
+func (v *visitor) SignedIn() bool { return v.token != nil }
+
+func (v *visitor) Expires() string { return v.token.Expiry.Format(time.TimeOnly) }
+
+// visitor returns the browser's visitor with the app locked, and a function
+// that unlocks it.
+func (a *app) visitor(w http.ResponseWriter, r *http.Request) (*visitor, func()) {
+	a.mu.Lock()
+	if c, err := r.Cookie(cookieName); err == nil {
+		if v, ok := a.visitors[c.Value]; ok {
+			return v, a.mu.Unlock
+		}
+	}
+	id, v := rand.Text(), &visitor{}
+	a.visitors[id] = v
+	//nolint:gosec // served over plain HTTP on localhost
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: id, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	return v, a.mu.Unlock
+}
+
+func (a *app) home(w http.ResponseWriter, r *http.Request) {
+	v, done := a.visitor(w, r)
+	defer done()
+	if err := page.Execute(w, v); err != nil {
+		log.Print(err)
+	}
+	v.Message = ""
+}
+
+func (a *app) signIn(w http.ResponseWriter, r *http.Request) {
+	v, done := a.visitor(w, r)
+	defer done()
+	v.state, v.nonce, v.verifier = rand.Text(), rand.Text(), oauth2.GenerateVerifier()
+	opts := []oauth2.AuthCodeOption{oidc.Nonce(v.nonce), oauth2.S256ChallengeOption(v.verifier)}
+	for _, name := range []string{"login_hint", "prompt"} {
+		if value := r.URL.Query().Get(name); value != "" {
+			opts = append(opts, oauth2.SetAuthURLParam(name, value))
+		}
+	}
+	//nolint:gosec // only the query can be changed, and it's encoded
+	http.Redirect(w, r, a.oauth.AuthCodeURL(v.state, opts...), http.StatusSeeOther)
+}
+
+func (a *app) callback(w http.ResponseWriter, r *http.Request) {
+	v, done := a.visitor(w, r)
+	defer done()
+	defer http.Redirect(w, r, "/", http.StatusSeeOther)
+	q := r.URL.Query()
+	if v.state == "" || q.Get("state") != v.state {
+		v.Message = "That sign-in wasn't started here."
+		return
+	}
+	v.state = ""
+	if e := q.Get("error"); e != "" {
+		v.Message = e + ": " + q.Get("error_description")
+		return
+	}
+	tok, err := a.oauth.Exchange(r.Context(), q.Get("code"), oauth2.VerifierOption(v.verifier))
+	if err != nil {
+		v.Message = err.Error()
+		return
+	}
+	v.Refreshes = 0
+	if err := a.load(r.Context(), v, tok); err != nil {
+		v.Message = err.Error()
+	}
+}
+
+// load checks the ID token and asks who the access token is for.
+func (a *app) load(ctx context.Context, v *visitor, tok *oauth2.Token) error {
+	raw, _ := tok.Extra("id_token").(string)
+	id, err := a.provider.Verifier(&oidc.Config{ClientID: a.oauth.ClientID}).Verify(ctx, raw)
+	if err != nil {
+		return err
+	}
+	if id.Nonce != "" && id.Nonce != v.nonce {
+		return errors.New("the ID token is for another sign-in")
+	}
+	info, err := a.provider.UserInfo(ctx, oauth2.StaticTokenSource(tok))
+	if err != nil {
+		return err
+	}
+	var claims, profile map[string]any
+	if err := errors.Join(id.Claims(&claims), info.Claims(&profile)); err != nil {
+		return err
+	}
+	v.token, v.idToken, v.Claims, v.Profile = tok, raw, pretty(claims), pretty(profile)
+	return nil
+}
+
+func pretty(v any) string {
+	b, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err.Error()
+	}
+	return string(b)
+}
+
+func (a *app) refresh(w http.ResponseWriter, r *http.Request) {
+	v, done := a.visitor(w, r)
+	defer done()
+	defer http.Redirect(w, r, "/", http.StatusSeeOther)
+	if !v.SignedIn() {
+		return
+	}
+	tok, err := a.oauth.TokenSource(r.Context(), &oauth2.Token{RefreshToken: v.token.RefreshToken}).Token()
+	if err == nil {
+		err = a.load(r.Context(), v, tok)
+	}
+	if err != nil {
+		*v = visitor{Message: "The sign-in ended: " + err.Error()}
+		return
+	}
+	v.Refreshes++
+	v.Message = "Got new tokens."
+}
+
+func (a *app) signOut(w http.ResponseWriter, r *http.Request) {
+	v, done := a.visitor(w, r)
+	defer done()
+	q := url.Values{"id_token_hint": {v.idToken}, "post_logout_redirect_uri": {home}}
+	*v = visitor{Message: "You signed out."}
+	http.Redirect(w, r, a.endSession+"?"+q.Encode(), http.StatusSeeOther)
+}

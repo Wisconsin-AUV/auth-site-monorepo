@@ -22,3 +22,7 @@ api/bin/
 *.sql.gz
 *.dump
 *.pem
+
+# Local OpenID testing
+.testapp.json
+conformance/results/

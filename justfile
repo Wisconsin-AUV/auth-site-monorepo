@@ -31,6 +31,15 @@ web:
 auth *args:
     cd api && go run ./cmd/api "$@"
 
+# run an app on :3002 to try signing in to
+testapp:
+    [ -s .testapp.json ] || just auth app create "Test app" --redirect-uri http://localhost:3002/callback --logout-uri http://localhost:3002/ --json > .testapp.json
+    cd api && go run ./cmd/testapp ../.testapp.json
+
+# run the OpenID conformance suite in Docker, or only modules named like the arguments
+conformance *args:
+    conformance/run.sh {{args}}
+
 # preview the email templates on :3001
 emails:
     cd emails && pnpm dev

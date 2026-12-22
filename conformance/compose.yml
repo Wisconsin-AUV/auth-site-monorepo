@@ -1,0 +1,69 @@
+name: auth-conformance
+
+services:
+  suite:
+    image: registry.gitlab.com/openid/conformance-suite:release-v5.3.5
+    environment:
+      # The dev profile turns off the suite's own sign-in.
+      SPRING_PROFILES_ACTIVE: dev
+      # Unused, but it doesn't start while these are empty.
+      OIDC_GOOGLE_CLIENTID: unused
+      OIDC_GOOGLE_SECRET: unused
+      OIDC_GITLAB_CLIENTID: unused
+      OIDC_GITLAB_SECRET: unused
+      BASE_URL: https://localhost.emobix.co.uk:8443
+      BASE_MTLS_URL: https://localhost.emobix.co.uk:8443
+      MONGODB_HOST: mongo
+      JAVA_EXTRA_ARGS: -Xmx1g
+    depends_on: [mongo, proxy]
+
+  mongo:
+    image: mongo:6.0.13
+    command: --wiredTigerCacheSizeGB 0.25
+    tmpfs: /data/db
+
+  # HTTPS for the suite and for our server on the host. Caddy makes its own
+  # certificates when it starts, and nothing here checks who signed them.
+  proxy:
+    image: caddy:2.11.9-alpine
+    environment:
+      PROVIDER_PORT: ${PROVIDER_PORT:?run this through run.sh}
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro]
+    ports: ["127.0.0.1:8443:8443"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    networks:
+      default:
+        # localhost.emobix.co.uk is 127.0.0.1 in public DNS, so the suite's
+        # address also opens in a browser on the host.
+        aliases: [auth.test, localhost.emobix.co.uk]
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: auth
+      POSTGRES_PASSWORD: auth
+    tmpfs: /var/lib/postgresql/data
+    ports: ["127.0.0.1:${POSTGRES_PORT:?run this through run.sh}:5432"]
+    healthcheck:
+      # Over TCP, because the image first starts a temporary server that only
+      # listens on its socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U auth"]
+      interval: 1s
+      retries: 30
+
+  runner:
+    profiles: [runner]
+    build: .
+    image: auth-conformance-runner
+    user: ${RUN_AS:?run this through run.sh}
+    environment:
+      HOME: /tmp
+      ISSUER: https://auth.test
+      CLIENT:
+      CLIENT2:
+      LOGIN:
+      PASSWORD:
+    volumes:
+      - ./runner.mjs:/runner/runner.mjs:ro
+      - ./sign-in.mjs:/runner/sign-in.mjs:ro
+      - ./results:/results

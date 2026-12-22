@@ -285,4 +285,5 @@ A mistake here reaches every app, so these are stricter than the rest.
 - Every RPC needs an entry in the access policy. One without an entry is denied.
 - Every change to users, apps, groups, roles, or access writes an audit entry in the same transaction.
 - A PR that touches sign-in, tokens, or access rules needs a test for the way it could be abused, not only for the way it should work.
+- Run `just conformance` when you change the OpenID provider. It needs Docker and takes about 2 minutes.
 - Changing the issuer address, `sub`, or the meaning of a claim breaks connected apps. Treat it as a breaking change.
