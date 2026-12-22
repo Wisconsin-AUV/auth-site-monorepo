@@ -30,7 +30,7 @@ just auth user create you@wisc.edu --name "Your Name" --username you --admin
 just testapp   # an app to try signing in to, on :3002
 ```
 
-With `AUTH_TEST_ACCOUNTS=true`, the sign-in page has a test account for each of the app's roles, so you don't need passwords.
+With `AUTH_TEST_ACCOUNTS=true`, the sign-in page has a test account for each of the app's roles, so you don't need passwords. Coding agents and scripts can run `curl http://localhost:5173/test-accounts` to see the links that do the same.
 
 ## Branches
 

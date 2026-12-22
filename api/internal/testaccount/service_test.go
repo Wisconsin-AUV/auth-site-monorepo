@@ -30,6 +30,7 @@ type fixture struct {
 	app  db.App
 	// request is a sign-in that app is waiting for.
 	request string
+	url     string
 }
 
 func newFixture(t *testing.T) fixture {
@@ -48,13 +49,11 @@ func newFixture(t *testing.T) fixture {
 	}
 	f := fixture{t: t, pool: pool, q: db.New(pool)}
 
-	// The app's name starts every account's username, which is how they're
-	// cleaned up.
 	name := "t" + strings.ToLower(rand.Text()[:12])
-	f.app, err = f.q.CreateApp(t.Context(), db.CreateAppParams{Name: name})
+	f.app, err = f.q.CreateApp(t.Context(), db.CreateAppParams{Name: name, Url: "http://localhost:3002/"})
 	f.must(err)
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE username LIKE $1", name+"%")
+		_, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE id IN (SELECT user_id FROM app_user_access WHERE app_id = $1)", f.app.ID)
 		_ = f.q.DeleteApp(context.Background(), f.app.ID)
 	})
 	for i, key := range []string{"labeler", "developer", "admin"} {
@@ -65,10 +64,13 @@ func newFixture(t *testing.T) fixture {
 	f.request = f.newRequest(time.Hour)
 
 	mux := http.NewServeMux()
-	mux.Handle(authv1connect.NewTestAccountServiceHandler(NewService(pool, auth.Cookies{}),
+	s := NewService(pool, Options{SignInURL: "http://localhost:5173", AccountURL: "http://id.localhost:5173"})
+	s.Register(mux)
+	mux.Handle(authv1connect.NewTestAccountServiceHandler(s,
 		connect.WithInterceptors(auth.NewInterceptor(auth.LookupSessions(f.q), auth.Cookies{}))))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
+	f.url = srv.URL
 	f.c = authv1connect.NewTestAccountServiceClient(srv.Client(), srv.URL)
 	return f
 }
@@ -91,14 +93,19 @@ func (f fixture) newRequest(ttl time.Duration) string {
 
 func as(roles ...string) *authv1.OwnAccess { return &authv1.OwnAccess{Allowed: true, RoleKeys: roles} }
 
-// signIn returns who the cookie it answers with belongs to.
 func (f fixture) signIn(req *authv1.SignInAsTestAccountRequest) (db.User, error) {
 	f.t.Helper()
 	ctx, info := connect.NewClientContext(f.t.Context())
 	if _, err := f.c.SignInAsTestAccount(ctx, req); err != nil {
 		return db.User{}, err
 	}
-	res := http.Response{Header: info.ResponseHeader()}
+	return f.signedIn(info.ResponseHeader()), nil
+}
+
+// signedIn returns who the cookie in a response belongs to.
+func (f fixture) signedIn(header http.Header) db.User {
+	f.t.Helper()
+	res := http.Response{Header: header}
 	h := http.Header{}
 	for _, c := range res.Cookies() {
 		h.Add("Cookie", c.Name+"="+c.Value)
@@ -108,7 +115,7 @@ func (f fixture) signIn(req *authv1.SignInAsTestAccountRequest) (db.User, error)
 	if !ok {
 		f.t.Fatal("not signed in")
 	}
-	return s.User, nil
+	return s.User
 }
 
 func (f fixture) mustSignIn(own *authv1.OwnAccess) db.User {
@@ -185,11 +192,15 @@ func TestAccessIsPutBack(t *testing.T) {
 // has the name a test account would get.
 func TestRealAccountsAreLeftAlone(t *testing.T) {
 	f := newFixture(t)
-	name := f.app.Name + "-labeler"
-	real, err := f.q.CreateUser(t.Context(), db.CreateUserParams{Name: "Cooper Flagg", Username: name, Email: name + "@wisc.edu"})
+	name := playerUsername(players[0])
+	real, err := f.q.CreateUser(t.Context(), db.CreateUserParams{Name: players[0], Username: name, Email: name + "@" + emailDomain})
 	f.must(err)
+	t.Cleanup(func() { _, _ = f.q.DeleteUser(context.Background(), real.ID) })
 	if u := f.mustSignIn(as("labeler")); u.ID == real.ID {
 		t.Error("signed in to a real account")
+	}
+	if r := f.open("role=labeler&as=" + name); r.status != http.StatusForbidden {
+		t.Errorf("asking for a real account: %d %s", r.status, r.body)
 	}
 	f.wantAccess(real, false)
 }
@@ -202,6 +213,11 @@ func TestRefused(t *testing.T) {
 	_, err = f.q.SetUserDisabled(t.Context(), db.SetUserDisabledParams{ID: u.ID, Disabled: true})
 	f.must(err)
 
+	count := func() (n int) {
+		f.must(f.pool.QueryRow(t.Context(), "SELECT count(*) FROM users WHERE email LIKE '%@' || $1::text", emailDomain).Scan(&n))
+		return n
+	}
+	before := count()
 	for name, tt := range map[string]struct {
 		req  *authv1.SignInAsTestAccountRequest
 		want connect.Code
@@ -217,10 +233,8 @@ func TestRefused(t *testing.T) {
 		}
 	}
 
-	var left int
-	f.must(f.pool.QueryRow(t.Context(), "SELECT count(*) FROM users WHERE username LIKE $1", f.app.Name+"%").Scan(&left))
-	if left != 1 {
-		t.Errorf("refused sign-ins left %d accounts behind", left-1)
+	if after := count(); after != before {
+		t.Errorf("refused sign-ins left %d accounts behind", after-before)
 	}
 }
 

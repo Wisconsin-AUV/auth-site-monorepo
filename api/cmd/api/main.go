@@ -233,8 +233,10 @@ func run() error {
 	signInMux.HandleFunc("GET /auth/slack/callback", slack.Callback)
 	signInMux.HandleFunc("PUT /api/app/roles", app.RolesHandler(pool))
 	if cfg.TestAccounts {
-		slog.Warn("AUTH_TEST_ACCOUNTS is on, so anyone who can reach this server can sign in as an admin")
-		signInMux.Handle(authv1connect.NewTestAccountServiceHandler(testaccount.NewService(pool, cookies), rpcOpts))
+		slog.Warn("AUTH_TEST_ACCOUNTS is on, so anyone who can reach this server can sign in as an admin", "guide", cfg.PublicURL+"/test-accounts")
+		tests := testaccount.NewService(pool, testaccount.Options{Cookies: cookies, SignInURL: cfg.PublicURL, AccountURL: cfg.IDURL})
+		signInMux.Handle(authv1connect.NewTestAccountServiceHandler(tests, rpcOpts))
+		tests.Register(signInMux)
 	}
 	provider.Register(signInMux)
 	accounts, err := idsite.New(ctx, pool, idsite.Options{

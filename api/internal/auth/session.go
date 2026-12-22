@@ -165,6 +165,17 @@ func (c Cookies) RequestSession(ctx context.Context, q *db.Queries, h http.Heade
 	return s, true, nil
 }
 
+// RequestContext has what StartSession needs from a browser request that isn't
+// an RPC: who is calling, and the session a new one replaces.
+func (c Cookies) RequestContext(r *http.Request, q *db.Queries, ipHeader string) (context.Context, error) {
+	ctx := withClient(r.Context(), clientIP(r.RemoteAddr, r.Header, ipHeader), r.UserAgent())
+	s, ok, err := c.RequestSession(ctx, q, r.Header)
+	if ok {
+		ctx = withSession(ctx, s)
+	}
+	return ctx, err
+}
+
 // DescribeDevice names the browser and OS in a User-Agent, such as "Firefox
 // on macOS".
 func DescribeDevice(ua string) string {

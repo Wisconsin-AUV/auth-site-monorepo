@@ -11,6 +11,7 @@ const apiPaths = [
   '/wisconsinauv.auth.v1.',
   '/auth/',
   '/api/',
+  '/test-accounts',
   '^/sign-in(?:[/?]|$)',
   '/.well-known/',
   '/authorize',

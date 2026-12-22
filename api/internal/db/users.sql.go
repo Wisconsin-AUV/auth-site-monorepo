@@ -64,17 +64,6 @@ func (q *Queries) CopySession(ctx context.Context, arg CopySessionParams) (CopyS
 	return i, err
 }
 
-const countUsersInDomain = `-- name: CountUsersInDomain :one
-SELECT count(*) FROM users WHERE split_part(email, '@', 2) = $1::text
-`
-
-func (q *Queries) CountUsersInDomain(ctx context.Context, domain string) (int64, error) {
-	row := q.db.QueryRow(ctx, countUsersInDomain, domain)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const createIDSession = `-- name: CreateIDSession :execrows
 INSERT INTO id_sessions (token_hash, session_id, signed_in_at)
 SELECT $1, s.id, s.signed_in_at FROM sessions s
@@ -394,6 +383,30 @@ func (q *Queries) GetUserByLogin(ctx context.Context, login string) (User, error
 		&i.LastLoginAt,
 	)
 	return i, err
+}
+
+const listUsedNames = `-- name: ListUsedNames :many
+SELECT name FROM users WHERE name = ANY($1::text[])
+`
+
+func (q *Queries) ListUsedNames(ctx context.Context, names []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, listUsedNames, names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listUsers = `-- name: ListUsers :many

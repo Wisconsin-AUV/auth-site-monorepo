@@ -229,13 +229,11 @@ func (s *Slack) Callback(w http.ResponseWriter, r *http.Request) {
 		fail(errSlackWorkspace)
 		return
 	}
-	ctx := withClient(r.Context(), clientIP(r.RemoteAddr, r.Header, cfg.ClientIPHeader), r.UserAgent())
-	if sess, ok, err := s.cookies.RequestSession(ctx, s.q, r.Header); err != nil {
+	ctx, err := s.cookies.RequestContext(r, s.q, cfg.ClientIPHeader)
+	if err != nil {
 		slog.Error("slack sign-in", "err", err)
 		fail(errSlackFailed)
 		return
-	} else if ok {
-		ctx = withSession(ctx, sess)
 	}
 	cookie, err := s.signIn(ctx, id, invite)
 	if err != nil {

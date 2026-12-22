@@ -95,7 +95,7 @@ describe('TestAccounts', () => {
 
   it('signs in as someone new', async () => {
     const { signedInAs } = setup()
-    fireEvent.click(await screen.findByRole('switch', { name: 'New person' }))
+    fireEvent.click(await screen.findByRole('switch', { name: 'Random player' }))
     fireEvent.click(screen.getByRole('button', { name: 'Sign in as Labeler' }))
     await waitFor(() =>
       expect(signedInAs).toHaveBeenCalledWith({ ...krill, roles: ['labeler'], newPerson: true }),

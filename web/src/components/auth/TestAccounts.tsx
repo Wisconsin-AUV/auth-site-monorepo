@@ -170,9 +170,11 @@ export function TestAccounts() {
 
       <Headless.Field className="flex items-center justify-between gap-4 border-t border-zinc-950/10 px-5 py-4 dark:border-white/10">
         <span className="min-w-0">
-          <Label className="block font-medium">New person</Label>
+          <Label className="block font-medium">Random player</Label>
           <Description className="text-sm/5 sm:text-xs/5">
-            {app.internal ? 'Make another account' : `Someone ${app.name} hasn’t seen before`}
+            {app.internal
+              ? 'Someone who hasn’t signed in before'
+              : `Someone ${app.name} hasn’t seen before`}
           </Description>
         </span>
         <Switch checked={newPerson} onChange={setNewPerson} />
