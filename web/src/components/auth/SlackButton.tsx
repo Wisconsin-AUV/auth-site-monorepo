@@ -1,4 +1,6 @@
+import { useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/Button'
+import { appWaiting } from '@/lib/auth'
 import { LastUsedBadge } from './LastUsedBadge'
 import { OrDivider } from './OrDivider'
 
@@ -34,7 +36,12 @@ export function SlackButton({
   lastUsed?: boolean
   invite?: string
 }) {
-  const to = invite ? `/auth/slack/login?invite=${encodeURIComponent(invite)}` : '/auth/slack/login'
+  const [params] = useSearchParams()
+  const query = new URLSearchParams()
+  if (invite) query.set('invite', invite)
+  const next = appWaiting(params)
+  if (next) query.set('next', next)
+  const to = query.size > 0 ? `/auth/slack/login?${query}` : '/auth/slack/login'
   return (
     <>
       <OrDivider />

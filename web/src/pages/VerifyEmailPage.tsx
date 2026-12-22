@@ -1,6 +1,6 @@
 import { useMutation } from '@connectrpc/connect-query'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { CODE_LENGTH, CodeInput } from '@/components/auth/CodeInput'
 import { useCodeSubmit } from '@/components/auth/useCodeSubmit'
 import { Button } from '@/components/ui/Button'
@@ -12,13 +12,14 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { Strong, Text, TextButton } from '@/components/ui/Text'
 import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
-import { refreshSession, useUser } from '@/lib/auth'
+import { refreshSession, useUser, withNext } from '@/lib/auth'
 import { flash } from '@/lib/flash'
 import { queryClient } from '@/lib/queryClient'
 
 export function VerifyEmailPage() {
   const user = useUser()
   const navigate = useNavigate()
+  const [params] = useSearchParams()
   const [editing, setEditing] = useState(false)
   const [email, setEmail] = useState('')
 
@@ -38,7 +39,7 @@ export function VerifyEmailPage() {
   const logout = useMutation(AuthService.method.logout, {
     onSuccess: () => {
       queryClient.clear()
-      navigate('/login')
+      navigate(withNext('/login', params))
     },
   })
 

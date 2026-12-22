@@ -2,13 +2,17 @@ import { createBrowserRouter, Navigate } from 'react-router'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import { AppChrome, AppLayout } from '@/layouts/AppLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
+import { MessageLayout } from '@/layouts/MessageLayout'
 import { RequireAuth } from '@/layouts/RequireAuth'
 import { VerifyLayout } from '@/layouts/VerifyLayout'
 import { AccountPage } from '@/pages/AccountPage'
+import { ErrorPage } from '@/pages/ErrorPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { NotFound } from '@/pages/NotFound'
 import { RegisterPage } from '@/pages/RegisterPage'
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage'
+import { SignedOutPage } from '@/pages/SignedOutPage'
+import { SignOutPage } from '@/pages/SignOutPage'
 import { VerifyEmailPage } from '@/pages/VerifyEmailPage'
 
 export const router = createBrowserRouter([
@@ -26,6 +30,14 @@ export const router = createBrowserRouter([
           { path: 'login', element: <LoginPage /> },
           { path: 'register', element: <RegisterPage /> },
           { path: 'reset-password', element: <ResetPasswordPage /> },
+        ],
+      },
+      {
+        element: <MessageLayout />,
+        children: [
+          { path: 'error', element: <ErrorPage /> },
+          { path: 'sign-out', element: <SignOutPage /> },
+          { path: 'signed-out', element: <SignedOutPage /> },
         ],
       },
       {

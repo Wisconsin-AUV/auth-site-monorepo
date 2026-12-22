@@ -1,3 +1,4 @@
+import { timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -6,9 +7,12 @@ import { DatabaseService } from '@/gen/wisconsinauv/auth/v1/database_pb'
 import { InviteService } from '@/gen/wisconsinauv/auth/v1/invite_pb'
 import { SessionService } from '@/gen/wisconsinauv/auth/v1/session_pb'
 import { UserService } from '@/gen/wisconsinauv/auth/v1/user_pb'
+import { leaveTo } from '@/lib/leave'
 import { queryClient } from '@/lib/queryClient'
 import { router } from '@/router'
 import App from './App'
+
+vi.mock('@/lib/leave', () => ({ leaveTo: vi.fn() }))
 
 const ada = { id: '1', name: 'Ada Lovelace', username: 'ada', email: 'ada@wisc.edu' }
 const grace = { id: '2', name: 'Grace Hopper', username: 'grace', email: 'grace@wisc.edu' }
@@ -23,10 +27,12 @@ function transport({
   listUsers = vi.fn(),
   updateUser = vi.fn(),
 } = {}) {
+  let signedInAt = timestampFromMs(1000)
   return createRouterTransport(({ service }) => {
     service(AuthService, {
       getSession: () => ({
         user: signedIn ? { ...ada, admin, emailVerified } : undefined,
+        signedInAt: signedIn ? signedInAt : undefined,
         signupEnabled,
         emailVerificationRequired: true,
         emailCodesEnabled: true,
@@ -39,7 +45,16 @@ function transport({
         }
         return {}
       },
-      login: () => {
+      logout: () => {
+        signedIn = false
+        return {}
+      },
+      login: (req) => {
+        if (req.password === 'right') {
+          signedIn = true
+          signedInAt = timestampFromMs(2000)
+          return {}
+        }
         throw new ConnectError('incorrect username or password', Code.Unauthenticated)
       },
     })
@@ -70,6 +85,7 @@ function transport({
 describe('App', () => {
   afterEach(async () => {
     cleanup()
+    vi.mocked(leaveTo).mockClear()
     queryClient.clear()
     await router.navigate('/')
   })
@@ -213,5 +229,54 @@ describe('App', () => {
 
     fireEvent.change(password, { target: { value: 'wrong again' } })
     expect(password).not.toHaveAttribute('aria-invalid')
+  })
+
+  const waiting = '/authorize/continue?request=1'
+  const toLogin = (extra = '') => `/login?next=${encodeURIComponent(waiting)}${extra}`
+
+  async function signIn() {
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+    fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'right' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+  }
+
+  it('fills in the email from an app, then goes back to it', async () => {
+    await router.navigate(toLogin('&login=ada%40wisc.edu'))
+    render(<App transport={transport()} />)
+    expect(await screen.findByRole('textbox', { name: 'Username or email' })).toHaveValue(
+      'ada@wisc.edu',
+    )
+    await signIn()
+    await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(waiting))
+  })
+
+  it('asks someone signed in to sign in again when an app wants that', async () => {
+    await router.navigate(toLogin('&login=ada&again=1'))
+    render(<App transport={transport({ signedIn: true })} />)
+    expect(await screen.findByText('Sign in again to continue')).toBeInTheDocument()
+    expect(leaveTo).not.toHaveBeenCalled()
+    await signIn()
+    await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(waiting))
+  })
+
+  it('keeps the app waiting while someone signs up instead', async () => {
+    await router.navigate(toLogin())
+    render(<App transport={transport()} />)
+    fireEvent.click(await screen.findByRole('link', { name: 'Sign up' }))
+    await screen.findByRole('heading', { name: 'Create your Wisconsin AUV account' })
+    expect(new URLSearchParams(router.state.location.search).get('next')).toBe(waiting)
+  })
+
+  it('asks before signing out for an app', async () => {
+    await router.navigate('/sign-out')
+    render(<App transport={transport({ signedIn: true })} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: 'You’re signed out' })).toBeInTheDocument()
+  })
+
+  it('says when an app sign-in expired', async () => {
+    await router.navigate('/error?reason=expired')
+    render(<App transport={transport({ signedIn: true })} />)
+    expect(await screen.findByRole('heading', { name: 'This sign-in expired' })).toBeInTheDocument()
   })
 })

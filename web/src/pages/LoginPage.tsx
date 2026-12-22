@@ -31,7 +31,7 @@ import { flash } from '@/lib/flash'
 export function LoginPage() {
   const { data } = useSession()
   const [params, setParams] = useSearchParams()
-  const [login, setLogin] = useState('')
+  const [login, setLogin] = useState(params.get('login') ?? '')
   const [password, setPassword] = useState('')
 
   const [step, setStep] = useState<'login' | 'password' | 'code'>('login')
@@ -123,7 +123,9 @@ export function LoginPage() {
       >
         <div className="space-y-2 text-center">
           <Heading>Sign in</Heading>
-          <Text>Use your Wisconsin AUV account</Text>
+          <Text>
+            {params.has('again') ? 'Sign in again to continue' : 'Use your Wisconsin AUV account'}
+          </Text>
         </div>
         <FormError error={error} />
         <Field>
@@ -149,7 +151,7 @@ export function LoginPage() {
                   action={
                     data?.emailCodesEnabled && (
                       <TextLink
-                        to={`/reset-password?login=${encodeURIComponent(login)}`}
+                        to={withNext('/reset-password', params, { login })}
                         className="text-sm/6"
                       >
                         Forgot password?

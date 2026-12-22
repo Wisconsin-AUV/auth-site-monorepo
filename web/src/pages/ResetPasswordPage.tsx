@@ -16,7 +16,7 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { Strong, Text, TextButton, TextLink } from '@/components/ui/Text'
 import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
-import { refreshSession, useSession } from '@/lib/auth'
+import { refreshSession, useSession, withNext } from '@/lib/auth'
 import { flash } from '@/lib/flash'
 import { usePasswordCheck } from '@/lib/password'
 
@@ -77,7 +77,7 @@ export function ResetPasswordPage() {
 
   const signInLink = (
     <Text className="text-center">
-      <TextLink to="/login">
+      <TextLink to={withNext('/login', params)}>
         <Strong>Back to sign in</Strong>
       </TextLink>
     </Text>
