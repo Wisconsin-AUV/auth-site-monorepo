@@ -1,11 +1,15 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 
+// Server messages follow Go style and start lowercase.
+export function sentenceCase(message: string): string {
+  return message.charAt(0).toUpperCase() + message.slice(1)
+}
+
 export function errorMessage(err: unknown): string {
   if (err instanceof ConnectError) {
     if (err.code === Code.Unavailable) return 'Could not reach the server'
     if (err.code === Code.Internal || err.code === Code.Unknown) return 'Something went wrong'
-    // Server messages follow Go style and start lowercase.
-    return err.rawMessage.charAt(0).toUpperCase() + err.rawMessage.slice(1)
+    return sentenceCase(err.rawMessage)
   }
   if (err instanceof Error) return err.message
   return String(err)

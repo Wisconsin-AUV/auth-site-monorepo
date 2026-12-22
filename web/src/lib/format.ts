@@ -1,17 +1,3 @@
-export function formatDuration(ms: bigint | number): string {
-  const total = Math.max(0, Math.round(Number(ms) / 1000))
-  const h = Math.floor(total / 3600)
-  const m = Math.floor((total % 3600) / 60)
-  const s = total % 60
-  const ss = String(s).padStart(2, '0')
-  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`
-}
-
-export function formatFrameTime(ms: bigint | number): string {
-  const n = Number(ms)
-  return `${formatDuration(Math.floor(n / 1000) * 1000)}.${Math.floor((n % 1000) / 100)}`
-}
-
 export function formatNumber(n: bigint | number): string {
   return Number(n).toLocaleString()
 }
@@ -29,10 +15,6 @@ export function formatBytes(bytes: number): string {
     i++
   }
   return `${v.toFixed(i === 0 || v >= 100 ? 0 : 1)} ${units[i]}`
-}
-
-export function formatFps(fps: number): string {
-  return `${Number.isInteger(fps) ? fps : fps.toFixed(2)} fps`
 }
 
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })

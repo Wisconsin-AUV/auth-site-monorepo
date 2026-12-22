@@ -5,7 +5,7 @@ import { Text } from '@/components/ui/Text'
 
 export function NotFound() {
   return (
-    <PageContentBlock title="Not found · Krill">
+    <PageContentBlock title="Not found · Wisconsin AUV Auth">
       <div className="py-24 text-center">
         <p className="text-sm font-semibold text-sky-600 dark:text-sky-400">404</p>
         <Heading className="mt-2">Page not found</Heading>

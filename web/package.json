@@ -1,7 +1,7 @@
 {
-  "name": "@krill/web",
+  "name": "@wisconsin-auv-auth/web",
   "private": true,
-  "version": "0.11.0",
+  "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -28,11 +28,9 @@
     "@zxcvbn-ts/language-en": "^4.1.1",
     "boring-avatars": "^2.0.4",
     "clsx": "^2.1.1",
-    "konva": "^10.6.0",
     "motion": "^13.4.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "react-konva": "^19.3.0",
     "react-router": "^8.4.0",
     "zustand": "^5.0.15"
   },

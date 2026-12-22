@@ -8,6 +8,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { Badge, type BadgeColor } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { FormError, QueryError } from '@/components/ui/Callout'
+import { Checkbox, CheckboxField } from '@/components/ui/Checkbox'
 import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog'
 import { Description, Field, FieldGroup, Label } from '@/components/ui/Fieldset'
 import { Heading } from '@/components/ui/Heading'
@@ -29,10 +30,9 @@ import {
   InviteState,
   type CreateInviteResponse,
   type Invite,
-} from '@/gen/krill/v1/invite_pb'
-import type { Profile } from '@/gen/krill/v1/stats_pb'
-import { Role } from '@/gen/krill/v1/user_pb'
-import { useRoleLabel, useRoles, useSession } from '@/lib/auth'
+} from '@/gen/wisconsinauv/auth/v1/invite_pb'
+import type { Profile } from '@/gen/wisconsinauv/auth/v1/user_pb'
+import { useSession } from '@/lib/auth'
 import { flash } from '@/lib/flash'
 import { formatRelative } from '@/lib/format'
 import { invalidateService } from '@/lib/queryClient'
@@ -89,18 +89,9 @@ function CopyButton({ text }: { text: string }) {
   )
 }
 
-function RoleOptions() {
-  const roles = useRoles()
-  return roles.map((r) => (
-    <option key={r.role} value={r.role}>
-      {r.label}
-    </option>
-  ))
-}
-
 function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const canEmail = useSession().data?.emailCodesEnabled ?? false
-  const blank = { role: Role.LABELER as Role, maxUses: 1, hours: 24 * 7, note: '', email: '' }
+  const blank = { admin: false, maxUses: 1, hours: 24 * 7, note: '', email: '' }
   const [form, setForm] = useState(blank)
   const [created, setCreated] = useState<CreateInviteResponse | null>(null)
   const create = useMutation(InviteService.method.createInvite, {
@@ -145,7 +136,7 @@ function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void
         onSubmit={(e) => {
           e.preventDefault()
           create.mutate({
-            role: form.role,
+            admin: form.admin,
             maxUses: form.maxUses,
             expiresInHours: form.hours,
             note: form.note,
@@ -156,16 +147,7 @@ function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void
         <DialogTitle>New invite</DialogTitle>
         <DialogBody>
           <FieldGroup>
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-              <Field>
-                <Label>Role</Label>
-                <Select
-                  value={form.role}
-                  onChange={(e) => setForm((f) => ({ ...f, role: Number(e.target.value) as Role }))}
-                >
-                  <RoleOptions />
-                </Select>
-              </Field>
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
               <Field>
                 <Label>Uses</Label>
                 <Input
@@ -210,6 +192,15 @@ function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void
                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
               />
             </Field>
+            <CheckboxField>
+              <Checkbox
+                color="sky"
+                checked={form.admin}
+                onChange={(admin) => setForm((f) => ({ ...f, admin }))}
+              />
+              <Label>Admin</Label>
+              <Description>Admins can manage every account and setting.</Description>
+            </CheckboxField>
             <FormError error={create.error} />
           </FieldGroup>
         </DialogBody>
@@ -227,7 +218,6 @@ function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void
 }
 
 function InviteRow({ invite }: { invite: Invite }) {
-  const roleLabel = useRoleLabel()
   const revoke = useMutation(InviteService.method.revokeInvite, {
     onSuccess: () => invalidateService(InviteService),
     onError: (err) => flash.error('Could not revoke invite', err),
@@ -236,14 +226,14 @@ function InviteRow({ invite }: { invite: Invite }) {
   return (
     <TableRow>
       <TableCell>
-        <div className="font-medium text-zinc-950 dark:text-white">
+        <div className="flex items-center gap-2 font-medium text-zinc-950 dark:text-white">
           {invite.note || invite.email || `Invite ${invite.id}`}
+          {invite.admin && <Badge color="sky">Admin</Badge>}
         </div>
         {invite.note && invite.email && (
           <div className="text-zinc-500 dark:text-zinc-400">{invite.email}</div>
         )}
       </TableCell>
-      <TableCell>{roleLabel(invite.role)}</TableCell>
       <TableCell>
         <Badge color={color}>{label}</Badge>
       </TableCell>
@@ -306,7 +296,6 @@ function Invites() {
           <TableHead>
             <TableRow>
               <TableHeader>Invite</TableHeader>
-              <TableHeader>Role</TableHeader>
               <TableHeader>Status</TableHeader>
               <TableHeader>Uses</TableHeader>
               <TableHeader>Used by</TableHeader>
@@ -343,14 +332,14 @@ function parseEmails(text: string) {
 }
 
 function ApprovedEmails() {
-  const roleLabel = useRoleLabel()
   const { data, isPending, error } = useQuery(InviteService.method.listApprovedEmails, {})
   const [text, setText] = useState('')
-  const [role, setRole] = useState<Role>(Role.LABELER)
+  const [admin, setAdmin] = useState(false)
   const [filter, setFilter] = useState('')
   const add = useMutation(InviteService.method.addApprovedEmails, {
     onSuccess: async (res) => {
       setText('')
+      setAdmin(false)
       await invalidateService(InviteService)
       flash.success(
         res.approvedEmails.length === 1
@@ -370,27 +359,23 @@ function ApprovedEmails() {
   return (
     <>
       <form
-        className="mt-8 grid grid-cols-1 items-start gap-4 sm:grid-cols-[1fr_10rem_auto]"
+        className="mt-8 grid grid-cols-1 items-start gap-4 sm:grid-cols-[1fr_auto_auto]"
         onSubmit={(e) => {
           e.preventDefault()
-          add.mutate({ emails, role })
+          add.mutate({ emails, admin })
         }}
       >
-        <Field>
-          <Label className="sr-only">Emails</Label>
-          <Textarea
-            rows={2}
-            placeholder="bucky@wisc.edu, …"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-        </Field>
-        <Field>
-          <Label className="sr-only">Role</Label>
-          <Select value={role} onChange={(e) => setRole(Number(e.target.value) as Role)}>
-            <RoleOptions />
-          </Select>
-        </Field>
+        <Textarea
+          aria-label="Emails"
+          rows={2}
+          placeholder="bucky@wisc.edu, …"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+        <CheckboxField className="sm:py-1.5">
+          <Checkbox color="sky" checked={admin} onChange={setAdmin} />
+          <Label>Admin</Label>
+        </CheckboxField>
         <Button type="submit" color="sky" disabled={emails.length === 0 || add.isPending}>
           Approve
         </Button>
@@ -426,7 +411,6 @@ function ApprovedEmails() {
             <TableHead>
               <TableRow>
                 <TableHeader>Email</TableHeader>
-                <TableHeader>Role</TableHeader>
                 <TableHeader>Status</TableHeader>
                 <TableHeader>Approved by</TableHeader>
                 <TableHeader className="relative w-0">
@@ -437,10 +421,12 @@ function ApprovedEmails() {
             <TableBody>
               {rows.map((a) => (
                 <TableRow key={a.email}>
-                  <TableCell className="font-medium text-zinc-950 dark:text-white">
-                    {a.email}
+                  <TableCell>
+                    <span className="flex items-center gap-2 font-medium text-zinc-950 dark:text-white">
+                      {a.email}
+                      {a.admin && <Badge color="sky">Admin</Badge>}
+                    </span>
                   </TableCell>
-                  <TableCell>{roleLabel(a.role)}</TableCell>
                   <TableCell>
                     {a.usedAt ? (
                       <span className="flex items-center gap-2">
@@ -489,7 +475,7 @@ export function InvitesPage() {
   const [creating, setCreating] = useState(false)
 
   return (
-    <PageContentBlock title="Invites · Admin · Krill">
+    <PageContentBlock title="Invites · Admin · Wisconsin AUV Auth">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <Heading>Invites</Heading>
         <div className="flex items-center gap-4">

@@ -1,6 +1,6 @@
 import { Code, ConnectError, type Interceptor } from '@connectrpc/connect'
 import { createConnectTransport } from '@connectrpc/connect-web'
-import { AuthService } from '@/gen/krill/v1/auth_pb'
+import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
 import { invalidateService } from './queryClient'
 
 // A session can expire or be revoked mid-use. Refetching it sends the user

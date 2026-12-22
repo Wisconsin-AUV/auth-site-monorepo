@@ -15,15 +15,15 @@ import { Heading, Subheading } from '@/components/ui/Heading'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { TextLink } from '@/components/ui/Text'
-import { AuditService } from '@/gen/krill/v1/audit_pb'
-import { SessionService } from '@/gen/krill/v1/session_pb'
-import { Permission, UserService, type User } from '@/gen/krill/v1/user_pb'
-import { useCan, useUser } from '@/lib/auth'
+import { AuditService } from '@/gen/wisconsinauv/auth/v1/audit_pb'
+import { SessionService } from '@/gen/wisconsinauv/auth/v1/session_pb'
+import { UserService, type User } from '@/gen/wisconsinauv/auth/v1/user_pb'
+import { useUser } from '@/lib/auth'
 import { summarize } from '@/lib/audit'
 import { formatRelative } from '@/lib/format'
 import { useRevokeSession } from '@/lib/sessions'
 import { UserActions } from './UserActions'
-import { RoleSelect, UserBadges } from './UsersPage'
+import { AdminSwitch, UserBadges } from './UsersPage'
 
 const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -85,13 +85,12 @@ export function UserDetailPage() {
   const { id } = useParams()
   const me = useUser()
   const navigate = useNavigate()
-  const canAudit = useCan(Permission.MANAGE_SYSTEM)
   const { data, isPending, error } = useQuery(UserService.method.listUsers, {})
   const user = data?.users.find((u) => u.id === id)
   const self = user?.id === me?.id
 
   return (
-    <PageContentBlock title={`${user?.name ?? 'User'} · Admin · Krill`}>
+    <PageContentBlock title={`${user?.name ?? 'User'} · Admin · Wisconsin AUV Auth`}>
       <TextLink
         to="/admin/users"
         className="inline-flex items-center gap-1 text-sm/6 text-zinc-500 no-underline dark:text-zinc-400"
@@ -125,21 +124,14 @@ export function UserDetailPage() {
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              <div className="w-36">
-                <RoleSelect user={user} self={self} />
-              </div>
-              {!self && (
-                <UserActions
-                  user={user}
-                  users={data.users}
-                  onDeleted={() => void navigate('/admin/users')}
-                />
-              )}
-            </div>
+            {!self && <UserActions user={user} onDeleted={() => void navigate('/admin/users')} />}
           </div>
 
           <DescriptionList className="mt-10">
+            <DescriptionTerm>Admin</DescriptionTerm>
+            <DescriptionDetails>
+              <AdminSwitch user={user} self={self} />
+            </DescriptionDetails>
             <DescriptionTerm>Joined</DescriptionTerm>
             <DescriptionDetails>
               <When at={user.createdAt} />
@@ -169,12 +161,10 @@ export function UserDetailPage() {
             <Sessions user={user} />
           </section>
 
-          {canAudit && (
-            <section className="mt-12">
-              <Subheading>Activity</Subheading>
-              <Activity user={user} />
-            </section>
-          )}
+          <section className="mt-12">
+            <Subheading>Activity</Subheading>
+            <Activity user={user} />
+          </section>
         </>
       )}
     </PageContentBlock>

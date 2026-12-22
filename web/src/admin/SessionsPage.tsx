@@ -8,7 +8,7 @@ import { Input, InputGroup } from '@/components/ui/Input'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { Text } from '@/components/ui/Text'
-import { SessionService } from '@/gen/krill/v1/session_pb'
+import { SessionService } from '@/gen/wisconsinauv/auth/v1/session_pb'
 import { plural } from '@/lib/format'
 import { isActive, useRevokeSession } from '@/lib/sessions'
 
@@ -30,7 +30,7 @@ export function SessionsPage() {
   const people = new Set(all.map((s) => s.user?.id)).size
 
   return (
-    <PageContentBlock title="Sessions · Admin · Krill">
+    <PageContentBlock title="Sessions · Admin · Wisconsin AUV Auth">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Heading>Sessions</Heading>

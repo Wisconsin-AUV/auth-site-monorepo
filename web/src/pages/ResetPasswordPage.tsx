@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/Input'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { Strong, Text, TextButton, TextLink } from '@/components/ui/Text'
-import { AuthService } from '@/gen/krill/v1/auth_pb'
+import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
 import { refreshSession, useSession } from '@/lib/auth'
 import { flash } from '@/lib/flash'
 import { usePasswordCheck } from '@/lib/password'
@@ -85,7 +85,7 @@ export function ResetPasswordPage() {
 
   if (!data?.emailCodesEnabled) {
     return (
-      <PageContentBlock title="Reset password · Krill" width="w-full max-w-sm">
+      <PageContentBlock title="Reset password · Wisconsin AUV Auth" width="w-full max-w-sm">
         <div className="grid grid-cols-1 gap-8">
           <Heading className="text-center">Password reset is off</Heading>
           <Text className="text-center">Ask an admin to set a new password for you.</Text>
@@ -97,7 +97,7 @@ export function ResetPasswordPage() {
 
   if (step === 'request') {
     return (
-      <PageContentBlock title="Reset password · Krill" width="w-full max-w-sm">
+      <PageContentBlock title="Reset password · Wisconsin AUV Auth" width="w-full max-w-sm">
         <form
           className="grid grid-cols-1 gap-8"
           onSubmit={(e) => {
@@ -129,7 +129,7 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <PageContentBlock title="Reset password · Krill" width="w-full max-w-sm">
+    <PageContentBlock title="Reset password · Wisconsin AUV Auth" width="w-full max-w-sm">
       <form
         className="grid grid-cols-1 gap-8"
         onSubmit={(e) => {

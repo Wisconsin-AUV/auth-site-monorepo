@@ -1,31 +1,33 @@
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
-import { AuthService } from '@/gen/krill/v1/auth_pb'
-import { HealthService } from '@/gen/krill/v1/health_pb'
-import { QueueService } from '@/gen/krill/v1/queue_pb'
-import { Permission, Role } from '@/gen/krill/v1/user_pb'
-import { VideoService } from '@/gen/krill/v1/video_pb'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
+import { DatabaseService } from '@/gen/wisconsinauv/auth/v1/database_pb'
+import { InviteService } from '@/gen/wisconsinauv/auth/v1/invite_pb'
+import { SessionService } from '@/gen/wisconsinauv/auth/v1/session_pb'
+import { UserService } from '@/gen/wisconsinauv/auth/v1/user_pb'
 import { queryClient } from '@/lib/queryClient'
 import { router } from '@/router'
 import App from './App'
 
-function transport(role?: Role, { emailVerified = true } = {}) {
+const ada = { id: '1', name: 'Ada Lovelace', username: 'ada', email: 'ada@wisc.edu' }
+const grace = { id: '2', name: 'Grace Hopper', username: 'grace', email: 'grace@wisc.edu' }
+
+function transport({
+  signedIn = false,
+  admin = false,
+  emailVerified = true,
+  signupEnabled = true,
+  inviteAdmin = false,
+  backupHour = -1,
+  listUsers = vi.fn(),
+  updateUser = vi.fn(),
+} = {}) {
   return createRouterTransport(({ service }) => {
     service(AuthService, {
       getSession: () => ({
-        user: role
-          ? {
-              id: '1',
-              name: 'Ada Lovelace',
-              username: 'ada',
-              email: 'ada@wisc.edu',
-              role,
-              permissions: [Permission.LABEL],
-              emailVerified,
-            }
-          : undefined,
-        signupEnabled: true,
+        user: signedIn ? { ...ada, admin, emailVerified } : undefined,
+        signupEnabled,
         emailVerificationRequired: true,
         emailCodesEnabled: true,
       }),
@@ -41,9 +43,27 @@ function transport(role?: Role, { emailVerified = true } = {}) {
         throw new ConnectError('incorrect username or password', Code.Unauthenticated)
       },
     })
-    service(HealthService, { check: () => ({ version: 'test' }) })
-    service(VideoService, { listVideos: () => ({ videos: [] }) })
-    service(QueueService, { getQueue: () => ({}) })
+    service(SessionService, { listMySessions: () => ({ sessions: [] }) })
+    service(UserService, {
+      listUsers: () => {
+        listUsers()
+        return { users: [{ ...ada, admin: true }, grace] }
+      },
+      updateUser: (req) => {
+        updateUser({ id: req.id, admin: req.admin, disabled: req.disabled })
+        return {}
+      },
+    })
+    service(InviteService, {
+      checkInvite: (req) => ({ valid: req.token === 'good', admin: inviteAdmin }),
+    })
+    service(DatabaseService, {
+      getDatabase: () => ({ serverVersion: '17.2' }),
+      listBackups: () => ({
+        schedule: { hour: backupHour, keep: 7, timeZone: 'UTC' },
+        unavailable: 'no bucket is set up',
+      }),
+    })
   })
 }
 
@@ -56,23 +76,108 @@ describe('App', () => {
 
   it('sends signed-out users to the login page', async () => {
     render(<App transport={transport()} />)
-    expect(await screen.findByRole('heading', { name: 'Sign in to Krill' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+    expect(router.state.location.search).toBe('')
   })
 
-  it('shows labelers only the pages they can use', async () => {
-    render(<App transport={transport(Role.LABELER)} />)
-    expect(await screen.findAllByText('Home')).not.toHaveLength(0)
-    expect(screen.queryByText('Videos')).not.toBeInTheDocument()
-    expect(screen.queryByText('Exports')).not.toBeInTheDocument()
-    expect(screen.queryByText('Upload videos')).not.toBeInTheDocument()
+  it('remembers the page a signed-out user asked for', async () => {
+    await router.navigate('/admin/invites?tab=emails')
+    render(<App transport={transport()} />)
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+    expect(new URLSearchParams(router.state.location.search).get('next')).toBe(
+      '/admin/invites?tab=emails',
+    )
+  })
+
+  it('sends a signed-in user on to the page in next', async () => {
+    await router.navigate('/login?next=%2Fadmin%2Fusers')
+    render(<App transport={transport({ signedIn: true, admin: true })} />)
+    expect(await screen.findByRole('heading', { name: 'Users' })).toBeInTheDocument()
+  })
+
+  it('opens the account page, without admin links, for a non-admin', async () => {
+    render(<App transport={transport({ signedIn: true })} />)
+    expect(await screen.findByRole('heading', { name: 'Account' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/account')
+    expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Account menu' }))
+    expect(await screen.findByRole('menuitem', { name: 'Sign out' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Admin' })).not.toBeInTheDocument()
+  })
+
+  it.each(['/admin', '/admin/users', '/admin/settings'])(
+    'keeps a non-admin out of %s',
+    async (path) => {
+      const listUsers = vi.fn()
+      await router.navigate(path)
+      render(<App transport={transport({ signedIn: true, listUsers })} />)
+      expect(await screen.findByRole('heading', { name: 'Account' })).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/account')
+      expect(listUsers).not.toHaveBeenCalled()
+    },
+  )
+
+  it('opens the admin panel on users for an admin', async () => {
+    await router.navigate('/admin')
+    render(<App transport={transport({ signedIn: true, admin: true })} />)
+    expect(await screen.findByRole('heading', { name: 'Users' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/admin/users')
+  })
+
+  it('makes another user an admin, but never changes your own access', async () => {
+    const updateUser = vi.fn()
+    await router.navigate('/admin/users')
+    render(<App transport={transport({ signedIn: true, admin: true, updateUser })} />)
+    const other = await screen.findByRole('switch', { name: 'Admin access for Grace Hopper' })
+    expect(other).not.toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Admin access for Ada Lovelace' })).toBeDisabled()
+
+    fireEvent.click(other)
+    await waitFor(() =>
+      expect(updateUser).toHaveBeenCalledWith({ id: '2', admin: true, disabled: undefined }),
+    )
+  })
+
+  it('says why backups are off, and only warns when they were scheduled', async () => {
+    await router.navigate('/admin/database')
+    render(<App transport={transport({ signedIn: true, admin: true })} />)
+    expect(await screen.findByText('No bucket is set up')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Back up now' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Scheduled backups aren’t running')).not.toBeInTheDocument()
+
+    cleanup()
+    queryClient.clear()
+    render(<App transport={transport({ signedIn: true, admin: true, backupHour: 4 })} />)
+    expect(await screen.findByText('Scheduled backups aren’t running')).toBeInTheDocument()
+  })
+
+  it('opens sign-up with an invite while sign-up is closed', async () => {
+    await router.navigate('/register?invite=good')
+    render(<App transport={transport({ signupEnabled: false, inviteAdmin: true })} />)
+    expect(
+      await screen.findByRole('heading', { name: 'Create your Wisconsin AUV account' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('admin')).toBeInTheDocument()
+  })
+
+  it('turns away an invite that no longer works', async () => {
+    await router.navigate('/register?invite=old')
+    render(<App transport={transport()} />)
+    expect(
+      await screen.findByRole('heading', { name: 'This invite has expired' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Create account' })).not.toBeInTheDocument()
   })
 
   it('keeps unverified accounts on the verify page', async () => {
-    await router.navigate('/videos')
-    render(<App transport={transport(Role.ADMIN, { emailVerified: false })} />)
+    await router.navigate('/admin/users')
+    render(<App transport={transport({ signedIn: true, admin: true, emailVerified: false })} />)
     expect(await screen.findByRole('heading', { name: 'Verify your email' })).toBeInTheDocument()
     expect(screen.getByText('ada@wisc.edu')).toBeInTheDocument()
-    expect(screen.queryByText('Home')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Users' })).not.toBeInTheDocument()
   })
 
   it('signs in with an emailed code', async () => {

@@ -23,7 +23,7 @@ import { Input } from '@/components/ui/Input'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { Strong, Text, TextButton, TextLink } from '@/components/ui/Text'
-import { AuthService } from '@/gen/krill/v1/auth_pb'
+import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
 import { lastLoginMethod, refreshSession, useSession, withNext } from '@/lib/auth'
 import { errorMessage } from '@/lib/errors'
 import { flash } from '@/lib/flash'
@@ -108,7 +108,7 @@ export function LoginPage() {
   if (step === 'code') return <CodeSignIn login={login} onBack={() => setStep('password')} />
 
   return (
-    <PageContentBlock title="Sign in · Krill" width="w-full max-w-sm">
+    <PageContentBlock title="Sign in · Wisconsin AUV Auth" width="w-full max-w-sm">
       <form
         className="relative grid grid-cols-1 gap-8"
         onSubmit={(e) => {
@@ -121,7 +121,10 @@ export function LoginPage() {
           signIn.mutate({ login, password })
         }}
       >
-        <Heading className="text-center">Sign in to Krill</Heading>
+        <div className="space-y-2 text-center">
+          <Heading>Sign in</Heading>
+          <Text>Use your Wisconsin AUV account</Text>
+        </div>
         <FormError error={error} />
         <Field>
           <LabelRow action={onPasswordStep && <TextButton onClick={back}>Change</TextButton>}>
@@ -251,7 +254,7 @@ function CodeSignIn({ login, onBack }: { login: string; onBack: () => void }) {
   })
 
   return (
-    <PageContentBlock title="Sign in · Krill" width="w-full max-w-sm">
+    <PageContentBlock title="Sign in · Wisconsin AUV Auth" width="w-full max-w-sm">
       <form
         className="grid grid-cols-1 gap-8"
         onSubmit={(e) => {

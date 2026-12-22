@@ -9,7 +9,7 @@ import { Heading } from '@/components/ui/Heading'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { Select } from '@/components/ui/Select'
-import { SettingsCheckService } from '@/gen/krill/v1/settings_check_pb'
+import { SettingsCheckService } from '@/gen/wisconsinauv/auth/v1/settings_check_pb'
 import { flash } from '@/lib/flash'
 
 const views = [
@@ -33,7 +33,7 @@ export function EmailsPage() {
   })
 
   return (
-    <PageContentBlock title="Emails · Admin · Krill">
+    <PageContentBlock title="Emails · Admin · Wisconsin AUV Auth">
       <Heading>Emails</Heading>
       {isPending ? (
         <div className="flex justify-center py-16">

@@ -1,16 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatBytes, formatDuration, formatFrameTime, formatRelative, plural } from './format'
-
-describe('formatDuration', () => {
-  it.each([
-    [0, '0:00'],
-    [9_400, '0:09'],
-    [75_000, '1:15'],
-    [3_725_000n, '1:02:05'],
-  ])('%s ms -> %s', (ms, want) => {
-    expect(formatDuration(ms)).toBe(want)
-  })
-})
+import { formatBytes, formatRelative, plural } from './format'
 
 describe('formatBytes', () => {
   it.each([
@@ -31,17 +20,10 @@ describe('formatRelative', () => {
   })
 })
 
-describe('formatFrameTime', () => {
-  it('shows tenths without rounding the seconds up', () => {
-    expect(formatFrameTime(0)).toBe('0:00.0')
-    expect(formatFrameTime(12_960)).toBe('0:12.9')
-  })
-})
-
 describe('plural', () => {
   it('picks the word form from the count', () => {
-    expect(plural(1, 'image')).toBe('1 image')
-    expect(plural(2, 'image')).toBe('2 images')
-    expect(plural(1200, 'box', 'boxes')).toBe('1,200 boxes')
+    expect(plural(1, 'session')).toBe('1 session')
+    expect(plural(2, 'session')).toBe('2 sessions')
+    expect(plural(1200, 'person', 'people')).toBe('1,200 people')
   })
 })

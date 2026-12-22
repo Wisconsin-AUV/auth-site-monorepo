@@ -11,7 +11,7 @@ import {
   GetSlackTestResultResponseSchema,
   SettingsCheckService,
   SlackProblem,
-} from '@/gen/krill/v1/settings_check_pb'
+} from '@/gen/wisconsinauv/auth/v1/settings_check_pb'
 import { flash } from '@/lib/flash'
 
 type Result = Pick<GetSlackTestResultResponse, 'problem' | 'detail' | 'redirectUrl'> &

@@ -10,7 +10,7 @@ import { Heading } from '@/components/ui/Heading'
 import { Input, InputGroup } from '@/components/ui/Input'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
-import { Select } from '@/components/ui/Select'
+import { Switch } from '@/components/ui/Switch'
 import {
   Table,
   TableBody,
@@ -19,8 +19,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/Table'
-import { UserService, type Role, type User } from '@/gen/krill/v1/user_pb'
-import { useRoles, useSession, useUser } from '@/lib/auth'
+import { UserService, type User } from '@/gen/wisconsinauv/auth/v1/user_pb'
+import { useSession, useUser } from '@/lib/auth'
 import { flash } from '@/lib/flash'
 import { formatRelative } from '@/lib/format'
 import { invalidateService } from '@/lib/queryClient'
@@ -38,26 +38,19 @@ export function UserBadges({ user, self }: { user: User; self: boolean }) {
   )
 }
 
-export function RoleSelect({ user, self }: { user: User; self: boolean }) {
-  const roles = useRoles()
+export function AdminSwitch({ user, self }: { user: User; self: boolean }) {
   const update = useMutation(UserService.method.updateUser, {
     onSuccess: () => invalidateService(UserService),
     onError: (err) => flash.error('Could not update user', err),
   })
   return (
-    <Select
-      aria-label={`Role for ${user.name}`}
-      value={user.role}
+    <Switch
+      aria-label={`Admin access for ${user.name}`}
+      checked={user.admin}
       disabled={self || update.isPending}
-      title={self ? 'Another admin has to change your role' : undefined}
-      onChange={(e) => update.mutate({ id: user.id, role: Number(e.target.value) as Role })}
-    >
-      {roles.map((r) => (
-        <option key={r.role} value={r.role}>
-          {r.label}
-        </option>
-      ))}
-    </Select>
+      title={self ? 'Another admin has to remove your access' : undefined}
+      onChange={(admin) => update.mutate({ id: user.id, admin })}
+    />
   )
 }
 
@@ -76,7 +69,7 @@ export function UsersPage() {
   )
 
   return (
-    <PageContentBlock title="Users · Admin · Krill">
+    <PageContentBlock title="Users · Admin · Wisconsin AUV Auth">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <Heading>Users</Heading>
         <div className="w-full sm:max-w-xs">
@@ -105,7 +98,7 @@ export function UsersPage() {
             <TableRow>
               <TableHeader>User</TableHeader>
               <TableHeader>Username</TableHeader>
-              <TableHeader>Role</TableHeader>
+              <TableHeader>Admin</TableHeader>
               <TableHeader>Sign-in</TableHeader>
               <TableHeader className="text-right">Last sign-in</TableHeader>
               <TableHeader className="relative w-0">
@@ -132,7 +125,7 @@ export function UsersPage() {
                   </TableCell>
                   <TableCell className="text-zinc-500 dark:text-zinc-400">@{u.username}</TableCell>
                   <TableCell>
-                    <RoleSelect user={u} self={self} />
+                    <AdminSwitch user={u} self={self} />
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1.5">
@@ -143,7 +136,7 @@ export function UsersPage() {
                   <TableCell className="text-right text-zinc-500 dark:text-zinc-400">
                     {u.lastLoginAt ? formatRelative(timestampDate(u.lastLoginAt)) : 'Never'}
                   </TableCell>
-                  <TableCell>{!self && <UserActions user={u} users={all} />}</TableCell>
+                  <TableCell>{!self && <UserActions user={u} />}</TableCell>
                 </TableRow>
               )
             })}

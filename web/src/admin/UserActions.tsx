@@ -1,7 +1,6 @@
 import { useMutation } from '@connectrpc/connect-query'
 import {
   ArrowRightStartOnRectangleIcon,
-  ArrowsPointingInIcon,
   CheckBadgeIcon,
   EllipsisHorizontalIcon,
   EnvelopeIcon,
@@ -25,14 +24,13 @@ import {
   DropdownMenu,
 } from '@/components/ui/Dropdown'
 import { Description, Field, Label } from '@/components/ui/Fieldset'
-import { SessionService } from '@/gen/krill/v1/session_pb'
-import { UserService, type User } from '@/gen/krill/v1/user_pb'
+import { SessionService } from '@/gen/wisconsinauv/auth/v1/session_pb'
+import { UserService, type User } from '@/gen/wisconsinauv/auth/v1/user_pb'
 import { useSession } from '@/lib/auth'
 import { flash } from '@/lib/flash'
 import { plural } from '@/lib/format'
 import { usePasswordCheck } from '@/lib/password'
 import { invalidateService } from '@/lib/queryClient'
-import { MergeDialog } from './MergeDialog'
 
 function PasswordDialog({ user, onClose }: { user: User | null; onClose: () => void }) {
   const [password, setPassword] = useState('')
@@ -93,18 +91,10 @@ function refresh() {
 }
 
 // UserActions is the menu of things an admin can do to another account.
-export function UserActions({
-  user,
-  users,
-  onDeleted,
-}: {
-  user: User
-  users: User[]
-  onDeleted?: () => void
-}) {
+export function UserActions({ user, onDeleted }: { user: User; onDeleted?: () => void }) {
   // Unverified emails only matter when sign-up checks them with a code.
   const verifying = useSession().data?.emailVerificationRequired ?? false
-  const [dialog, setDialog] = useState<'password' | 'merge' | 'deactivate' | 'delete' | null>(null)
+  const [dialog, setDialog] = useState<'password' | 'deactivate' | 'delete' | null>(null)
   const close = () => setDialog(null)
 
   const signOut = useMutation(UserService.method.signOutUser, {
@@ -126,10 +116,7 @@ export function UserActions({
     onSuccess: async (res) => {
       await refresh()
       close()
-      flash.success(
-        `${user.name} deactivated`,
-        `${plural(res.sessionsEnded, 'session')} ended · ${plural(res.claimsReleased, 'clip')} released`,
-      )
+      flash.success(`${user.name} deactivated`, `${plural(res.sessionsEnded, 'session')} ended.`)
     },
   })
   const reactivate = useMutation(UserService.method.reactivateUser, {
@@ -183,10 +170,6 @@ export function UserActions({
             </DropdownLabel>
           </DropdownItem>
           <DropdownDivider />
-          <DropdownItem onClick={() => setDialog('merge')}>
-            <ArrowsPointingInIcon data-slot="icon" />
-            <DropdownLabel>Merge…</DropdownLabel>
-          </DropdownItem>
           {user.disabled ? (
             <DropdownItem onClick={() => reactivate.mutate({ id: user.id })}>
               <ArrowUturnLeftIcon data-slot="icon" />
@@ -206,7 +189,6 @@ export function UserActions({
       </Dropdown>
 
       <PasswordDialog user={dialog === 'password' ? user : null} onClose={close} />
-      <MergeDialog user={dialog === 'merge' ? user : null} users={users} onClose={close} />
       <ConfirmAlert
         open={dialog === 'deactivate'}
         onClose={() => {
@@ -217,7 +199,7 @@ export function UserActions({
         busy={deactivate.isPending}
         error={deactivate.error}
         title={`Deactivate ${user.name}?`}
-        description="Signs them out everywhere and releases their clips. Their labels stay."
+        description="Signs them out everywhere. They can’t sign in until you reactivate them."
         confirmLabel="Deactivate"
       />
       <ConfirmAlert
@@ -230,7 +212,7 @@ export function UserActions({
         busy={remove.isPending}
         error={remove.error}
         title={`Delete ${user.name}?`}
-        description="Their labels stay. Deactivate the account instead if they might come back."
+        description="This can’t be undone. Deactivate the account instead if they might come back."
         confirmLabel="Delete user"
       />
     </>

@@ -16,7 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/Table'
-import { AuditService, type AuditEntry } from '@/gen/krill/v1/audit_pb'
+import { AuditService, type AuditEntry } from '@/gen/wisconsinauv/auth/v1/audit_pb'
 import { summarize } from '@/lib/audit'
 import { formatRelative } from '@/lib/format'
 
@@ -58,7 +58,7 @@ export function AuditPage() {
   const filtered = actorId !== '' || actionPrefix !== ''
 
   return (
-    <PageContentBlock title="Audit log · Admin · Krill">
+    <PageContentBlock title="Audit log · Admin · Wisconsin AUV Auth">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <Heading>Audit log</Heading>
         <div className="flex w-full gap-3 sm:w-auto">

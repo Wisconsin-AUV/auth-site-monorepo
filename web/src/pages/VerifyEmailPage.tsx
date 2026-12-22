@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/Input'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { Strong, Text, TextButton } from '@/components/ui/Text'
-import { AuthService } from '@/gen/krill/v1/auth_pb'
+import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
 import { refreshSession, useUser } from '@/lib/auth'
 import { flash } from '@/lib/flash'
 import { queryClient } from '@/lib/queryClient'
@@ -54,7 +54,7 @@ export function VerifyEmailPage() {
 
   if (editing) {
     return (
-      <PageContentBlock title="Verify your email · Krill" width="w-full max-w-sm">
+      <PageContentBlock title="Verify your email · Wisconsin AUV Auth" width="w-full max-w-sm">
         <form
           className="grid grid-cols-1 gap-8"
           onSubmit={(e) => {
@@ -85,7 +85,7 @@ export function VerifyEmailPage() {
   }
 
   return (
-    <PageContentBlock title="Verify your email · Krill" width="w-full max-w-sm">
+    <PageContentBlock title="Verify your email · Wisconsin AUV Auth" width="w-full max-w-sm">
       <form
         className="grid grid-cols-1 gap-8"
         onSubmit={(e) => {

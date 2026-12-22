@@ -20,16 +20,38 @@ import {
   TableRow,
 } from '@/components/ui/Table'
 import { TextLink } from '@/components/ui/Text'
-import { type Backup, type BackupSchedule, DatabaseService } from '@/gen/krill/v1/database_pb'
-import { JobStatus } from '@/gen/krill/v1/storage_pb'
+import {
+  type Backup,
+  type BackupSchedule,
+  BackupStatus,
+  DatabaseService,
+} from '@/gen/wisconsinauv/auth/v1/database_pb'
+import { sentenceCase } from '@/lib/errors'
 import { flash } from '@/lib/flash'
 import { formatBytes, formatNumber, formatRelative } from '@/lib/format'
 import { invalidateService } from '@/lib/queryClient'
-import { isActive } from './jobs'
-import { JobStatusBadge } from './JobStatusBadge'
 
 const muted = 'text-zinc-500 dark:text-zinc-400'
 const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+function isActive(b: Backup) {
+  return b.status === BackupStatus.QUEUED || b.status === BackupStatus.RUNNING
+}
+
+function StatusBadge({ status }: { status: BackupStatus }) {
+  switch (status) {
+    case BackupStatus.QUEUED:
+      return <Badge>Queued</Badge>
+    case BackupStatus.RUNNING:
+      return <Badge color="sky">Running</Badge>
+    case BackupStatus.DONE:
+      return <Badge color="green">Done</Badge>
+    case BackupStatus.FAILED:
+      return <Badge color="red">Failed</Badge>
+    default:
+      return null
+  }
+}
 
 // backups goes between the stats and the tables, which can run long.
 function Overview({ backups }: { backups: React.ReactNode }) {
@@ -140,8 +162,7 @@ function Backups() {
     DatabaseService.method.listBackups,
     {},
     {
-      refetchInterval: (q) =>
-        q.state.data?.backups.some((b) => isActive(b.status)) ? 2000 : false,
+      refetchInterval: (q) => (q.state.data?.backups.some(isActive) ? 2000 : false),
     },
   )
   const create = useMutation(DatabaseService.method.createBackup, {
@@ -155,8 +176,10 @@ function Backups() {
     },
   })
   const backups = data?.backups ?? []
-  const running = backups.some((b) => isActive(b.status))
-  const last = backups.find((b) => b.status === JobStatus.DONE)
+  const running = backups.some(isActive)
+  const last = backups.find((b) => b.status === BackupStatus.DONE)
+  const lastText = last?.createdAt && `Last ${formatRelative(timestampDate(last.createdAt))}`
+  const scheduled = data?.schedule !== undefined && data.schedule.hour >= 0
 
   return (
     <section className="mt-12">
@@ -165,28 +188,29 @@ function Backups() {
           <Subheading>Backups</Subheading>
           {data && (
             <p className={clsx('text-sm/6', muted)}>
-              {last?.createdAt
-                ? `Last ${formatRelative(timestampDate(last.createdAt))}`
-                : 'None yet'}{' '}
-              · {data.schedule && scheduleText(data.schedule)} ·{' '}
-              <TextLink to="/admin/settings">Settings</TextLink>
+              {data.unavailable
+                ? ['Off', lastText].filter(Boolean).join(' · ')
+                : `${lastText ?? 'None yet'} · ${data.schedule ? scheduleText(data.schedule) : ''}`}{' '}
+              · <TextLink to="/admin/settings">Settings</TextLink>
             </p>
           )}
         </div>
-        <Button
-          outline
-          disabled={create.isPending || running || !!data?.unavailable}
-          onClick={() => create.mutate({})}
-        >
-          <PlusIcon data-slot="icon" />
-          Back up now
-        </Button>
+        {!data?.unavailable && (
+          <Button outline disabled={create.isPending || running} onClick={() => create.mutate({})}>
+            <PlusIcon data-slot="icon" />
+            Back up now
+          </Button>
+        )}
       </div>
-      {data?.unavailable && (
-        <Callout type="warning" className="mt-4">
-          {data.unavailable}
-        </Callout>
-      )}
+      {/* Not having backups is only a problem when someone scheduled them. */}
+      {data?.unavailable &&
+        (scheduled ? (
+          <Callout type="warning" title="Scheduled backups aren’t running" className="mt-4">
+            {sentenceCase(data.unavailable)}
+          </Callout>
+        ) : (
+          <p className={clsx('mt-4 text-sm/6', muted)}>{sentenceCase(data.unavailable)}</p>
+        ))}
       {isPending ? (
         <div className="flex justify-center py-16">
           <LoadingSpinner />
@@ -225,7 +249,7 @@ function Backups() {
                     </TableCell>
                     <TableCell>
                       <span className="flex items-center gap-2">
-                        <JobStatusBadge status={b.status} />
+                        <StatusBadge status={b.status} />
                         {b.error && (
                           <span
                             className="max-w-xs truncate text-red-700 dark:text-red-400"
@@ -237,12 +261,12 @@ function Backups() {
                       </span>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {b.status === JobStatus.DONE ? formatBytes(Number(b.sizeBytes)) : ''}
+                      {b.status === BackupStatus.DONE ? formatBytes(Number(b.sizeBytes)) : ''}
                     </TableCell>
                     <TableCell>
                       <div className="-my-1.5 flex justify-end gap-1">
-                        {b.status === JobStatus.DONE && <Download backup={b} />}
-                        {!isActive(b.status) && (
+                        {b.status === BackupStatus.DONE && <Download backup={b} />}
+                        {!isActive(b) && (
                           <Button plain aria-label="Delete" onClick={() => setDeleting(b)}>
                             <TrashIcon data-slot="icon" />
                           </Button>
@@ -275,7 +299,7 @@ function Backups() {
 
 export function DatabasePage() {
   return (
-    <PageContentBlock title="Database · Admin · Krill">
+    <PageContentBlock title="Database · Admin · Wisconsin AUV Auth">
       <Heading>Database</Heading>
       <Overview backups={<Backups />} />
     </PageContentBlock>

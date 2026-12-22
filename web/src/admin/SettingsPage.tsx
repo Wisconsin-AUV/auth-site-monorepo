@@ -25,7 +25,7 @@ import {
   SettingErrorSchema,
   SettingKind,
   SettingSource,
-} from '@/gen/krill/v1/admin_pb'
+} from '@/gen/wisconsinauv/auth/v1/admin_pb'
 import { refreshSession, useUser } from '@/lib/auth'
 import { flash } from '@/lib/flash'
 import { plural } from '@/lib/format'
@@ -138,7 +138,7 @@ function SettingField({
       <LabelRow action={action}>{s.label}</LabelRow>
       {s.description && <Description>{s.description}</Description>}
       {control}
-      {s.key === 'KRILL_EMAIL_VERIFICATION' && value === 'verify' && s.value !== 'verify' && (
+      {s.key === 'AUTH_EMAIL_VERIFICATION' && value === 'verify' && s.value !== 'verify' && (
         <VerifyWarning />
       )}
     </Field>
@@ -259,7 +259,7 @@ export function SettingsPage() {
     })
 
   return (
-    <PageContentBlock title="Settings · Admin · Krill">
+    <PageContentBlock title="Settings · Admin · Wisconsin AUV Auth">
       <Heading>Settings</Heading>
       {isPending ? (
         <div className="flex justify-center py-16">

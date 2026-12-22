@@ -1,6 +1,4 @@
 import { useMutation, useQuery } from '@connectrpc/connect-query'
-import { CheckIcon, LockClosedIcon } from '@heroicons/react/16/solid'
-import { clsx } from 'clsx'
 import { useState } from 'react'
 import { CODE_LENGTH, CodeInput } from '@/components/auth/CodeInput'
 import { PasswordInput } from '@/components/PasswordInput'
@@ -14,10 +12,10 @@ import { Input } from '@/components/ui/Input'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { Strong, Text, TextButton } from '@/components/ui/Text'
-import { AuthService } from '@/gen/krill/v1/auth_pb'
-import { SessionService } from '@/gen/krill/v1/session_pb'
-import type { PermissionInfo, User } from '@/gen/krill/v1/user_pb'
-import { can, refreshSession, useRoleLabel, useSession, useUser } from '@/lib/auth'
+import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
+import { SessionService } from '@/gen/wisconsinauv/auth/v1/session_pb'
+import type { User } from '@/gen/wisconsinauv/auth/v1/user_pb'
+import { refreshSession, useSession, useUser } from '@/lib/auth'
 import { flash } from '@/lib/flash'
 import { usePasswordCheck } from '@/lib/password'
 import { invalidateService } from '@/lib/queryClient'
@@ -170,39 +168,6 @@ function PendingEmail({ user }: { user: User }) {
   )
 }
 
-function RoleSummary({ user, permissions }: { user: User; permissions: PermissionInfo[] }) {
-  const roleLabel = useRoleLabel()
-  return (
-    <div>
-      <p className="text-base/7 font-semibold text-zinc-950 sm:text-sm/6 dark:text-white">
-        {roleLabel(user.role)}
-      </p>
-      <ul className="mt-4 space-y-2.5">
-        {permissions.map((p) => {
-          const allowed = can(user, p.permission)
-          return (
-            <li
-              key={p.permission}
-              className={clsx(
-                'flex items-center gap-3 text-sm/6',
-                allowed ? 'text-zinc-700 dark:text-zinc-300' : 'text-zinc-400 dark:text-zinc-500',
-              )}
-            >
-              {allowed ? (
-                <CheckIcon className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              ) : (
-                <LockClosedIcon className="size-4 shrink-0" />
-              )}
-              <span className="flex-1">{p.description}</span>
-              {!allowed && <span className="text-xs/5">{roleLabel(p.role)}</span>}
-            </li>
-          )
-        })}
-      </ul>
-    </div>
-  )
-}
-
 function SignInMethods({ user, slackEnabled }: { user: User; slackEnabled: boolean }) {
   const rows = [
     {
@@ -332,7 +297,7 @@ export function AccountPage() {
   if (!user) return null
 
   return (
-    <PageContentBlock title="Account · Krill">
+    <PageContentBlock title="Account · Wisconsin AUV Auth">
       <Heading>Account</Heading>
 
       <div className="mt-8">
@@ -341,9 +306,6 @@ export function AccountPage() {
             key={user.id + user.name + user.username + user.email + user.pendingEmail}
             user={user}
           />
-        </Section>
-        <Section title="Role">
-          <RoleSummary user={user} permissions={data?.allPermissions ?? []} />
         </Section>
         <Section title="Sign-in methods">
           <SignInMethods user={user} slackEnabled={data?.slackEnabled ?? false} />

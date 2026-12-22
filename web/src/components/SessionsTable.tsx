@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/Table'
-import type { Session } from '@/gen/krill/v1/session_pb'
+import type { Session } from '@/gen/wisconsinauv/auth/v1/session_pb'
 import { formatRelative } from '@/lib/format'
 import { isActive } from '@/lib/sessions'
 
