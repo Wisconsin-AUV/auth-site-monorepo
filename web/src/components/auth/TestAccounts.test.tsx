@@ -82,8 +82,8 @@ describe('TestAccounts', () => {
 
   it('combines roles', async () => {
     const { signedInAs } = setup()
-    fireEvent.click(await screen.findByRole('switch', { name: 'Combine roles' }))
-    expect(screen.getByRole('button', { name: 'Pick roles' })).toBeDisabled()
+    await screen.findByRole('checkbox', { name: 'Labeler' })
+    expect(screen.queryByRole('button', { name: /^Sign in with/ })).not.toBeInTheDocument()
     for (const name of ['Labeler', 'Developer', 'Admin', 'Developer']) {
       fireEvent.click(screen.getByRole('checkbox', { name }))
     }
@@ -107,7 +107,7 @@ describe('TestAccounts', () => {
     setup()
     expect(await screen.findByRole('button', { name: 'Sign in as User' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Sign in as No role' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('switch', { name: 'Combine roles' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   })
 
   it('says why it couldn’t sign in, and can be tried again', async () => {

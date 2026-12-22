@@ -7,7 +7,7 @@ import { useSearchParams } from 'react-router'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { FormError, QueryError } from '@/components/ui/Callout'
-import { Checkbox, CheckboxField } from '@/components/ui/Checkbox'
+import { Checkbox } from '@/components/ui/Checkbox'
 import { Description, Label } from '@/components/ui/Fieldset'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import { Switch } from '@/components/ui/Switch'
@@ -35,7 +35,6 @@ export function TestAccounts() {
   const [params] = useSearchParams()
   const requestId = waitingRequest(params)
   const { data, error } = useQuery(TestAccountService.method.listTestRoles, { requestId })
-  const [several, setSeveral] = useState(false)
   const [picked, setPicked] = useState<string[]>([])
   const [newPerson, setNewPerson] = useState(false)
   const [pending, setPending] = useState('')
@@ -107,79 +106,77 @@ export function TestAccounts() {
       )}
 
       {/* Sideways padding is inside, so focus rings aren't cut off. */}
-      <div
+      <ul
         className={clsx(
-          'min-h-0 overflow-y-auto px-2 pt-0.5',
-          several ? 'pb-0.5' : 'pb-3',
+          'min-h-0 space-y-1 overflow-y-auto px-2 pt-0.5',
+          canCombine ? 'pb-0.5' : 'pb-3',
           scrollShadows,
         )}
       >
-        {several ? (
-          <div className="space-y-1">
-            {roles.map((r) => (
-              <CheckboxField key={r.key} className="gap-y-0! px-3 py-2">
+        {choices.map((c) => (
+          <li key={c.id} className="flex">
+            {canCombine &&
+              (c.roleKeys.length > 0 ? (
+                // Padded to the row's height, since missing it signs you in.
                 <Checkbox
-                  checked={picked.includes(r.key)}
+                  aria-label={c.label}
+                  className="shrink-0 pt-3 pr-2 pl-3"
+                  disabled={signIn.isPending}
+                  checked={c.roleKeys.every((k) => picked.includes(k))}
                   onChange={(on) =>
-                    setPicked((p) => (on ? [...p, r.key] : p.filter((k) => k !== r.key)))
+                    setPicked((p) =>
+                      on ? [...p, ...c.roleKeys] : p.filter((k) => !c.roleKeys.includes(k)),
+                    )
                   }
                 />
-                <Label>{r.label}</Label>
-                {describe(r) && (
-                  <Description className="line-clamp-2 text-sm/5 sm:text-xs/5">
-                    {describe(r)}
-                  </Description>
-                )}
-              </CheckboxField>
-            ))}
-          </div>
-        ) : (
-          <ul className="space-y-1">
-            {choices.map((c) => (
-              <li key={c.id}>
-                <ChoiceButton
-                  choice={c}
-                  busy={pending === c.id}
-                  disabled={signIn.isPending}
-                  onClick={() => choose(c)}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+              ) : (
+                <span className="w-9.5 shrink-0 sm:w-9" />
+              ))}
+            <ChoiceButton
+              choice={c}
+              busy={pending === c.id}
+              disabled={signIn.isPending}
+              onClick={() => choose(c)}
+            />
+          </li>
+        ))}
+      </ul>
 
-      {several && (
-        <div className="px-5 py-3">
-          <Button
-            className="w-full"
-            disabled={picked.length === 0 || signIn.isPending}
-            onClick={() => choose({ id: 'several', allowed: true, roleKeys: picked })}
-          >
-            {signIn.isPending ? (
-              <>
-                <LoadingSpinner className="my-1 size-4" />
-                <span className="sr-only">Signing in</span>
-              </>
-            ) : picked.length === 0 ? (
-              'Pick roles'
-            ) : (
-              `Sign in with ${plural(picked.length, 'role')}`
-            )}
-          </Button>
+      {/* As tall as the button, so ticking a role moves nothing. */}
+      {canCombine && (
+        <div className="mx-5 my-3 flex min-h-11 items-center sm:min-h-9">
+          {picked.length === 0 ? (
+            <Text className="text-sm/5 sm:text-xs/5">
+              Tick roles to sign in with more than one.
+            </Text>
+          ) : (
+            <Button
+              className="w-full"
+              disabled={signIn.isPending}
+              onClick={() => choose({ id: 'several', allowed: true, roleKeys: picked })}
+            >
+              {pending === 'several' ? (
+                <>
+                  <LoadingSpinner className="my-1 size-4" />
+                  <span className="sr-only">Signing in</span>
+                </>
+              ) : (
+                `Sign in with ${plural(picked.length, 'role')}`
+              )}
+            </Button>
+          )}
         </div>
       )}
 
-      <div className="space-y-3 border-t border-zinc-950/10 px-5 py-4 dark:border-white/10">
-        {canCombine && (
-          <Option label="Combine roles" checked={several} onChange={setSeveral}>
-            One person with more than one role
-          </Option>
-        )}
-        <Option label="New person" checked={newPerson} onChange={setNewPerson}>
-          {app.internal ? 'Make another account' : `Someone ${app.name} hasn’t seen before`}
-        </Option>
-      </div>
+      <Headless.Field className="flex items-center justify-between gap-4 border-t border-zinc-950/10 px-5 py-4 dark:border-white/10">
+        <span className="min-w-0">
+          <Label className="block font-medium">New person</Label>
+          <Description className="text-sm/5 sm:text-xs/5">
+            {app.internal ? 'Make another account' : `Someone ${app.name} hasn’t seen before`}
+          </Description>
+        </span>
+        <Switch checked={newPerson} onChange={setNewPerson} />
+      </Headless.Field>
     </section>
   )
 }
@@ -207,7 +204,7 @@ function ChoiceButton({
       aria-label={`Sign in as ${choice.label}`}
       aria-describedby={choice.about ? aboutId : undefined}
       className={clsx(
-        'group flex w-full cursor-default items-center gap-3 rounded-lg px-3 py-2 text-left',
+        'group flex min-w-0 flex-1 cursor-default items-center gap-3 rounded-lg px-3 py-2 text-left',
         'data-active:bg-zinc-950/5 data-hover:bg-zinc-950/5 dark:data-active:bg-white/5 dark:data-hover:bg-white/5',
         'focus:outline-hidden data-focus:outline-2 data-focus:-outline-offset-1 data-focus:outline-blue-500',
         !busy && 'data-disabled:opacity-50',
@@ -235,27 +232,5 @@ function ChoiceButton({
         />
       )}
     </Headless.Button>
-  )
-}
-
-function Option({
-  label,
-  children,
-  checked,
-  onChange,
-}: {
-  label: string
-  children: React.ReactNode
-  checked: boolean
-  onChange: (on: boolean) => void
-}) {
-  return (
-    <Headless.Field className="flex items-center justify-between gap-4">
-      <span className="min-w-0">
-        <Label className="block font-medium">{label}</Label>
-        <Description className="text-sm/5 sm:text-xs/5">{children}</Description>
-      </span>
-      <Switch checked={checked} onChange={onChange} />
-    </Headless.Field>
   )
 }
