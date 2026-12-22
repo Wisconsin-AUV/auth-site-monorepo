@@ -6,7 +6,14 @@ import { NavLink } from 'react-router'
 import { TouchTarget } from './Button'
 
 export function Sidebar({ className, ...props }: React.ComponentPropsWithoutRef<'nav'>) {
-  return <nav {...props} className={clsx(className, 'flex h-full min-h-0 flex-col')} />
+  // The desktop and mobile sidebars can be mounted together, so each needs its own marker.
+  const id = useId()
+
+  return (
+    <LayoutGroup id={id}>
+      <nav {...props} className={clsx(className, 'flex h-full min-h-0 flex-col')} />
+    </LayoutGroup>
+  )
 }
 
 export function SidebarHeader({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) {
@@ -21,10 +28,14 @@ export function SidebarHeader({ className, ...props }: React.ComponentPropsWitho
   )
 }
 
-export function SidebarBody({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) {
+export function SidebarBody({
+  className,
+  ...props
+}: React.ComponentPropsWithoutRef<typeof motion.div>) {
   return (
-    <div
+    <motion.div
       {...props}
+      layoutScroll
       className={clsx(
         className,
         'flex flex-1 flex-col overflow-y-auto p-4 [&>[data-slot=section]+[data-slot=section]]:mt-8',
@@ -46,13 +57,7 @@ export function SidebarFooter({ className, ...props }: React.ComponentPropsWitho
 }
 
 export function SidebarSection({ className, ...props }: React.ComponentPropsWithoutRef<'div'>) {
-  const id = useId()
-
-  return (
-    <LayoutGroup id={id}>
-      <div {...props} data-slot="section" className={clsx(className, 'flex flex-col gap-0.5')} />
-    </LayoutGroup>
-  )
+  return <div {...props} data-slot="section" className={clsx(className, 'flex flex-col gap-0.5')} />
 }
 
 export function SidebarDivider({ className, ...props }: React.ComponentPropsWithoutRef<'hr'>) {

@@ -1,4 +1,5 @@
 import * as Headless from '@headlessui/react'
+import { motion } from 'motion/react'
 import type React from 'react'
 import { NavbarItem } from './Navbar'
 
@@ -30,6 +31,8 @@ export function MobileSidebar({
         className="fixed inset-0 bg-black/30 transition data-closed:opacity-0 data-enter:duration-300 data-enter:ease-out data-leave:duration-200 data-leave:ease-in"
       />
       <Headless.DialogPanel
+        as={motion.div}
+        layoutScroll
         transition
         className="fixed inset-y-0 w-full max-w-80 p-2 transition duration-300 ease-in-out data-closed:-translate-x-full"
       >
