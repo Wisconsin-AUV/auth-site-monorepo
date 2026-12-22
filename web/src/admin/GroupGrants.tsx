@@ -98,11 +98,7 @@ function GrantForm({
         <Button plain onClick={onClose}>
           Cancel
         </Button>
-        <Button
-          type="submit"
-          color="sky"
-          disabled={!appId || !groupId || !settings.data || save.isPending}
-        >
+        <Button type="submit" disabled={!appId || !groupId || !settings.data || save.isPending}>
           {submitLabel}
         </Button>
       </DialogActions>

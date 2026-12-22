@@ -127,9 +127,7 @@ function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void
           </Field>
         </DialogBody>
         <DialogActions>
-          <Button color="sky" onClick={close}>
-            Done
-          </Button>
+          <Button onClick={close}>Done</Button>
         </DialogActions>
       </Dialog>
     )
@@ -219,7 +217,7 @@ function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void
           <Button plain onClick={close}>
             Cancel
           </Button>
-          <Button type="submit" color="sky" disabled={create.isPending}>
+          <Button type="submit" disabled={create.isPending}>
             {form.email ? 'Create and send' : 'Create link'}
           </Button>
         </DialogActions>
@@ -399,7 +397,7 @@ function ApproveForm({ onClose }: { onClose: () => void }) {
         <Button plain onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" color="sky" disabled={emails.length === 0 || add.isPending}>
+        <Button type="submit" disabled={emails.length === 0 || add.isPending}>
           {emails.length > 1 ? `Approve ${emails.length} emails` : 'Approve'}
         </Button>
       </DialogActions>
@@ -499,7 +497,7 @@ export function InvitesPage() {
     <PageContentBlock title="Invites · Admin · Wisconsin AUV Auth">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <Heading>Invites</Heading>
-        <Button color="sky" onClick={() => setAdding(tab === 'links' ? 'invite' : 'emails')}>
+        <Button onClick={() => setAdding(tab === 'links' ? 'invite' : 'emails')}>
           <PlusIcon data-slot="icon" />
           {tab === 'links' ? 'New invite' : 'Approve emails'}
         </Button>

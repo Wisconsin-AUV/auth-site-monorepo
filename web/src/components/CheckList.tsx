@@ -53,7 +53,6 @@ export function CheckList({
         {shown.map((o) => (
           <CheckboxField key={o.id}>
             <Checkbox
-              color="sky"
               checked={selected.includes(o.id)}
               onChange={(on) =>
                 onChange(on ? [...selected, o.id] : selected.filter((s) => s !== o.id))

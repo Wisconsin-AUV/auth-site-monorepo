@@ -91,7 +91,7 @@ function GroupsForm({
         <Button plain onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" color="sky" disabled={!data || saving}>
+        <Button type="submit" disabled={!data || saving}>
           Save
         </Button>
       </DialogActions>

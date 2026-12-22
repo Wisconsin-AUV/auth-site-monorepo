@@ -178,7 +178,7 @@ function AddMembersForm({
         <Button plain onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" color="sky" disabled={picked.length === 0 || add.isPending}>
+        <Button type="submit" disabled={picked.length === 0 || add.isPending}>
           {picked.length === 0 ? 'Add' : `Add ${plural(picked.length, 'person', 'people')}`}
         </Button>
       </DialogActions>

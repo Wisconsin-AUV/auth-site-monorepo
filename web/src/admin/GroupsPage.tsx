@@ -30,7 +30,7 @@ export function GroupsPage() {
     <PageContentBlock title="Groups · Admin · Wisconsin AUV Auth">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <Heading>Groups</Heading>
-        <Button color="sky" onClick={() => setCreating(true)}>
+        <Button onClick={() => setCreating(true)}>
           <PlusIcon data-slot="icon" />
           New group
         </Button>

@@ -71,9 +71,7 @@ function NewApp({
           <Button plain onClick={onClose}>
             Done
           </Button>
-          <Button color="sky" to={`/admin/apps/${created.app?.id}`}>
-            Choose who can use it
-          </Button>
+          <Button to={`/admin/apps/${created.app?.id}`}>Choose who can use it</Button>
         </DialogActions>
       </>
     )
@@ -100,7 +98,7 @@ function NewApp({
         <Button plain onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" color="sky" disabled={create.isPending}>
+        <Button type="submit" disabled={create.isPending}>
           Create app
         </Button>
       </DialogActions>
@@ -121,7 +119,7 @@ export function AppsPage() {
     <PageContentBlock title="Apps · Admin · Wisconsin AUV Auth">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <Heading>Apps</Heading>
-        <Button color="sky" onClick={() => setCreating(true)}>
+        <Button onClick={() => setCreating(true)}>
           <PlusIcon data-slot="icon" />
           New app
         </Button>

@@ -15,9 +15,9 @@ export function Switch({
         'transition duration-0 ease-in-out data-changing:duration-200',
         'forced-colors:outline forced-colors:[--switch-bg:Highlight] dark:forced-colors:[--switch-bg:Highlight]',
         'bg-zinc-200 ring-1 ring-black/5 ring-inset dark:bg-white/5 dark:ring-white/15',
-        'data-checked:bg-sky-500 data-checked:ring-sky-600/90 dark:data-checked:bg-sky-500 dark:data-checked:ring-transparent',
-        'focus:not-data-focus:outline-hidden data-focus:outline-2 data-focus:outline-offset-2 data-focus:outline-sky-500',
-        'data-hover:ring-black/15 data-hover:data-checked:ring-sky-600 dark:data-hover:ring-white/25',
+        'data-checked:bg-zinc-900 data-checked:ring-zinc-950/90 dark:data-checked:bg-zinc-500 dark:data-checked:ring-transparent',
+        'focus:not-data-focus:outline-hidden data-focus:outline-2 data-focus:outline-offset-2 data-focus:outline-blue-500',
+        'data-hover:ring-black/15 data-hover:data-checked:ring-zinc-950 dark:data-hover:ring-white/25',
         'data-disabled:bg-zinc-200 data-disabled:opacity-50 data-disabled:data-checked:bg-zinc-200 data-disabled:data-checked:ring-black/5 dark:data-disabled:bg-white/15 dark:data-disabled:data-checked:bg-white/15',
       )}
     >

@@ -72,7 +72,7 @@ function GroupForm({
         <Button plain onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" color="sky" disabled={create.isPending || update.isPending}>
+        <Button type="submit" disabled={create.isPending || update.isPending}>
           {existing ? 'Save' : 'Create group'}
         </Button>
       </DialogActions>

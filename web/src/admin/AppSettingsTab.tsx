@@ -145,7 +145,6 @@ function SettingsForm({ app, settings: { settings } }: Props) {
         <div data-slot="control">
           <CheckboxField>
             <Checkbox
-              color="sky"
               checked={form.allowWithoutPkce}
               onChange={(allowWithoutPkce) => change({ allowWithoutPkce })}
             />
@@ -164,7 +163,6 @@ function SettingsForm({ app, settings: { settings } }: Props) {
       <div className="mt-8 flex justify-end">
         <Button
           type="submit"
-          color="sky"
           disabled={JSON.stringify(form) === JSON.stringify(saved) || update.isPending}
         >
           Save
@@ -269,7 +267,6 @@ function Secrets({ app, settings }: Props) {
         </DialogBody>
         <DialogActions>
           <Button
-            color="sky"
             onClick={() => {
               setOpen(false)
               setSecret('')

@@ -11,7 +11,7 @@ export default function ProgressBar() {
       <AnimatePresence>
         {loading && (
           <motion.div
-            className="h-full bg-sky-500"
+            className="h-full bg-zinc-900 dark:bg-white"
             initial={{ width: '0%' }}
             animate={{ width: '90%', transition: { delay: 0.15, duration: 5, ease: 'easeOut' } }}
             exit={{ opacity: 0, transition: { duration: 0.15 } }}

@@ -197,7 +197,7 @@ function RoleEditor({ app, roles }: { app: AppSummary; roles: Role[] }) {
           <PlusIcon data-slot="icon" />
           Add role
         </Button>
-        <Button type="submit" color="sky" disabled={!changed || save.isPending}>
+        <Button type="submit" disabled={!changed || save.isPending}>
           Save roles
         </Button>
       </div>

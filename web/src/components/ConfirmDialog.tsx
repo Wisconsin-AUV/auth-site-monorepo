@@ -80,7 +80,7 @@ function PasswordForm({
         <Button plain onClick={() => onAnswer(false)}>
           Cancel
         </Button>
-        <Button type="submit" color="sky" disabled={!password || confirm.isPending}>
+        <Button type="submit" disabled={!password || confirm.isPending}>
           Confirm
         </Button>
       </DialogActions>
@@ -100,7 +100,7 @@ function SignInAgain({ onCancel }: { onCancel: () => void }) {
         <Button plain onClick={onCancel}>
           Cancel
         </Button>
-        <Button color="sky" to={signInAgain} reloadDocument>
+        <Button to={signInAgain} reloadDocument>
           Sign in again
         </Button>
       </DialogActions>

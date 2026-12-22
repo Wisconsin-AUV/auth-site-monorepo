@@ -98,7 +98,7 @@ function ProfileForm({ user }: { user: User }) {
           <FormError error={update.error} />
         </FieldGroup>
         <div className="mt-8 flex justify-end">
-          <Button type="submit" color="sky" disabled={!changed || update.isPending}>
+          <Button type="submit" disabled={!changed || update.isPending}>
             Save
           </Button>
         </div>
@@ -156,11 +156,7 @@ function PendingEmail({ user }: { user: User }) {
         >
           Cancel change
         </TextButton>
-        <Button
-          type="submit"
-          color="sky"
-          disabled={code.length !== CODE_LENGTH || verify.isPending}
-        >
+        <Button type="submit" disabled={code.length !== CODE_LENGTH || verify.isPending}>
           Verify
         </Button>
       </div>
@@ -258,11 +254,7 @@ function PasswordForm({ user }: { user: User }) {
         <FormError error={change.error} />
       </FieldGroup>
       <div className="mt-8 flex justify-end">
-        <Button
-          type="submit"
-          color="sky"
-          disabled={mismatch || !form.confirm || !check.ok || change.isPending}
-        >
+        <Button type="submit" disabled={mismatch || !form.confirm || !check.ok || change.isPending}>
           {user.hasPassword ? 'Change password' : 'Set password'}
         </Button>
       </div>

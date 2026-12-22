@@ -87,7 +87,6 @@ function AccessForm({
                 {roles.map((r) => (
                   <CheckboxField key={r.key}>
                     <Checkbox
-                      color="sky"
                       checked={picked.includes(r.key)}
                       onChange={(on) =>
                         setPicked((p) => (on ? [...p, r.key] : p.filter((key) => key !== r.key)))
@@ -120,7 +119,6 @@ function AccessForm({
         </Button>
         <Button
           type="submit"
-          color="sky"
           disabled={
             save.isPending || (choice === 'roles' && roles.length > 0 && roleKeys.length === 0)
           }

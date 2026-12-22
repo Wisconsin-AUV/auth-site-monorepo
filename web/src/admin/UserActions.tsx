@@ -77,7 +77,7 @@ function PasswordDialog({ user, onClose }: { user: User | null; onClose: () => v
           <Button plain onClick={close}>
             Cancel
           </Button>
-          <Button type="submit" color="sky" disabled={set.isPending || !check.ok}>
+          <Button type="submit" disabled={set.isPending || !check.ok}>
             Set password
           </Button>
         </DialogActions>

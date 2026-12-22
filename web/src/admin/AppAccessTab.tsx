@@ -87,7 +87,7 @@ function OpenForm({ app, settings }: Props) {
       <FormError error={save.error} className="mt-6" />
       {changed && (
         <div className="mt-6 flex justify-end">
-          <Button type="submit" color="sky" disabled={save.isPending}>
+          <Button type="submit" disabled={save.isPending}>
             Save
           </Button>
         </div>

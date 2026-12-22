@@ -327,7 +327,7 @@ export function SettingsPage() {
                   >
                     Discard
                   </Button>
-                  <Button type="submit" color="sky" disabled={save.isPending}>
+                  <Button type="submit" disabled={save.isPending}>
                     Save
                   </Button>
                 </div>
