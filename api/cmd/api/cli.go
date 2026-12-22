@@ -25,19 +25,23 @@ const usage = `usage:
   auth                                       start the server
   auth user create <email> --name <name> --username <username> [--admin]
                                              make an account, asking for its password
-  auth user role <email or username> <role>  set a user's role: user or admin`
+  auth user role <email or username> <role>  set a user's role: user or admin
+  auth app create <name> --redirect-uri <url> [--logout-uri <url>] [--no-pkce] [--json]
+                                             connect an app; repeat a URL flag to add more`
 
 // runCommand runs a command typed on the server. This is how the first admin
 // is made, since sign-up never makes one without an invite.
 func runCommand(ctx context.Context, args []string) error {
-	if len(args) < 2 || args[0] != "user" {
+	if len(args) < 2 {
 		return errors.New(usage)
 	}
-	switch args[1] {
-	case "create":
+	switch args[0] + " " + args[1] {
+	case "user create":
 		return createCommand(ctx, args[2:])
-	case "role":
+	case "user role":
 		return roleCommand(ctx, args[2:])
+	case "app create":
+		return createAppCommand(ctx, args[2:])
 	}
 	return errors.New(usage)
 }
@@ -60,6 +64,26 @@ func openDatabase(ctx context.Context) (*pgxpool.Pool, error) {
 	return pool, nil
 }
 
+// parseOne reads one argument with flags on either side of it. flag stops at
+// the first argument that isn't one, so what follows is parsed again.
+func parseOne(fs *flag.FlagSet, args []string) (string, error) {
+	fs.SetOutput(io.Discard)
+	if err := fs.Parse(args); err != nil {
+		return "", fmt.Errorf("%w\n%s", err, usage)
+	}
+	arg := fs.Arg(0)
+	if arg == "" {
+		return "", errors.New(usage)
+	}
+	if err := fs.Parse(fs.Args()[1:]); err != nil {
+		return "", fmt.Errorf("%w\n%s", err, usage)
+	}
+	if fs.NArg() > 0 {
+		return "", fmt.Errorf("unexpected %q\n%s", fs.Arg(0), usage)
+	}
+	return arg, nil
+}
+
 type newUser struct {
 	profile auth.Profile
 	admin   bool
@@ -67,26 +91,12 @@ type newUser struct {
 
 func parseCreate(args []string) (newUser, error) {
 	fs := flag.NewFlagSet("user create", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
 	name := fs.String("name", "", "")
 	username := fs.String("username", "", "")
 	admin := fs.Bool("admin", false, "")
-	// flag stops at the first argument that isn't one, so parsing again lets
-	// the email come before the flags.
-	if err := fs.Parse(args); err != nil {
-		return newUser{}, fmt.Errorf("%w\n%s", err, usage)
-	}
-	email := fs.Arg(0)
-	if fs.NArg() > 1 {
-		if err := fs.Parse(fs.Args()[1:]); err != nil {
-			return newUser{}, fmt.Errorf("%w\n%s", err, usage)
-		}
-		if fs.NArg() > 0 {
-			return newUser{}, fmt.Errorf("unexpected %q\n%s", fs.Arg(0), usage)
-		}
-	}
-	if email == "" {
-		return newUser{}, errors.New(usage)
+	email, err := parseOne(fs, args)
+	if err != nil {
+		return newUser{}, err
 	}
 	p, err := auth.NormalizeProfile(*name, *username, email)
 	if err != nil {

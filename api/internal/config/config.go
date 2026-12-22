@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/base64"
 	"fmt"
 	"net/url"
 	"os"
@@ -23,6 +24,9 @@ const (
 type Config struct {
 	Addr        string
 	DatabaseURL string
+	// EncryptionKey protects signing keys in the database and the access tokens
+	// apps hold.
+	EncryptionKey []byte
 	// S3Endpoint is where backups are kept. Empty turns them off.
 	S3Endpoint string
 	// S3PublicEndpoint is the address browsers use for presigned URLs.
@@ -33,8 +37,9 @@ type Config struct {
 	// WebDir holds the built web app. Empty means the API serves only RPCs,
 	// which is the case in development where Vite serves the app.
 	WebDir string
-	// PublicURL is where browsers reach the app. Cookies are marked Secure
-	// when it is HTTPS.
+	// PublicURL is where browsers reach the app, and the OpenID issuer that
+	// connected apps save, so changing it breaks their sign-in. Cookies are
+	// marked Secure when it is HTTPS.
 	PublicURL string
 	// AllowSignup lets anyone register.
 	AllowSignup bool
@@ -87,6 +92,12 @@ func invalid(key, format string, args ...any) *FieldError {
 	return &FieldError{Key: key, Message: fmt.Sprintf(format, args...)}
 }
 
+// PublicURL is on its own for commands, which don't need the rest to be set.
+func PublicURL(lookup Lookup) string {
+	p := parser{lookup: lookup}
+	return strings.TrimRight(p.str("AUTH_PUBLIC_URL"), "/")
+}
+
 func Load() (Config, error) {
 	return Parse(Env)
 }
@@ -98,13 +109,14 @@ func Parse(lookup Lookup) (Config, error) {
 	cfg := Config{
 		Addr:              p.str("AUTH_API_ADDR"),
 		DatabaseURL:       p.str("AUTH_DATABASE_URL"),
+		EncryptionKey:     p.key("AUTH_ENCRYPTION_KEY"),
 		S3Endpoint:        p.str("AUTH_S3_ENDPOINT"),
 		S3PublicEndpoint:  p.str("AUTH_S3_PUBLIC_ENDPOINT"),
 		S3Bucket:          p.str("AUTH_S3_BUCKET"),
 		S3AccessKey:       p.str("AUTH_S3_ACCESS_KEY"),
 		S3SecretKey:       p.str("AUTH_S3_SECRET_KEY"),
 		WebDir:            p.str("AUTH_WEB_DIR"),
-		PublicURL:         strings.TrimRight(p.str("AUTH_PUBLIC_URL"), "/"),
+		PublicURL:         PublicURL(lookup),
 		TeamName:          p.str("AUTH_TEAM_NAME"),
 		AllowSignup:       p.bool("AUTH_ALLOW_SIGNUP"),
 		SignupEmailDomain: strings.ToLower(p.str("AUTH_SIGNUP_EMAIL_DOMAIN")),
@@ -127,7 +139,7 @@ func Parse(lookup Lookup) (Config, error) {
 	if cfg.S3PublicEndpoint == "" {
 		cfg.S3PublicEndpoint = cfg.S3Endpoint
 	}
-	cfg.LogEmails = cfg.ResendAPIKey == "" && isLocal(cfg.PublicURL)
+	cfg.LogEmails = cfg.ResendAPIKey == "" && IsLocal(cfg.PublicURL)
 	if err := cfg.validate(); err != nil {
 		return Config{}, err
 	}
@@ -137,6 +149,9 @@ func Parse(lookup Lookup) (Config, error) {
 func (c Config) validate() error {
 	if c.DatabaseURL == "" {
 		return invalid("AUTH_DATABASE_URL", "is required")
+	}
+	if !strings.HasPrefix(c.PublicURL, "https://") && !IsLocal(c.PublicURL) {
+		return invalid("AUTH_PUBLIC_URL", "must be HTTPS except on localhost")
 	}
 	if c.S3Endpoint != "" && strings.HasPrefix(c.PublicURL, "https://") && !strings.HasPrefix(c.S3PublicEndpoint, "https://") {
 		return invalid("AUTH_S3_PUBLIC_ENDPOINT", "must be HTTPS when AUTH_PUBLIC_URL is")
@@ -166,8 +181,9 @@ func (c Config) CanEmail() bool {
 	return c.ResendAPIKey != "" || c.LogEmails
 }
 
-func isLocal(publicURL string) bool {
-	u, err := url.Parse(publicURL)
+// IsLocal reports whether a URL points at the machine it is opened on.
+func IsLocal(rawURL string) bool {
+	u, err := url.Parse(rawURL)
 	if err != nil {
 		return false
 	}
@@ -202,6 +218,14 @@ func (p *parser) fail(err *FieldError) {
 
 func (p *parser) str(key string) string {
 	return p.raw(key)
+}
+
+func (p *parser) key(key string) []byte {
+	b, err := base64.StdEncoding.DecodeString(p.raw(key))
+	if err != nil || len(b) != 32 {
+		p.fail(invalid(key, "must be 32 random bytes in base64; make one with `openssl rand -base64 32`"))
+	}
+	return b
 }
 
 func (p *parser) bool(key string) bool {

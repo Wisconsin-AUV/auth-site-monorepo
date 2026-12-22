@@ -1,0 +1,115 @@
+-- name: CreateAuthRequest :one
+INSERT INTO auth_requests (
+    app_id, redirect_uri, response_mode, scopes, state, nonce, code_challenge,
+    login_hint, silent, user_hint, signed_in_after, expires_at
+) VALUES (
+    @app_id, @redirect_uri, @response_mode, @scopes, @state, @nonce, @code_challenge,
+    @login_hint, @silent, sqlc.narg('user_hint'),
+    now() - make_interval(secs => sqlc.narg('max_age')::float8),
+    now() + make_interval(secs => @ttl_seconds::float8)
+)
+RETURNING *;
+
+-- name: GetOpenAuthRequest :one
+-- Returns a request nobody has signed in for yet.
+SELECT * FROM auth_requests WHERE id = $1 AND app_session_id IS NULL AND expires_at > now();
+
+-- name: FinishAuthRequest :execrows
+UPDATE auth_requests SET app_session_id = @app_session_id::uuid
+WHERE id = @id AND app_session_id IS NULL AND expires_at > now();
+
+-- name: DeleteAuthRequest :exec
+DELETE FROM auth_requests WHERE id = $1;
+
+-- name: DeleteOldAuthRequests :exec
+-- Skipping locked rows keeps this from deadlocking with a sign-in that is ending.
+DELETE FROM auth_requests WHERE id IN (
+    SELECT id FROM auth_requests WHERE expires_at < now() - interval '1 hour' FOR UPDATE SKIP LOCKED
+);
+
+-- name: SaveAuthCode :execrows
+UPDATE auth_requests
+SET code_hash = @code_hash::bytea, code_expires_at = now() + make_interval(secs => @ttl_seconds::float8)
+WHERE id = @id AND app_session_id IS NOT NULL AND code_hash IS NULL;
+
+-- name: UseAuthCode :one
+-- Returns no row for a code that is unknown, expired, already used, or another
+-- app's.
+UPDATE auth_requests SET code_used_at = now()
+WHERE code_hash = @code_hash::bytea AND app_id = @app_id AND code_used_at IS NULL AND code_expires_at > now()
+RETURNING *;
+
+-- name: EndReusedCodeSignIn :execrows
+DELETE FROM app_sessions
+WHERE id = (
+    SELECT r.app_session_id FROM auth_requests r
+    WHERE r.code_hash = @code_hash::bytea AND r.app_id = @app_id AND r.code_used_at IS NOT NULL
+);
+
+-- name: CreateAppSession :one
+INSERT INTO app_sessions (session_id, app_id, scopes, signed_in_at, method)
+SELECT s.id, @app_id, @scopes, s.signed_in_at, s.method FROM sessions s WHERE s.id = @session_id
+RETURNING *;
+
+-- name: GetAppSession :one
+-- Returns no row once the session has ended or the account is disabled.
+SELECT a.*, s.user_id FROM app_sessions a
+JOIN sessions s ON s.id = a.session_id
+JOIN users u ON u.id = s.user_id
+WHERE a.id = $1 AND s.expires_at > now() AND NOT u.disabled;
+
+-- name: LockAppSession :one
+-- Taken before touching a sign-in's tokens. Ending the sign-in locks this row
+-- first too, so the two can't deadlock.
+SELECT id FROM app_sessions WHERE id = $1 FOR UPDATE;
+
+-- name: DeleteAppSession :exec
+DELETE FROM app_sessions WHERE id = $1;
+
+-- name: CreateAccessToken :one
+INSERT INTO access_tokens (app_session_id, scopes, expires_at)
+VALUES (@app_session_id, @scopes, now() + make_interval(secs => @ttl_seconds::float8))
+RETURNING id, expires_at;
+
+-- name: GetAccessTokenUser :one
+SELECT sqlc.embed(u), t.scopes FROM access_tokens t
+JOIN app_sessions a ON a.id = t.app_session_id
+JOIN sessions s ON s.id = a.session_id
+JOIN users u ON u.id = s.user_id
+WHERE t.id = $1 AND t.expires_at > now() AND s.expires_at > now() AND NOT u.disabled;
+
+-- name: DeleteAppAccessToken :exec
+DELETE FROM access_tokens t USING app_sessions a
+WHERE t.id = @id AND a.id = t.app_session_id AND a.app_id = @app_id;
+
+-- name: DeleteExpiredAccessTokens :exec
+DELETE FROM access_tokens WHERE id IN (
+    SELECT id FROM access_tokens WHERE expires_at <= now() FOR UPDATE SKIP LOCKED
+);
+
+-- name: CreateRefreshToken :exec
+INSERT INTO refresh_tokens (token_hash, app_session_id, parent_hash) VALUES ($1, $2, $3);
+
+-- name: GetRefreshTokenAppSession :one
+SELECT app_session_id FROM refresh_tokens WHERE token_hash = $1;
+
+-- name: LockRefreshToken :one
+SELECT (replaced_at IS NOT NULL)::bool AS replaced,
+    coalesce(replaced_at > now() - make_interval(secs => @grace_seconds::float8), false)::bool AS in_grace
+FROM refresh_tokens
+WHERE token_hash = @token_hash
+FOR UPDATE;
+
+-- name: ReplaceRefreshToken :exec
+UPDATE refresh_tokens SET replaced_at = now() WHERE token_hash = $1;
+
+-- name: DropUnusedRefreshTokens :execrows
+-- Rules out the tokens that replaced this one and were never used. Using one
+-- after this counts as reuse.
+UPDATE refresh_tokens SET replaced_at = '-infinity' WHERE parent_hash = $1 AND replaced_at IS NULL;
+
+-- name: ListSigningKeys :many
+SELECT * FROM signing_keys ORDER BY created_at DESC, id;
+
+-- name: CreateSigningKey :exec
+INSERT INTO signing_keys (id, private_key) VALUES ($1, $2);

@@ -12,20 +12,34 @@ import (
 )
 
 type Querier interface {
+	AddAppRedirectURI(ctx context.Context, arg AddAppRedirectURIParams) error
+	AddAppSecret(ctx context.Context, arg AddAppSecretParams) error
 	AddApprovedEmail(ctx context.Context, arg AddApprovedEmailParams) (ApprovedEmail, error)
 	AddIdentity(ctx context.Context, arg AddIdentityParams) error
 	AddInviteUse(ctx context.Context, arg AddInviteUseParams) error
 	AdminExists(ctx context.Context) (bool, error)
 	ApprovedSignupOpen(ctx context.Context) (bool, error)
 	CountEmailCodeAttempt(ctx context.Context, arg CountEmailCodeAttemptParams) error
+	CreateAccessToken(ctx context.Context, arg CreateAccessTokenParams) (CreateAccessTokenRow, error)
+	CreateApp(ctx context.Context, arg CreateAppParams) (App, error)
+	CreateAppSession(ctx context.Context, arg CreateAppSessionParams) (AppSession, error)
+	CreateAuthRequest(ctx context.Context, arg CreateAuthRequestParams) (AuthRequest, error)
 	CreateBackup(ctx context.Context, arg CreateBackupParams) (Backup, error)
 	CreateInvite(ctx context.Context, arg CreateInviteParams) (Invite, error)
+	CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) error
 	CreateSession(ctx context.Context, arg CreateSessionParams) error
+	CreateSigningKey(ctx context.Context, arg CreateSigningKeyParams) error
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	DatabaseSize(ctx context.Context) (int64, error)
+	DeleteAppAccessToken(ctx context.Context, arg DeleteAppAccessTokenParams) error
+	DeleteAppSession(ctx context.Context, id uuid.UUID) error
+	DeleteAuthRequest(ctx context.Context, id uuid.UUID) error
 	DeleteBackup(ctx context.Context, id int64) (Backup, error)
 	DeleteEmailCode(ctx context.Context, arg DeleteEmailCodeParams) error
+	DeleteExpiredAccessTokens(ctx context.Context) error
 	DeleteExpiredSessions(ctx context.Context) error
+	// Skipping locked rows keeps this from deadlocking with a sign-in that is ending.
+	DeleteOldAuthRequests(ctx context.Context) error
 	DeleteOtherSessions(ctx context.Context, arg DeleteOtherSessionsParams) error
 	DeletePassword(ctx context.Context, userID uuid.UUID) error
 	DeleteSession(ctx context.Context, tokenHash []byte) error
@@ -34,15 +48,27 @@ type Querier interface {
 	DeleteUser(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteUserEmailCodes(ctx context.Context, userID uuid.UUID) error
 	DeleteUserSessions(ctx context.Context, userID uuid.UUID) error
+	// Rules out the tokens that replaced this one and were never used. Using one
+	// after this counts as reuse.
+	DropUnusedRefreshTokens(ctx context.Context, parentHash []byte) (int64, error)
 	EmailInUse(ctx context.Context, arg EmailInUseParams) (bool, error)
+	EndReusedCodeSignIn(ctx context.Context, arg EndReusedCodeSignInParams) (int64, error)
 	EndUserSessions(ctx context.Context, userID uuid.UUID) (int64, error)
 	FailBackup(ctx context.Context, arg FailBackupParams) error
 	FailInterruptedBackups(ctx context.Context) (int64, error)
+	FinishAuthRequest(ctx context.Context, arg FinishAuthRequestParams) (int64, error)
 	FinishBackup(ctx context.Context, arg FinishBackupParams) error
+	GetAccessTokenUser(ctx context.Context, id uuid.UUID) (GetAccessTokenUserRow, error)
+	GetApp(ctx context.Context, id uuid.UUID) (GetAppRow, error)
+	// Returns no row once the session has ended or the account is disabled.
+	GetAppSession(ctx context.Context, id uuid.UUID) (GetAppSessionRow, error)
 	GetBackup(ctx context.Context, id int64) (Backup, error)
 	GetInvite(ctx context.Context, id int64) (GetInviteRow, error)
 	GetInviteByToken(ctx context.Context, tokenHash []byte) (Invite, error)
+	// Returns a request nobody has signed in for yet.
+	GetOpenAuthRequest(ctx context.Context, id uuid.UUID) (AuthRequest, error)
 	GetPasswordHash(ctx context.Context, userID uuid.UUID) (string, error)
+	GetRefreshTokenAppSession(ctx context.Context, tokenHash []byte) (uuid.UUID, error)
 	GetSignInMethods(ctx context.Context, userID uuid.UUID) (GetSignInMethodsRow, error)
 	GetUser(ctx context.Context, id uuid.UUID) (User, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
@@ -54,6 +80,7 @@ type Querier interface {
 	// No row means nothing was issued.
 	IssueEmailCode(ctx context.Context, arg IssueEmailCodeParams) (pgtype.Timestamptz, error)
 	LastScheduledBackupAt(ctx context.Context) (pgtype.Timestamptz, error)
+	ListAppSecretHashes(ctx context.Context, appID uuid.UUID) ([][]byte, error)
 	ListApprovedEmails(ctx context.Context) ([]ListApprovedEmailsRow, error)
 	ListAuditActions(ctx context.Context) ([]string, error)
 	ListAuditActors(ctx context.Context) ([]User, error)
@@ -64,15 +91,24 @@ type Querier interface {
 	ListInvites(ctx context.Context) ([]ListInvitesRow, error)
 	ListSessions(ctx context.Context, arg ListSessionsParams) ([]ListSessionsRow, error)
 	ListSettings(ctx context.Context) ([]ListSettingsRow, error)
+	ListSigningKeys(ctx context.Context) ([]SigningKey, error)
 	ListUsers(ctx context.Context) ([]ListUsersRow, error)
+	// Taken before touching a sign-in's tokens. Ending the sign-in locks this row
+	// first too, so the two can't deadlock.
+	LockAppSession(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	LockApprovedEmail(ctx context.Context, email string) (ApprovedEmail, error)
 	LockEmailCode(ctx context.Context, arg LockEmailCodeParams) (LockEmailCodeRow, error)
-	// Returns the session's active user. A session not seen for five minutes is
+	LockRefreshToken(ctx context.Context, arg LockRefreshTokenParams) (LockRefreshTokenRow, error)
+	// Returns the session with its active user. A session not seen for five minutes is
 	// marked seen in the same statement, so most requests don't write.
-	LookupSession(ctx context.Context, arg LookupSessionParams) (User, error)
+	LookupSession(ctx context.Context, arg LookupSessionParams) (LookupSessionRow, error)
 	MarkEmailVerified(ctx context.Context, id uuid.UUID) (User, error)
 	RemoveApprovedEmail(ctx context.Context, email string) (ApprovedEmail, error)
+	// Signs the same person in again on the session with old_token_hash.
+	RenewSession(ctx context.Context, arg RenewSessionParams) (int64, error)
+	ReplaceRefreshToken(ctx context.Context, tokenHash []byte) error
 	RevokeInvite(ctx context.Context, id int64) (Invite, error)
+	SaveAuthCode(ctx context.Context, arg SaveAuthCodeParams) (int64, error)
 	ServerVersion(ctx context.Context) (string, error)
 	SetPassword(ctx context.Context, arg SetPasswordParams) error
 	SetPendingEmail(ctx context.Context, arg SetPendingEmailParams) (User, error)
@@ -83,6 +119,9 @@ type Querier interface {
 	UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error)
 	UpsertSetting(ctx context.Context, arg UpsertSettingParams) error
 	UseApprovedEmail(ctx context.Context, arg UseApprovedEmailParams) error
+	// Returns no row for a code that is unknown, expired, already used, or another
+	// app's.
+	UseAuthCode(ctx context.Context, arg UseAuthCodeParams) (AuthRequest, error)
 	// Counts a use only while the invite is live. The row stays locked until the
 	// sign-up commits, so two sign-ups can't share the last use.
 	UseInvite(ctx context.Context, tokenHash []byte) (Invite, error)

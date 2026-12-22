@@ -21,12 +21,13 @@ Install these tools:
 Then:
 
 ```sh
-cp .env.example .env
+cp .env.example .env   # then fill in AUTH_ENCRYPTION_KEY
 just setup   # install deps for every project
 just dev     # start Postgres
 just api
 just web
 just auth user create you@wisc.edu --name "Your Name" --username you --admin
+just testapp   # an app to try signing in to, on :3002
 ```
 
 ## Branches

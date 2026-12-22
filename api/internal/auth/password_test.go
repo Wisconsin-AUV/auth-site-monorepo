@@ -85,7 +85,7 @@ func TestSlackTakesOverUnverifiedAccount(t *testing.T) {
 	slack := NewSlack(s.pool, func() SlackConfig { return SlackConfig{TeamID: "T1"} }, Cookies{})
 	u := testUser(t, s, false)
 	setPassword(t, s, u, "Correct-Horse-9")
-	if _, err := (Cookies{}).StartSession(t.Context(), s.q, u.ID); err != nil {
+	if _, err := (Cookies{}).StartSession(t.Context(), s.q, u.ID, MethodPassword); err != nil {
 		t.Fatal(err)
 	}
 

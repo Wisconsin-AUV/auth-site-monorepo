@@ -8,13 +8,10 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
-
-	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
 )
 
-// SessionLookup returns the active user for a session token hash, or
-// pgx.ErrNoRows when the session is missing, expired, or the user is disabled.
-type SessionLookup func(ctx context.Context, tokenHash []byte) (db.User, error)
+// SessionLookup returns the session for a token hash, or pgx.ErrNoRows when the session is missing, expired, or the user is disabled.
+type SessionLookup func(ctx context.Context, tokenHash []byte) (Session, error)
 
 // Interceptor loads the caller's session and enforces the access policy.
 type Interceptor struct {
@@ -78,11 +75,10 @@ func (i *Interceptor) authorize(ctx context.Context, procedure, peer string, h h
 		return ctx, connect.NewError(connect.CodePermissionDenied, fmt.Errorf("%s has no access policy", procedure))
 	}
 	if token := tokenFromHeader(h); token != "" {
-		hash := hashToken(token)
-		user, err := i.lookup(ctx, hash)
+		s, err := i.lookup(ctx, hashToken(token))
 		switch {
 		case err == nil:
-			ctx = withSession(ctx, Session{User: user, TokenHash: hash})
+			ctx = withSession(ctx, s)
 		case !errors.Is(err, pgx.ErrNoRows):
 			return ctx, connect.NewError(connect.CodeInternal, fmt.Errorf("load session: %w", err))
 		}

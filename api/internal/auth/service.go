@@ -13,6 +13,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1/authv1connect"
@@ -94,6 +95,7 @@ func (s *Service) GetSession(ctx context.Context, _ *authv1.GetSessionRequest) (
 			return nil, err
 		}
 		out.User = user
+		out.SignedInAt = timestamppb.New(sess.SignedInAt)
 	}
 	if !out.SignupEnabled {
 		open, err := s.q.ApprovedSignupOpen(ctx)
@@ -151,12 +153,12 @@ func (s *Service) Login(ctx context.Context, req *authv1.LoginRequest) (*authv1.
 	if err != nil {
 		return nil, err
 	}
-	cookie, err := s.opts().Cookies.StartSession(ctx, s.q, user.ID)
+	cookie, err := s.opts().Cookies.StartSession(ctx, s.q, user.ID, MethodPassword)
 	if err != nil {
 		return nil, rpc.Internal(err, "start session")
 	}
 	setCookie(ctx, cookie)
-	setCookie(ctx, s.opts().Cookies.LastLogin("password"))
+	setCookie(ctx, s.opts().Cookies.LastLogin(MethodPassword))
 	return &authv1.LoginResponse{User: out}, nil
 }
 
@@ -233,7 +235,7 @@ func (s *Service) Register(ctx context.Context, req *authv1.RegisterRequest) (*a
 			return nil, err
 		}
 	}
-	cookie, err := s.opts().Cookies.StartSession(ctx, q, user.ID)
+	cookie, err := s.opts().Cookies.StartSession(ctx, q, user.ID, MethodPassword)
 	if err != nil {
 		return nil, rpc.Internal(err, "start session")
 	}
@@ -245,7 +247,7 @@ func (s *Service) Register(ctx context.Context, req *authv1.RegisterRequest) (*a
 		return nil, rpc.Internal(err, "commit")
 	}
 	setCookie(ctx, cookie)
-	setCookie(ctx, s.opts().Cookies.LastLogin("password"))
+	setCookie(ctx, s.opts().Cookies.LastLogin(MethodPassword))
 	return &authv1.RegisterResponse{User: out}, nil
 }
 

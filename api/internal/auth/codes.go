@@ -284,7 +284,7 @@ func (s *Service) ResetPassword(ctx context.Context, req *authv1.ResetPasswordRe
 	if err != nil {
 		return nil, err
 	}
-	setCookie(ctx, s.opts().Cookies.LastLogin("password"))
+	setCookie(ctx, s.opts().Cookies.LastLogin(MethodPassword))
 	return &authv1.ResetPasswordResponse{User: user}, nil
 }
 
@@ -314,7 +314,7 @@ func (s *Service) SignInWithCode(ctx context.Context, req *authv1.SignInWithCode
 	if err != nil {
 		return nil, err
 	}
-	setCookie(ctx, s.opts().Cookies.LastLogin("code"))
+	setCookie(ctx, s.opts().Cookies.LastLogin(MethodCode))
 	return &authv1.SignInWithCodeResponse{User: user}, nil
 }
 
@@ -385,7 +385,7 @@ func (s *Service) redeemCode(ctx context.Context, login, rawCode, purpose string
 	if user, err = q.MarkEmailVerified(ctx, user.ID); err != nil {
 		return nil, rpc.Internal(err, "verify email")
 	}
-	cookie, err := s.opts().Cookies.StartSession(ctx, q, user.ID)
+	cookie, err := s.opts().Cookies.StartSession(ctx, q, user.ID, MethodCode)
 	if err != nil {
 		return nil, rpc.Internal(err, "start session")
 	}

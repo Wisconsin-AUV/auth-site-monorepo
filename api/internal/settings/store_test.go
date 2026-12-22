@@ -39,6 +39,7 @@ func testStore(t *testing.T, env map[string]string) (*Store, *pgxpool.Pool) {
 	if env["AUTH_DATABASE_URL"] == "" {
 		env["AUTH_DATABASE_URL"] = url
 	}
+	env["AUTH_ENCRYPTION_KEY"] = strings.Repeat("A", 43) + "="
 	s, err := Open(ctx, pool, func(key string) (string, bool) {
 		v, ok := env[key]
 		return v, ok

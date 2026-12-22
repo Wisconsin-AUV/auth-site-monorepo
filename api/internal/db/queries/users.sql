@@ -44,10 +44,17 @@ UPDATE users SET last_login_at = now() WHERE id = $1;
 DELETE FROM users WHERE id = $1;
 
 -- name: CreateSession :exec
-INSERT INTO sessions (token_hash, user_id, expires_at, ip, user_agent) VALUES ($1, $2, $3, $4, $5);
+INSERT INTO sessions (token_hash, user_id, expires_at, ip, user_agent, method) VALUES ($1, $2, $3, $4, $5, $6);
+
+-- name: RenewSession :execrows
+-- Signs the same person in again on the session with old_token_hash.
+UPDATE sessions
+SET token_hash = @token_hash, expires_at = @expires_at, ip = @ip, user_agent = @user_agent,
+    method = @method, signed_in_at = now(), last_seen_at = now()
+WHERE token_hash = @old_token_hash AND user_id = @user_id;
 
 -- name: LookupSession :one
--- Returns the session's active user. A session not seen for five minutes is
+-- Returns the session with its active user. A session not seen for five minutes is
 -- marked seen in the same statement, so most requests don't write.
 WITH seen AS (
     UPDATE sessions
@@ -56,7 +63,7 @@ WITH seen AS (
         AND sessions.expires_at > now()
         AND sessions.last_seen_at < now() - interval '5 minutes'
 )
-SELECT u.* FROM sessions s
+SELECT sqlc.embed(u), s.id, s.signed_in_at, s.method FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = @token_hash AND s.expires_at > now() AND NOT u.disabled;
 

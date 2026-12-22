@@ -128,6 +128,7 @@ var Settings = []Setting{
 	{Key: "AUTH_PUBLIC_URL", Group: "Server", Label: "Public URL", Default: "http://localhost:8080", EnvOnly: true},
 	{Key: "AUTH_API_ADDR", Group: "Server", Label: "Listen address", Default: ":8080", EnvOnly: true},
 	{Key: "AUTH_DATABASE_URL", Group: "Server", Label: "Database URL", Kind: KindSecret, EnvOnly: true},
+	{Key: "AUTH_ENCRYPTION_KEY", Group: "Server", Label: "Encryption key", Kind: KindSecret, EnvOnly: true},
 	{Key: "AUTH_WEB_DIR", Group: "Server", Label: "Web app directory", EnvOnly: true},
 	{Key: "AUTH_S3_ENDPOINT", Group: "Storage", Label: "Endpoint", Description: "S3-compatible storage for backups. Empty turns backups off.", EnvOnly: true},
 	{Key: "AUTH_S3_PUBLIC_ENDPOINT", Group: "Storage", Label: "Public endpoint", EnvOnly: true},

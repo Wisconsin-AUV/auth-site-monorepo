@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -29,7 +30,22 @@ const (
 	// inviteCookie carries an invite token through Slack's redirect without
 	// sending it to Slack.
 	inviteCookie = "auth_slack_invite"
+	// nextCookie carries the app sign-in that is waiting for this one.
+	nextCookie = "auth_slack_next"
 )
+
+// ContinuePath finishes signing in to an app once the person has a session. It
+// is only reachable by a redirect from the app's request.
+const ContinuePath = "/authorize/continue"
+
+// waitingApp returns next if it goes back to an app's sign-in, and "" for
+// anything else, so it can't redirect to another site.
+func waitingApp(next string) string {
+	if len(next) <= 256 && strings.HasPrefix(next, ContinuePath+"?") {
+		return next
+	}
+	return ""
+}
 
 type SlackConfig struct {
 	ClientID     string
@@ -74,8 +90,12 @@ func (c SlackConfig) redirectURL() string {
 	return c.PublicURL + "/auth/slack/callback"
 }
 
-func signInError(w http.ResponseWriter, r *http.Request, msg string) {
-	http.Redirect(w, r, "/login?error="+url.QueryEscape(msg), http.StatusFound)
+func signInError(w http.ResponseWriter, r *http.Request, msg, next string) {
+	to := "/login?error=" + url.QueryEscape(msg)
+	if next != "" {
+		to += "&next=" + url.QueryEscape(next)
+	}
+	http.Redirect(w, r, to, http.StatusFound)
 }
 
 // errSlackOff is shown when an admin turned Slack off after the sign-in page
@@ -84,8 +104,9 @@ const errSlackOff = "Sign in with Slack is turned off."
 
 func (s *Slack) Login(w http.ResponseWriter, r *http.Request) {
 	cfg := s.cfg()
+	next := waitingApp(r.URL.Query().Get("next"))
 	if cfg.ClientID == "" {
-		signInError(w, r, errSlackOff)
+		signInError(w, r, errSlackOff, next)
 		return
 	}
 	raw := make([]byte, 16)
@@ -97,6 +118,12 @@ func (s *Slack) Login(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, s.stateCookie(state, 600))
 	if invite := r.URL.Query().Get("invite"); invite != "" && len(invite) <= 128 {
 		http.SetCookie(w, s.cookie(inviteCookie, invite, 600))
+	}
+	if next != "" {
+		http.SetCookie(w, s.cookie(nextCookie, url.QueryEscape(next), 600))
+	} else if _, err := r.Cookie(nextCookie); err == nil {
+		// Left by an app sign-in they gave up on.
+		http.SetCookie(w, s.cookie(nextCookie, "", -1))
 	}
 	http.Redirect(w, r, s.authorizeURL(cfg, state), http.StatusFound)
 }
@@ -120,7 +147,14 @@ func (s *Slack) Callback(w http.ResponseWriter, r *http.Request) {
 		s.finishTest(w, r, id)
 		return
 	}
-	fail := func(msg string) { signInError(w, r, msg) }
+	var next string
+	if c, err := r.Cookie(nextCookie); err == nil {
+		if v, err := url.QueryUnescape(c.Value); err == nil {
+			next = waitingApp(v)
+		}
+		http.SetCookie(w, s.cookie(nextCookie, "", -1))
+	}
+	fail := func(msg string) { signInError(w, r, msg, next) }
 	http.SetCookie(w, s.stateCookie("", -1))
 	var invite string
 	if c, err := r.Cookie(inviteCookie); err == nil {
@@ -156,6 +190,13 @@ func (s *Slack) Callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := withClient(r.Context(), clientIP(r.RemoteAddr, r.Header, cfg.ClientIPHeader), r.UserAgent())
+	if sess, ok, err := RequestSession(ctx, s.q, r.Header); err != nil {
+		slog.Error("slack sign-in", "err", err)
+		fail("Could not sign in with Slack.")
+		return
+	} else if ok {
+		ctx = withSession(ctx, sess)
+	}
 	cookie, err := s.signIn(ctx, id, invite)
 	if err != nil {
 		var msg userError
@@ -168,8 +209,8 @@ func (s *Slack) Callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.SetCookie(w, cookie)
-	http.SetCookie(w, s.cookies.LastLogin("slack"))
-	http.Redirect(w, r, "/", http.StatusFound)
+	http.SetCookie(w, s.cookies.LastLogin(MethodSlack))
+	http.Redirect(w, r, cmp.Or(next, "/"), http.StatusFound)
 }
 
 func (s *Slack) stateCookie(value string, maxAge int) *http.Cookie {
@@ -274,7 +315,7 @@ func (s *Slack) signIn(ctx context.Context, id slackIdentity, invite string) (*h
 	if user.Disabled {
 		return nil, userError("This account is disabled.")
 	}
-	cookie, err := s.cookies.StartSession(ctx, q, user.ID)
+	cookie, err := s.cookies.StartSession(ctx, q, user.ID, MethodSlack)
 	if err != nil {
 		return nil, err
 	}

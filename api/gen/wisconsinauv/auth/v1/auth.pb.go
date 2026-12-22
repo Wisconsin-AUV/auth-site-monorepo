@@ -9,6 +9,7 @@ package authv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -71,8 +72,11 @@ type GetSessionResponse struct {
 	// Some pre-approved emails haven't signed up yet, so the sign-up form is
 	// shown even while sign-up is closed.
 	ApprovedSignupOpen bool `protobuf:"varint,7,opt,name=approved_signup_open,json=approvedSignupOpen,proto3" json:"approved_signup_open,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// When the user last proved who they are in this session. It changes when
+	// they sign in again, which an app can ask for.
+	SignedInAt    *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=signed_in_at,json=signedInAt,proto3" json:"signed_in_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetSessionResponse) Reset() {
@@ -152,6 +156,13 @@ func (x *GetSessionResponse) GetApprovedSignupOpen() bool {
 		return x.ApprovedSignupOpen
 	}
 	return false
+}
+
+func (x *GetSessionResponse) GetSignedInAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SignedInAt
+	}
+	return nil
 }
 
 type LoginRequest struct {
@@ -1261,8 +1272,8 @@ var File_wisconsinauv_auth_v1_auth_proto protoreflect.FileDescriptor
 
 const file_wisconsinauv_auth_v1_auth_proto_rawDesc = "" +
 	"\n" +
-	"\x1fwisconsinauv/auth/v1/auth.proto\x12\x14wisconsinauv.auth.v1\x1a\x1fwisconsinauv/auth/v1/user.proto\"\x13\n" +
-	"\x11GetSessionRequest\"\xcf\x02\n" +
+	"\x1fwisconsinauv/auth/v1/auth.proto\x12\x14wisconsinauv.auth.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fwisconsinauv/auth/v1/user.proto\"\x13\n" +
+	"\x11GetSessionRequest\"\x8d\x03\n" +
 	"\x12GetSessionResponse\x12.\n" +
 	"\x04user\x18\x01 \x01(\v2\x1a.wisconsinauv.auth.v1.UserR\x04user\x12#\n" +
 	"\rslack_enabled\x18\x02 \x01(\bR\fslackEnabled\x12%\n" +
@@ -1270,7 +1281,9 @@ const file_wisconsinauv_auth_v1_auth_proto_rawDesc = "" +
 	"\tteam_name\x18\x04 \x01(\tR\bteamName\x12>\n" +
 	"\x1bemail_verification_required\x18\x05 \x01(\bR\x19emailVerificationRequired\x12.\n" +
 	"\x13email_codes_enabled\x18\x06 \x01(\bR\x11emailCodesEnabled\x120\n" +
-	"\x14approved_signup_open\x18\a \x01(\bR\x12approvedSignupOpen\"@\n" +
+	"\x14approved_signup_open\x18\a \x01(\bR\x12approvedSignupOpen\x12<\n" +
+	"\fsigned_in_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"signedInAt\"@\n" +
 	"\fLoginRequest\x12\x14\n" +
 	"\x05login\x18\x01 \x01(\tR\x05login\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\"?\n" +
@@ -1383,46 +1396,48 @@ var file_wisconsinauv_auth_v1_auth_proto_goTypes = []any{
 	(*SignInWithCodeRequest)(nil),        // 24: wisconsinauv.auth.v1.SignInWithCodeRequest
 	(*SignInWithCodeResponse)(nil),       // 25: wisconsinauv.auth.v1.SignInWithCodeResponse
 	(*User)(nil),                         // 26: wisconsinauv.auth.v1.User
+	(*timestamppb.Timestamp)(nil),        // 27: google.protobuf.Timestamp
 }
 var file_wisconsinauv_auth_v1_auth_proto_depIdxs = []int32{
 	26, // 0: wisconsinauv.auth.v1.GetSessionResponse.user:type_name -> wisconsinauv.auth.v1.User
-	26, // 1: wisconsinauv.auth.v1.LoginResponse.user:type_name -> wisconsinauv.auth.v1.User
-	26, // 2: wisconsinauv.auth.v1.RegisterResponse.user:type_name -> wisconsinauv.auth.v1.User
-	26, // 3: wisconsinauv.auth.v1.UpdateProfileResponse.user:type_name -> wisconsinauv.auth.v1.User
-	26, // 4: wisconsinauv.auth.v1.VerifyEmailResponse.user:type_name -> wisconsinauv.auth.v1.User
-	26, // 5: wisconsinauv.auth.v1.ResetPasswordResponse.user:type_name -> wisconsinauv.auth.v1.User
-	26, // 6: wisconsinauv.auth.v1.SignInWithCodeResponse.user:type_name -> wisconsinauv.auth.v1.User
-	0,  // 7: wisconsinauv.auth.v1.AuthService.GetSession:input_type -> wisconsinauv.auth.v1.GetSessionRequest
-	2,  // 8: wisconsinauv.auth.v1.AuthService.Login:input_type -> wisconsinauv.auth.v1.LoginRequest
-	4,  // 9: wisconsinauv.auth.v1.AuthService.Register:input_type -> wisconsinauv.auth.v1.RegisterRequest
-	6,  // 10: wisconsinauv.auth.v1.AuthService.Logout:input_type -> wisconsinauv.auth.v1.LogoutRequest
-	8,  // 11: wisconsinauv.auth.v1.AuthService.UpdateProfile:input_type -> wisconsinauv.auth.v1.UpdateProfileRequest
-	10, // 12: wisconsinauv.auth.v1.AuthService.ChangePassword:input_type -> wisconsinauv.auth.v1.ChangePasswordRequest
-	12, // 13: wisconsinauv.auth.v1.AuthService.SendVerificationCode:input_type -> wisconsinauv.auth.v1.SendVerificationCodeRequest
-	14, // 14: wisconsinauv.auth.v1.AuthService.VerifyEmail:input_type -> wisconsinauv.auth.v1.VerifyEmailRequest
-	16, // 15: wisconsinauv.auth.v1.AuthService.RequestPasswordReset:input_type -> wisconsinauv.auth.v1.RequestPasswordResetRequest
-	18, // 16: wisconsinauv.auth.v1.AuthService.CheckResetCode:input_type -> wisconsinauv.auth.v1.CheckResetCodeRequest
-	20, // 17: wisconsinauv.auth.v1.AuthService.ResetPassword:input_type -> wisconsinauv.auth.v1.ResetPasswordRequest
-	22, // 18: wisconsinauv.auth.v1.AuthService.RequestSignInCode:input_type -> wisconsinauv.auth.v1.RequestSignInCodeRequest
-	24, // 19: wisconsinauv.auth.v1.AuthService.SignInWithCode:input_type -> wisconsinauv.auth.v1.SignInWithCodeRequest
-	1,  // 20: wisconsinauv.auth.v1.AuthService.GetSession:output_type -> wisconsinauv.auth.v1.GetSessionResponse
-	3,  // 21: wisconsinauv.auth.v1.AuthService.Login:output_type -> wisconsinauv.auth.v1.LoginResponse
-	5,  // 22: wisconsinauv.auth.v1.AuthService.Register:output_type -> wisconsinauv.auth.v1.RegisterResponse
-	7,  // 23: wisconsinauv.auth.v1.AuthService.Logout:output_type -> wisconsinauv.auth.v1.LogoutResponse
-	9,  // 24: wisconsinauv.auth.v1.AuthService.UpdateProfile:output_type -> wisconsinauv.auth.v1.UpdateProfileResponse
-	11, // 25: wisconsinauv.auth.v1.AuthService.ChangePassword:output_type -> wisconsinauv.auth.v1.ChangePasswordResponse
-	13, // 26: wisconsinauv.auth.v1.AuthService.SendVerificationCode:output_type -> wisconsinauv.auth.v1.SendVerificationCodeResponse
-	15, // 27: wisconsinauv.auth.v1.AuthService.VerifyEmail:output_type -> wisconsinauv.auth.v1.VerifyEmailResponse
-	17, // 28: wisconsinauv.auth.v1.AuthService.RequestPasswordReset:output_type -> wisconsinauv.auth.v1.RequestPasswordResetResponse
-	19, // 29: wisconsinauv.auth.v1.AuthService.CheckResetCode:output_type -> wisconsinauv.auth.v1.CheckResetCodeResponse
-	21, // 30: wisconsinauv.auth.v1.AuthService.ResetPassword:output_type -> wisconsinauv.auth.v1.ResetPasswordResponse
-	23, // 31: wisconsinauv.auth.v1.AuthService.RequestSignInCode:output_type -> wisconsinauv.auth.v1.RequestSignInCodeResponse
-	25, // 32: wisconsinauv.auth.v1.AuthService.SignInWithCode:output_type -> wisconsinauv.auth.v1.SignInWithCodeResponse
-	20, // [20:33] is the sub-list for method output_type
-	7,  // [7:20] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	27, // 1: wisconsinauv.auth.v1.GetSessionResponse.signed_in_at:type_name -> google.protobuf.Timestamp
+	26, // 2: wisconsinauv.auth.v1.LoginResponse.user:type_name -> wisconsinauv.auth.v1.User
+	26, // 3: wisconsinauv.auth.v1.RegisterResponse.user:type_name -> wisconsinauv.auth.v1.User
+	26, // 4: wisconsinauv.auth.v1.UpdateProfileResponse.user:type_name -> wisconsinauv.auth.v1.User
+	26, // 5: wisconsinauv.auth.v1.VerifyEmailResponse.user:type_name -> wisconsinauv.auth.v1.User
+	26, // 6: wisconsinauv.auth.v1.ResetPasswordResponse.user:type_name -> wisconsinauv.auth.v1.User
+	26, // 7: wisconsinauv.auth.v1.SignInWithCodeResponse.user:type_name -> wisconsinauv.auth.v1.User
+	0,  // 8: wisconsinauv.auth.v1.AuthService.GetSession:input_type -> wisconsinauv.auth.v1.GetSessionRequest
+	2,  // 9: wisconsinauv.auth.v1.AuthService.Login:input_type -> wisconsinauv.auth.v1.LoginRequest
+	4,  // 10: wisconsinauv.auth.v1.AuthService.Register:input_type -> wisconsinauv.auth.v1.RegisterRequest
+	6,  // 11: wisconsinauv.auth.v1.AuthService.Logout:input_type -> wisconsinauv.auth.v1.LogoutRequest
+	8,  // 12: wisconsinauv.auth.v1.AuthService.UpdateProfile:input_type -> wisconsinauv.auth.v1.UpdateProfileRequest
+	10, // 13: wisconsinauv.auth.v1.AuthService.ChangePassword:input_type -> wisconsinauv.auth.v1.ChangePasswordRequest
+	12, // 14: wisconsinauv.auth.v1.AuthService.SendVerificationCode:input_type -> wisconsinauv.auth.v1.SendVerificationCodeRequest
+	14, // 15: wisconsinauv.auth.v1.AuthService.VerifyEmail:input_type -> wisconsinauv.auth.v1.VerifyEmailRequest
+	16, // 16: wisconsinauv.auth.v1.AuthService.RequestPasswordReset:input_type -> wisconsinauv.auth.v1.RequestPasswordResetRequest
+	18, // 17: wisconsinauv.auth.v1.AuthService.CheckResetCode:input_type -> wisconsinauv.auth.v1.CheckResetCodeRequest
+	20, // 18: wisconsinauv.auth.v1.AuthService.ResetPassword:input_type -> wisconsinauv.auth.v1.ResetPasswordRequest
+	22, // 19: wisconsinauv.auth.v1.AuthService.RequestSignInCode:input_type -> wisconsinauv.auth.v1.RequestSignInCodeRequest
+	24, // 20: wisconsinauv.auth.v1.AuthService.SignInWithCode:input_type -> wisconsinauv.auth.v1.SignInWithCodeRequest
+	1,  // 21: wisconsinauv.auth.v1.AuthService.GetSession:output_type -> wisconsinauv.auth.v1.GetSessionResponse
+	3,  // 22: wisconsinauv.auth.v1.AuthService.Login:output_type -> wisconsinauv.auth.v1.LoginResponse
+	5,  // 23: wisconsinauv.auth.v1.AuthService.Register:output_type -> wisconsinauv.auth.v1.RegisterResponse
+	7,  // 24: wisconsinauv.auth.v1.AuthService.Logout:output_type -> wisconsinauv.auth.v1.LogoutResponse
+	9,  // 25: wisconsinauv.auth.v1.AuthService.UpdateProfile:output_type -> wisconsinauv.auth.v1.UpdateProfileResponse
+	11, // 26: wisconsinauv.auth.v1.AuthService.ChangePassword:output_type -> wisconsinauv.auth.v1.ChangePasswordResponse
+	13, // 27: wisconsinauv.auth.v1.AuthService.SendVerificationCode:output_type -> wisconsinauv.auth.v1.SendVerificationCodeResponse
+	15, // 28: wisconsinauv.auth.v1.AuthService.VerifyEmail:output_type -> wisconsinauv.auth.v1.VerifyEmailResponse
+	17, // 29: wisconsinauv.auth.v1.AuthService.RequestPasswordReset:output_type -> wisconsinauv.auth.v1.RequestPasswordResetResponse
+	19, // 30: wisconsinauv.auth.v1.AuthService.CheckResetCode:output_type -> wisconsinauv.auth.v1.CheckResetCodeResponse
+	21, // 31: wisconsinauv.auth.v1.AuthService.ResetPassword:output_type -> wisconsinauv.auth.v1.ResetPasswordResponse
+	23, // 32: wisconsinauv.auth.v1.AuthService.RequestSignInCode:output_type -> wisconsinauv.auth.v1.RequestSignInCodeResponse
+	25, // 33: wisconsinauv.auth.v1.AuthService.SignInWithCode:output_type -> wisconsinauv.auth.v1.SignInWithCodeResponse
+	21, // [21:34] is the sub-list for method output_type
+	8,  // [8:21] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_wisconsinauv_auth_v1_auth_proto_init() }

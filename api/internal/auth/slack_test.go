@@ -32,6 +32,36 @@ func TestSlackLogin(t *testing.T) {
 	}
 }
 
+func TestSlackReturnsOnlyToAppSignIns(t *testing.T) {
+	const good = ContinuePath + "?request=1"
+	for next, want := range map[string]string{
+		good:                                  good,
+		"/admin":                              "",
+		"https://evil.example":                "",
+		"//evil.example":                      "",
+		ContinuePath + ".evil.example/?":      "",
+		good + strings.Repeat("x", 300):       "",
+		"/authorize/../auth/slack/login?next": "",
+	} {
+		rec := httptest.NewRecorder()
+		testSlack().Login(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/auth/slack/login?next="+url.QueryEscape(next), nil))
+
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/auth/slack/callback?error=access_denied", nil)
+		for _, c := range rec.Result().Cookies() {
+			req.AddCookie(c)
+		}
+		rec = httptest.NewRecorder()
+		testSlack().Callback(rec, req)
+		loc, err := url.Parse(rec.Header().Get("Location"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if loc.Path != "/login" || loc.Query().Get("next") != want {
+			t.Errorf("next %q: Location = %s", next, loc)
+		}
+	}
+}
+
 func TestSlackCallbackRejectsBadState(t *testing.T) {
 	for _, cookie := range []string{"", "other"} {
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/auth/slack/callback?code=good-code&state=abc", nil)

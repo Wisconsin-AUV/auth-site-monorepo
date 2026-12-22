@@ -12,3 +12,4 @@ All notable changes to this project are documented here. The format follows
 - Account page for your profile, password, and sessions
 - Admin panel for users, invites, sessions, the audit log, settings, emails, and backups
 - `auth user create` and `auth user role` on the server
+- Sign in to other apps with OpenID Connect, and connect them with `auth app create`

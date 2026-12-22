@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package wisconsinauv.auth.v1;
 
+import "google/protobuf/timestamp.proto";
 import "wisconsinauv/auth/v1/user.proto";
 
 // AuthService signs users in with a session cookie. Slack sign-in is a
@@ -48,6 +49,9 @@ message GetSessionResponse {
   // Some pre-approved emails haven't signed up yet, so the sign-up form is
   // shown even while sign-up is closed.
   bool approved_signup_open = 7;
+  // When the user last proved who they are in this session. It changes when
+  // they sign in again, which an app can ask for.
+  google.protobuf.Timestamp signed_in_at = 8;
 }
 
 message LoginRequest {

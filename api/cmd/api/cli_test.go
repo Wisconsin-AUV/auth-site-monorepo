@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/openid"
 )
 
 func testPool(t *testing.T) *pgxpool.Pool {
@@ -134,5 +136,45 @@ func TestSetAdminPromotesAndAudits(t *testing.T) {
 	}
 	if d := systemEntry(t, pool, "user.admin", u); d["from"] != false || d["to"] != true {
 		t.Errorf("audit details = %v", d)
+	}
+}
+
+func TestParseCreateApp(t *testing.T) {
+	want := openid.NewApp{
+		Name:        "Krill",
+		SignInURIs:  []string{"https://a.example/cb", "https://b.example/cb"},
+		SignOutURIs: []string{"https://a.example/"},
+		RequirePKCE: true,
+	}
+	got, asJSON, err := parseCreateApp([]string{
+		"Krill", "--redirect-uri", "https://a.example/cb", "--redirect-uri=https://b.example/cb", "--logout-uri", "https://a.example/",
+	})
+	if err != nil || asJSON || !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, %v, %v", got, asJSON, err)
+	}
+	if got, asJSON, err = parseCreateApp([]string{"--no-pkce", "--json", "Krill"}); err != nil || !asJSON || got.RequirePKCE {
+		t.Errorf("got %+v, %v, %v", got, asJSON, err)
+	}
+	for _, args := range [][]string{{}, {"--json"}, {"Krill", "extra"}, {"Krill", "--secret", "x"}} {
+		if _, _, err := parseCreateApp(args); err == nil {
+			t.Errorf("%q: want an error", args)
+		}
+	}
+}
+
+func TestCreateAppAuditsWithoutTheSecret(t *testing.T) {
+	pool := testPool(t)
+	app, secret, err := openid.CreateApp(t.Context(), pool, openid.NewApp{Name: "Krill", SignInURIs: []string{"https://a.example/cb"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM apps WHERE id = $1`, app.ID) })
+	var entry string
+	err = pool.QueryRow(t.Context(), `DELETE FROM audit_log WHERE action = 'app.create' AND target_id = $1 RETURNING details::text`, app.ID.String()).Scan(&entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(entry, "https://a.example/cb") || strings.Contains(entry, secret) {
+		t.Errorf("details = %s", entry)
 	}
 }

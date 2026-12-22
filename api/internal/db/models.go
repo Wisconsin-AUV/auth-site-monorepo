@@ -9,6 +9,43 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AccessToken struct {
+	ID           uuid.UUID          `json:"id"`
+	AppSessionID uuid.UUID          `json:"app_session_id"`
+	Scopes       []string           `json:"scopes"`
+	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
+}
+
+type App struct {
+	ID          uuid.UUID          `json:"id"`
+	Name        string             `json:"name"`
+	RequirePkce bool               `json:"require_pkce"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+type AppRedirectUri struct {
+	AppID uuid.UUID `json:"app_id"`
+	Kind  string    `json:"kind"`
+	Uri   string    `json:"uri"`
+}
+
+type AppSecret struct {
+	ID         uuid.UUID          `json:"id"`
+	AppID      uuid.UUID          `json:"app_id"`
+	SecretHash []byte             `json:"secret_hash"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+}
+
+type AppSession struct {
+	ID         uuid.UUID          `json:"id"`
+	SessionID  uuid.UUID          `json:"session_id"`
+	AppID      uuid.UUID          `json:"app_id"`
+	Scopes     []string           `json:"scopes"`
+	SignedInAt pgtype.Timestamptz `json:"signed_in_at"`
+	Method     string             `json:"method"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+}
+
 type ApprovedEmail struct {
 	Email     string             `json:"email"`
 	CreatedBy pgtype.UUID        `json:"created_by"`
@@ -28,6 +65,27 @@ type AuditLog struct {
 	TargetName string             `json:"target_name"`
 	Details    []byte             `json:"details"`
 	Ip         string             `json:"ip"`
+}
+
+type AuthRequest struct {
+	ID            uuid.UUID          `json:"id"`
+	AppID         uuid.UUID          `json:"app_id"`
+	RedirectUri   string             `json:"redirect_uri"`
+	ResponseMode  string             `json:"response_mode"`
+	Scopes        []string           `json:"scopes"`
+	State         string             `json:"state"`
+	Nonce         string             `json:"nonce"`
+	CodeChallenge string             `json:"code_challenge"`
+	LoginHint     string             `json:"login_hint"`
+	Silent        bool               `json:"silent"`
+	SignedInAfter pgtype.Timestamptz `json:"signed_in_after"`
+	UserHint      pgtype.UUID        `json:"user_hint"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt     pgtype.Timestamptz `json:"expires_at"`
+	AppSessionID  pgtype.UUID        `json:"app_session_id"`
+	CodeHash      []byte             `json:"code_hash"`
+	CodeExpiresAt pgtype.Timestamptz `json:"code_expires_at"`
+	CodeUsedAt    pgtype.Timestamptz `json:"code_used_at"`
 }
 
 type Backup struct {
@@ -85,6 +143,14 @@ type Password struct {
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
 
+type RefreshToken struct {
+	TokenHash    []byte             `json:"token_hash"`
+	AppSessionID uuid.UUID          `json:"app_session_id"`
+	ParentHash   []byte             `json:"parent_hash"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	ReplacedAt   pgtype.Timestamptz `json:"replaced_at"`
+}
+
 type Session struct {
 	ID         uuid.UUID          `json:"id"`
 	TokenHash  []byte             `json:"token_hash"`
@@ -94,6 +160,8 @@ type Session struct {
 	LastSeenAt pgtype.Timestamptz `json:"last_seen_at"`
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 	ExpiresAt  pgtype.Timestamptz `json:"expires_at"`
+	SignedInAt pgtype.Timestamptz `json:"signed_in_at"`
+	Method     string             `json:"method"`
 }
 
 type Setting struct {
@@ -101,6 +169,12 @@ type Setting struct {
 	Value     string             `json:"value"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 	UpdatedBy pgtype.UUID        `json:"updated_by"`
+}
+
+type SigningKey struct {
+	ID         uuid.UUID          `json:"id"`
+	PrivateKey []byte             `json:"private_key"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 }
 
 type User struct {

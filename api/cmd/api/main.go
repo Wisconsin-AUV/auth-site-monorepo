@@ -31,6 +31,7 @@ import (
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/health"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/invite"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/logs"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/openid"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/rpc"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/settings"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/storage"
@@ -184,6 +185,16 @@ func run() error {
 	slack := auth.NewSlack(pool, func() auth.SlackConfig { return live.Load().slack }, cookies)
 	mux.HandleFunc("GET /auth/slack/login", slack.Login)
 	mux.HandleFunc("GET /auth/slack/callback", slack.Callback)
+	provider, err := openid.New(ctx, pool, openid.Options{
+		Issuer:               cfg.PublicURL,
+		EncryptionKey:        cfg.EncryptionKey,
+		Cookies:              cookies,
+		RequireVerifiedEmail: func() bool { return live.Load().auth.RequireVerifiedEmail },
+	})
+	if err != nil {
+		return err
+	}
+	provider.Register(mux)
 	mailer := func() email.Sender { return live.Load().auth.Mailer }
 	mux.Handle(authv1connect.NewUserServiceHandler(user.NewService(pool, authService), rpcOpts))
 	mux.Handle(authv1connect.NewSessionServiceHandler(user.NewSessionService(pool), rpcOpts))

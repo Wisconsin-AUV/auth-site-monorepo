@@ -15,6 +15,13 @@ export default defineConfig({
     proxy: {
       '/wisconsinauv.auth.v1.': api,
       '/auth/': api,
+      '/.well-known/': api,
+      '/authorize': api,
+      '/oauth/': api,
+      '/userinfo': api,
+      '/keys': api,
+      '/revoke': api,
+      '/end_session': api,
     },
   },
   test: {

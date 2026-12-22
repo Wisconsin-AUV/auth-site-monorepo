@@ -2,8 +2,42 @@ package config
 
 import (
 	"errors"
+	"os"
 	"testing"
 )
+
+func TestMain(m *testing.M) {
+	if err := os.Setenv("AUTH_ENCRYPTION_KEY", testKey); err != nil {
+		panic(err)
+	}
+	os.Exit(m.Run())
+}
+
+const testKey = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+
+func TestEncryptionKeyIsRequired(t *testing.T) {
+	t.Setenv("AUTH_DATABASE_URL", "postgres://localhost/auth")
+	for _, key := range []string{"", "short", "c2hvcnQ=", testKey + testKey} {
+		t.Setenv("AUTH_ENCRYPTION_KEY", key)
+		if _, err := Load(); err == nil {
+			t.Errorf("accepted %q", key)
+		}
+	}
+}
+
+func TestPublicURLMustBeHTTPSOffLocalhost(t *testing.T) {
+	t.Setenv("AUTH_DATABASE_URL", "postgres://localhost/auth")
+	for url, ok := range map[string]bool{
+		"https://auth.example.com": true,
+		"http://localhost:5173":    true,
+		"http://auth.example.com":  false,
+	} {
+		t.Setenv("AUTH_PUBLIC_URL", url)
+		if _, err := Load(); (err == nil) != ok {
+			t.Errorf("%s: err = %v", url, err)
+		}
+	}
+}
 
 func TestLoadRequiresDatabaseURL(t *testing.T) {
 	t.Setenv("AUTH_DATABASE_URL", "")
@@ -70,7 +104,7 @@ func TestLoadVerifyNeedsResendOffLocalhost(t *testing.T) {
 	if cfg, err := Load(); err != nil || !cfg.LogEmails {
 		t.Errorf("localhost should log emails: %v", err)
 	}
-	t.Setenv("AUTH_PUBLIC_URL", "http://auth.example.com")
+	t.Setenv("AUTH_PUBLIC_URL", "https://auth.example.com")
 	if _, err := Load(); err == nil {
 		t.Error("expected error when verifying emails with no way to send them")
 	}

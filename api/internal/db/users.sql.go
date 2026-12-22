@@ -24,7 +24,7 @@ func (q *Queries) AdminExists(ctx context.Context) (bool, error) {
 }
 
 const createSession = `-- name: CreateSession :exec
-INSERT INTO sessions (token_hash, user_id, expires_at, ip, user_agent) VALUES ($1, $2, $3, $4, $5)
+INSERT INTO sessions (token_hash, user_id, expires_at, ip, user_agent, method) VALUES ($1, $2, $3, $4, $5, $6)
 `
 
 type CreateSessionParams struct {
@@ -33,6 +33,7 @@ type CreateSessionParams struct {
 	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
 	Ip        string             `json:"ip"`
 	UserAgent string             `json:"user_agent"`
+	Method    string             `json:"method"`
 }
 
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) error {
@@ -42,6 +43,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 		arg.ExpiresAt,
 		arg.Ip,
 		arg.UserAgent,
+		arg.Method,
 	)
 	return err
 }
@@ -294,7 +296,7 @@ WITH seen AS (
         AND sessions.expires_at > now()
         AND sessions.last_seen_at < now() - interval '5 minutes'
 )
-SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.pending_email, u.admin, u.disabled, u.created_at, u.last_login_at FROM sessions s
+SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.pending_email, u.admin, u.disabled, u.created_at, u.last_login_at, s.id, s.signed_in_at, s.method FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = $1 AND s.expires_at > now() AND NOT u.disabled
 `
@@ -304,22 +306,32 @@ type LookupSessionParams struct {
 	Ip        string `json:"ip"`
 }
 
-// Returns the session's active user. A session not seen for five minutes is
+type LookupSessionRow struct {
+	User       User               `json:"user"`
+	ID         uuid.UUID          `json:"id"`
+	SignedInAt pgtype.Timestamptz `json:"signed_in_at"`
+	Method     string             `json:"method"`
+}
+
+// Returns the session with its active user. A session not seen for five minutes is
 // marked seen in the same statement, so most requests don't write.
-func (q *Queries) LookupSession(ctx context.Context, arg LookupSessionParams) (User, error) {
+func (q *Queries) LookupSession(ctx context.Context, arg LookupSessionParams) (LookupSessionRow, error) {
 	row := q.db.QueryRow(ctx, lookupSession, arg.TokenHash, arg.Ip)
-	var i User
+	var i LookupSessionRow
 	err := row.Scan(
+		&i.User.ID,
+		&i.User.Name,
+		&i.User.Username,
+		&i.User.Email,
+		&i.User.EmailVerifiedAt,
+		&i.User.PendingEmail,
+		&i.User.Admin,
+		&i.User.Disabled,
+		&i.User.CreatedAt,
+		&i.User.LastLoginAt,
 		&i.ID,
-		&i.Name,
-		&i.Username,
-		&i.Email,
-		&i.EmailVerifiedAt,
-		&i.PendingEmail,
-		&i.Admin,
-		&i.Disabled,
-		&i.CreatedAt,
-		&i.LastLoginAt,
+		&i.SignedInAt,
+		&i.Method,
 	)
 	return i, err
 }
@@ -344,6 +356,40 @@ func (q *Queries) MarkEmailVerified(ctx context.Context, id uuid.UUID) (User, er
 		&i.LastLoginAt,
 	)
 	return i, err
+}
+
+const renewSession = `-- name: RenewSession :execrows
+UPDATE sessions
+SET token_hash = $1, expires_at = $2, ip = $3, user_agent = $4,
+    method = $5, signed_in_at = now(), last_seen_at = now()
+WHERE token_hash = $6 AND user_id = $7
+`
+
+type RenewSessionParams struct {
+	TokenHash    []byte             `json:"token_hash"`
+	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
+	Ip           string             `json:"ip"`
+	UserAgent    string             `json:"user_agent"`
+	Method       string             `json:"method"`
+	OldTokenHash []byte             `json:"old_token_hash"`
+	UserID       uuid.UUID          `json:"user_id"`
+}
+
+// Signs the same person in again on the session with old_token_hash.
+func (q *Queries) RenewSession(ctx context.Context, arg RenewSessionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, renewSession,
+		arg.TokenHash,
+		arg.ExpiresAt,
+		arg.Ip,
+		arg.UserAgent,
+		arg.Method,
+		arg.OldTokenHash,
+		arg.UserID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setPendingEmail = `-- name: SetPendingEmail :one

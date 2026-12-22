@@ -58,16 +58,16 @@ func (sessionStub) ListMySessions(context.Context, *authv1.ListMySessionsRequest
 }
 
 func lookupFrom(users map[string]db.User) SessionLookup {
-	return func(_ context.Context, hash []byte) (db.User, error) {
+	return func(_ context.Context, hash []byte) (Session, error) {
 		if string(hash) == string(hashToken("broken-db-case")) {
-			return db.User{}, errors.New("db down")
+			return Session{}, errors.New("db down")
 		}
 		for token, u := range users {
 			if string(hashToken(token)) == string(hash) {
-				return u, nil
+				return Session{User: u, TokenHash: hash}, nil
 			}
 		}
-		return db.User{}, pgx.ErrNoRows
+		return Session{}, pgx.ErrNoRows
 	}
 }
 

@@ -15,6 +15,7 @@ import (
 )
 
 const (
+	AppCreate           = "app.create"
 	ApprovedEmailAdd    = "approved_email.add"
 	ApprovedEmailRemove = "approved_email.remove"
 	BackupCreate        = "backup.create"
@@ -36,6 +37,7 @@ const (
 )
 
 const (
+	TargetApp           = "app"
 	TargetApprovedEmail = "approved_email"
 	TargetBackup        = "backup"
 	TargetInvite        = "invite"
