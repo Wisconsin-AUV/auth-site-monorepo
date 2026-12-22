@@ -1,7 +1,14 @@
 import { clsx } from 'clsx'
 import type React from 'react'
-import { createContext, useContext, useState } from 'react'
-import { NavLink } from 'react-router'
+import {
+  createContext,
+  useContext,
+  useDeferredValue,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
+import { NavLink, useNavigationType } from 'react-router'
 
 const TableContext = createContext<{
   bleed: boolean
@@ -53,8 +60,37 @@ export function TableHead({ className, ...props }: React.ComponentPropsWithoutRe
   return <thead className={clsx(className, 'text-zinc-500 dark:text-zinc-400')} {...props} />
 }
 
-export function TableBody(props: React.ComponentPropsWithoutRef<'tbody'>) {
-  return <tbody {...props} />
+// More rows than fit on a tall screen.
+const FIRST_ROWS = 30
+
+let wentBack = false
+window.addEventListener('popstate', () => {
+  wentBack = true
+})
+
+// A long table shows its first rows right away and fills in the rest without blocking, so opening a
+// page or typing in its search box never waits for rows nobody has scrolled to.
+export function TableBody({ children, ...props }: React.ComponentPropsWithoutRef<'tbody'>) {
+  // Going back needs every row at once, to scroll to where it was. Loading a page is a POP too.
+  const returning = useNavigationType() === 'POP' && wentBack
+  const long = Array.isArray(children) && children.length > FIRST_ROWS && !returning
+  const rows = useDeferredValue(children, long ? children.slice(0, FIRST_ROWS) : children)
+
+  // Holds the columns where the first rows put them, or they would jump as the rest come in.
+  const ref = useRef<HTMLTableSectionElement>(null)
+  const [startedLong] = useState(long)
+  useLayoutEffect(() => {
+    if (!startedLong) return
+    const headers = [...(ref.current?.closest('table')?.tHead?.rows[0]?.cells ?? [])]
+    const widths = headers.map((th) => th.offsetWidth)
+    headers.forEach((th, i) => (th.style.width = `${widths[i]}px`))
+  }, [startedLong])
+
+  return (
+    <tbody ref={ref} {...props}>
+      {rows}
+    </tbody>
+  )
 }
 
 const TableRowContext = createContext<{ href?: string; target?: string; title?: string }>({
