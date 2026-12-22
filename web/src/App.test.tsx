@@ -340,7 +340,7 @@ describe('App', () => {
     render(<App transport={transport({ site: 'auth' })} />)
     const field = (name: string) => screen.getByRole('textbox', { name })
     await waitFor(() => expect(field('Name')).toHaveFocus())
-    expect(screen.getByText('Use your @wisc.edu email.')).toBeInTheDocument()
+    expect(screen.getByText('Use your @wisc.edu email')).toBeInTheDocument()
     const password = screen.getByLabelText('Password')
     fireEvent.change(field('Name'), { target: { value: 'Cooper' } })
     fireEvent.change(field('Username'), { target: { value: 'cooper' } })

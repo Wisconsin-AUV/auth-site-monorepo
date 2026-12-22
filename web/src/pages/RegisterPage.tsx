@@ -7,7 +7,7 @@ import { BigLink } from '@/components/auth/BigLink'
 import { PasswordInput } from '@/components/PasswordInput'
 import { Button } from '@/components/ui/Button'
 import { FormError } from '@/components/ui/Callout'
-import { Description, Field, Label } from '@/components/ui/Fieldset'
+import { Description, Field, Label, LabelRow } from '@/components/ui/Fieldset'
 import { Heading } from '@/components/ui/Heading'
 import { Input } from '@/components/ui/Input'
 import LoadingSpinner from '@/components/ui/LoadingSpinner'
@@ -172,8 +172,13 @@ export function RegisterPage() {
           />
         </Field>
         <Field error={errorOf('email')}>
-          <Label>Email</Label>
-          {domain && <Description>Use your @{domain} email.</Description>}
+          <LabelRow
+            action={
+              domain && <Description className="font-normal">Use your @{domain} email</Description>
+            }
+          >
+            Email
+          </LabelRow>
           <Input {...input('email')} type="email" autoComplete="email" />
         </Field>
         <Field error={errorOf('password')}>
