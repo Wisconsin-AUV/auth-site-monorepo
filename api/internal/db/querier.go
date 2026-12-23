@@ -15,21 +15,28 @@ type Querier interface {
 	AddAppRedirectURI(ctx context.Context, arg AddAppRedirectURIParams) error
 	AddAppSecret(ctx context.Context, arg AddAppSecretParams) (AddAppSecretRow, error)
 	AddApprovedEmail(ctx context.Context, arg AddApprovedEmailParams) (ApprovedEmail, error)
+	AddApprovedEmailAttribute(ctx context.Context, arg AddApprovedEmailAttributeParams) error
 	AddGroupMember(ctx context.Context, arg AddGroupMemberParams) (int64, error)
 	AddIdentity(ctx context.Context, arg AddIdentityParams) error
+	AddInviteAttribute(ctx context.Context, arg AddInviteAttributeParams) error
 	// Returns the group's name, or no row if there's no such group.
 	AddInviteGroup(ctx context.Context, arg AddInviteGroupParams) (string, error)
 	AddInviteUse(ctx context.Context, arg AddInviteUseParams) error
 	AddUserRole(ctx context.Context, arg AddUserRoleParams) error
 	AdminExists(ctx context.Context) (bool, error)
 	ApprovedSignupOpen(ctx context.Context) (bool, error)
+	ClearApprovedEmailAttributes(ctx context.Context, email string) error
+	ClearUserAttribute(ctx context.Context, arg ClearUserAttributeParams) error
 	// Under a new token, so that a copy of the old one isn't confirmed too.
 	ConfirmIDSession(ctx context.Context, arg ConfirmIDSessionParams) (int64, error)
+	CopyApprovedEmailAttributes(ctx context.Context, arg CopyApprovedEmailAttributesParams) ([]CopyApprovedEmailAttributesRow, error)
+	CopyInviteAttributes(ctx context.Context, arg CopyInviteAttributesParams) ([]CopyInviteAttributesRow, error)
 	CopySession(ctx context.Context, arg CopySessionParams) (CopySessionRow, error)
 	CountRecentRefreshTokens(ctx context.Context, appSessionID uuid.UUID) (int64, error)
 	CreateAccessToken(ctx context.Context, arg CreateAccessTokenParams) (CreateAccessTokenRow, error)
 	CreateApp(ctx context.Context, arg CreateAppParams) (App, error)
 	CreateAppSession(ctx context.Context, arg CreateAppSessionParams) (AppSession, error)
+	CreateAttribute(ctx context.Context, arg CreateAttributeParams) (Attribute, error)
 	CreateAuthRequest(ctx context.Context, arg CreateAuthRequestParams) (AuthRequest, error)
 	CreateBackup(ctx context.Context, arg CreateBackupParams) (Backup, error)
 	CreateGroup(ctx context.Context, arg CreateGroupParams) (Group, error)
@@ -53,6 +60,7 @@ type Querier interface {
 	DeleteAppSession(ctx context.Context, id uuid.UUID) error
 	// Signs a session out of one app.
 	DeleteAppSessions(ctx context.Context, arg DeleteAppSessionsParams) error
+	DeleteAttribute(ctx context.Context, id uuid.UUID) error
 	DeleteAuthRequest(ctx context.Context, id uuid.UUID) error
 	DeleteBackup(ctx context.Context, id int64) (Backup, error)
 	DeleteEmailCode(ctx context.Context, arg DeleteEmailCodeParams) error
@@ -140,8 +148,10 @@ type Querier interface {
 	ListAppRoles(ctx context.Context, appID pgtype.UUID) ([]AppRole, error)
 	ListAppSecretHashes(ctx context.Context, appID uuid.UUID) ([][]byte, error)
 	ListAppSecrets(ctx context.Context, appID uuid.UUID) ([]ListAppSecretsRow, error)
+	ListApprovedEmailAttributes(ctx context.Context) ([]ApprovedEmailAttribute, error)
 	ListApprovedEmails(ctx context.Context) ([]ListApprovedEmailsRow, error)
 	ListApps(ctx context.Context) ([]ListAppsRow, error)
+	ListAttributes(ctx context.Context) ([]ListAttributesRow, error)
 	ListAuditActions(ctx context.Context) ([]string, error)
 	ListAuditActors(ctx context.Context) ([]User, error)
 	ListAuditLog(ctx context.Context, arg ListAuditLogParams) ([]ListAuditLogRow, error)
@@ -154,15 +164,21 @@ type Querier interface {
 	// Who is in one group, or in every group.
 	ListGroupMembers(ctx context.Context, groupID pgtype.UUID) ([]ListGroupMembersRow, error)
 	ListGroups(ctx context.Context) ([]ListGroupsRow, error)
+	ListInviteAttributes(ctx context.Context, inviteIds []int64) ([]InviteAttribute, error)
 	ListInviteGroups(ctx context.Context, inviteIds []int64) ([]ListInviteGroupsRow, error)
 	ListInviteUses(ctx context.Context, inviteIds []int64) ([]ListInviteUsesRow, error)
 	ListInvites(ctx context.Context) ([]ListInvitesRow, error)
 	ListPasskeys(ctx context.Context, userID uuid.UUID) ([]Passkey, error)
 	ListSessions(ctx context.Context, arg ListSessionsParams) ([]ListSessionsRow, error)
 	ListSettings(ctx context.Context) ([]ListSettingsRow, error)
+	ListSharedAttributes(ctx context.Context, userID uuid.UUID) ([]ListSharedAttributesRow, error)
 	ListSigningKeys(ctx context.Context) ([]SigningKey, error)
+	// The choices someone has, or would get by signing up.
+	ListUsedChoices(ctx context.Context, attributeID uuid.UUID) ([]string, error)
 	ListUsedNames(ctx context.Context, names []string) ([]string, error)
 	ListUserAccess(ctx context.Context, userID uuid.UUID) ([]ListUserAccessRow, error)
+	// One person's values, or everyone's.
+	ListUserAttributes(ctx context.Context, userID pgtype.UUID) ([]UserAttribute, error)
 	ListUserGroups(ctx context.Context, userID uuid.UUID) ([]Group, error)
 	ListUsers(ctx context.Context) ([]ListUsersRow, error)
 	// Changes to an app's roles and to who has them take this first, so a role
@@ -172,6 +188,10 @@ type Querier interface {
 	// first too, so the two can't deadlock.
 	LockAppSession(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	LockApprovedEmail(ctx context.Context, email string) (ApprovedEmail, error)
+	LockAttribute(ctx context.Context, id uuid.UUID) (Attribute, error)
+	// Taken before saving values, so a choice can't be removed while it is being
+	// picked.
+	LockAttributes(ctx context.Context) ([]Attribute, error)
 	LockEmailCode(ctx context.Context, arg LockEmailCodeParams) (LockEmailCodeRow, error)
 	LockInternalApp(ctx context.Context) (App, error)
 	LockRefreshToken(ctx context.Context, arg LockRefreshTokenParams) (LockRefreshTokenRow, error)
@@ -215,6 +235,7 @@ type Querier interface {
 	SetAppOpen(ctx context.Context, arg SetAppOpenParams) error
 	SetPassword(ctx context.Context, arg SetPasswordParams) error
 	SetPendingEmail(ctx context.Context, arg SetPendingEmailParams) (User, error)
+	SetUserAttribute(ctx context.Context, arg SetUserAttributeParams) error
 	SetUserDisabled(ctx context.Context, arg SetUserDisabledParams) (User, error)
 	SignedUpApproved(ctx context.Context, arg SignedUpApprovedParams) (bool, error)
 	StartBackup(ctx context.Context, id int64) (int64, error)
@@ -222,6 +243,7 @@ type Querier interface {
 	TakeSignOuts(ctx context.Context) ([]TakeSignOutsRow, error)
 	TouchLogin(ctx context.Context, id uuid.UUID) error
 	UpdateApp(ctx context.Context, arg UpdateAppParams) (App, error)
+	UpdateAttribute(ctx context.Context, arg UpdateAttributeParams) (Attribute, error)
 	UpdateGroup(ctx context.Context, arg UpdateGroupParams) (Group, error)
 	UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error)
 	UpsertSetting(ctx context.Context, arg UpsertSettingParams) error

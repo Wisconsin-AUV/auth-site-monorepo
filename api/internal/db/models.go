@@ -97,6 +97,23 @@ type ApprovedEmail struct {
 	UsedAt    pgtype.Timestamptz `json:"used_at"`
 }
 
+type ApprovedEmailAttribute struct {
+	Email       string    `json:"email"`
+	AttributeID uuid.UUID `json:"attribute_id"`
+	Value       []byte    `json:"value"`
+}
+
+type Attribute struct {
+	ID          uuid.UUID          `json:"id"`
+	Key         string             `json:"key"`
+	Label       string             `json:"label"`
+	Description string             `json:"description"`
+	Type        string             `json:"type"`
+	Choices     []string           `json:"choices"`
+	Shared      bool               `json:"shared"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
 type AuditLog struct {
 	ID         int64              `json:"id"`
 	At         pgtype.Timestamptz `json:"at"`
@@ -193,6 +210,12 @@ type Invite struct {
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
+type InviteAttribute struct {
+	InviteID    int64     `json:"invite_id"`
+	AttributeID uuid.UUID `json:"attribute_id"`
+	Value       []byte    `json:"value"`
+}
+
 type InviteGroup struct {
 	InviteID int64     `json:"invite_id"`
 	GroupID  uuid.UUID `json:"group_id"`
@@ -284,4 +307,10 @@ type User struct {
 	Disabled        bool               `json:"disabled"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	LastLoginAt     pgtype.Timestamptz `json:"last_login_at"`
+}
+
+type UserAttribute struct {
+	UserID      uuid.UUID `json:"user_id"`
+	AttributeID uuid.UUID `json:"attribute_id"`
+	Value       []byte    `json:"value"`
 }

@@ -24,6 +24,7 @@ import (
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/access"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/admin"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/app"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/attribute"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/audit"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/backup"
@@ -260,6 +261,7 @@ func run() error {
 	}), rpcOpts))
 	handle(authv1connect.NewAppServiceHandler(app.NewService(pool, cfg.PublicURL), rpcOpts))
 	handle(authv1connect.NewGroupServiceHandler(group.NewService(pool), rpcOpts))
+	handle(authv1connect.NewAttributeServiceHandler(attribute.NewService(pool), rpcOpts))
 	handle(authv1connect.NewAccessServiceHandler(access.NewService(pool), rpcOpts))
 	handle(authv1connect.NewAuditServiceHandler(audit.NewService(pool), rpcOpts))
 	handle(authv1connect.NewAdminServiceHandler(admin.NewService(settingsStore, mailer), rpcOpts))

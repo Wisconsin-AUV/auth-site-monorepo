@@ -3,6 +3,7 @@ syntax = "proto3";
 package wisconsinauv.auth.v1;
 
 import "google/protobuf/timestamp.proto";
+import "wisconsinauv/auth/v1/attribute.proto";
 import "wisconsinauv/auth/v1/passkey.proto";
 
 // UserService is for admins managing accounts.
@@ -46,6 +47,9 @@ message User {
   // Signed-in sessions. Only ListUsers sets it.
   int32 active_sessions = 13;
   bool has_passkey = 14;
+  // What admins keep track of about them, without the ones they have no value
+  // for. Only ListUsers sets it, since people don't see their own.
+  repeated AttributeValue attributes = 15;
 }
 
 // Profile is the part of a user shown next to what they did.

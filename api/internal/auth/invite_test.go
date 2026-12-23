@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
@@ -278,5 +279,57 @@ func TestSlackSignUpTakesInvite(t *testing.T) {
 	}
 	if _, err := s.q.GetUserByEmail(t.Context(), other.Email); err == nil {
 		t.Error("used invite still created an account")
+	}
+}
+
+func TestSignupGetsAttributes(t *testing.T) {
+	s := closedService(t)
+	ctx := t.Context()
+	name := "t" + strings.ToLower(rand.Text()[:16])
+	a, err := s.q.CreateAttribute(ctx, db.CreateAttributeParams{Key: name, Label: "Graduation year " + name, Type: "number", Choices: []string{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.q.DeleteAttribute(context.Background(), a.ID) })
+
+	token := testInvite(t, s, inviteSpec{maxUses: 1, expires: time.Hour, usesLeft: 1})
+	inv, err := s.q.GetInviteByToken(ctx, HashInviteToken(token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.q.AddInviteAttribute(ctx, db.AddInviteAttributeParams{InviteID: inv.ID, AttributeID: a.ID, Value: []byte("2029")}); err != nil {
+		t.Fatal(err)
+	}
+	approved := name + "@example.com"
+	if _, err := s.q.AddApprovedEmail(ctx, db.AddApprovedEmailParams{Email: approved}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = s.q.RemoveApprovedEmail(context.Background(), approved) })
+	if err := s.q.AddApprovedEmailAttribute(ctx, db.AddApprovedEmailAttributeParams{Email: approved, AttributeID: a.ID, Value: []byte("2030")}); err != nil {
+		t.Fatal(err)
+	}
+
+	for want, req := range map[string]*authv1.RegisterRequest{
+		"2029": registration("", token),
+		"2030": registration(approved, ""),
+	} {
+		res, err := s.Register(ctx, req)
+		cleanupUser(t, s, res)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id := uuid.MustParse(res.GetUser().GetId())
+		values, err := s.q.ListUserAttributes(ctx, pgtype.UUID{Bytes: id, Valid: true})
+		if err != nil || len(values) != 1 || string(values[0].Value) != want {
+			t.Errorf("attributes = %v, %v, want %s", values, err, want)
+		}
+		noted, _ := audited(t, s, id)[auditSignUp]["attributes"].([]any)
+		if len(noted) != 1 || noted[0] != a.Label+": "+want {
+			t.Errorf("audited %v", noted)
+		}
+		// Only admins may know what is kept about someone.
+		if len(res.GetUser().GetAttributes()) != 0 {
+			t.Errorf("the person was sent %v", res.GetUser().GetAttributes())
+		}
 	}
 }

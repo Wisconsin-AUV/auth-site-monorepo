@@ -98,6 +98,12 @@ var policies = map[Site]map[string]access{
 		authv1connect.GroupServiceAddGroupMembersProcedure:   recentAdmin,
 		authv1connect.GroupServiceRemoveGroupMemberProcedure: recentAdmin,
 
+		authv1connect.AttributeServiceListAttributesProcedure:    admin,
+		authv1connect.AttributeServiceCreateAttributeProcedure:   recentAdmin,
+		authv1connect.AttributeServiceUpdateAttributeProcedure:   recentAdmin,
+		authv1connect.AttributeServiceDeleteAttributeProcedure:   recentAdmin,
+		authv1connect.AttributeServiceSetUserAttributesProcedure: recentAdmin,
+
 		authv1connect.AccessServiceListUserAccessProcedure: admin,
 		authv1connect.AccessServiceListAppAccessProcedure:  admin,
 		authv1connect.AccessServiceSetUserAccessProcedure:  recentAdmin,

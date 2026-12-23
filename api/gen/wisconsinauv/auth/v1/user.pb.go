@@ -42,8 +42,11 @@ type User struct {
 	// Signed-in sessions. Only ListUsers sets it.
 	ActiveSessions int32 `protobuf:"varint,13,opt,name=active_sessions,json=activeSessions,proto3" json:"active_sessions,omitempty"`
 	HasPasskey     bool  `protobuf:"varint,14,opt,name=has_passkey,json=hasPasskey,proto3" json:"has_passkey,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// What admins keep track of about them, without the ones they have no value
+	// for. Only ListUsers sets it, since people don't see their own.
+	Attributes    []*AttributeValue `protobuf:"bytes,15,rep,name=attributes,proto3" json:"attributes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *User) Reset() {
@@ -172,6 +175,13 @@ func (x *User) GetHasPasskey() bool {
 		return x.HasPasskey
 	}
 	return false
+}
+
+func (x *User) GetAttributes() []*AttributeValue {
+	if x != nil {
+		return x.Attributes
+	}
+	return nil
 }
 
 // Profile is the part of a user shown next to what they did.
@@ -1167,7 +1177,7 @@ var File_wisconsinauv_auth_v1_user_proto protoreflect.FileDescriptor
 
 const file_wisconsinauv_auth_v1_user_proto_rawDesc = "" +
 	"\n" +
-	"\x1fwisconsinauv/auth/v1/user.proto\x12\x14wisconsinauv.auth.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"wisconsinauv/auth/v1/passkey.proto\"\xe5\x03\n" +
+	"\x1fwisconsinauv/auth/v1/user.proto\x12\x14wisconsinauv.auth.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$wisconsinauv/auth/v1/attribute.proto\x1a\"wisconsinauv/auth/v1/passkey.proto\"\xab\x04\n" +
 	"\x04User\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -1185,7 +1195,10 @@ const file_wisconsinauv_auth_v1_user_proto_rawDesc = "" +
 	"\rpending_email\x18\f \x01(\tR\fpendingEmail\x12'\n" +
 	"\x0factive_sessions\x18\r \x01(\x05R\x0eactiveSessions\x12\x1f\n" +
 	"\vhas_passkey\x18\x0e \x01(\bR\n" +
-	"hasPasskey\"\x84\x01\n" +
+	"hasPasskey\x12D\n" +
+	"\n" +
+	"attributes\x18\x0f \x03(\v2$.wisconsinauv.auth.v1.AttributeValueR\n" +
+	"attributes\"\x84\x01\n" +
 	"\aProfile\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -1286,42 +1299,44 @@ var file_wisconsinauv_auth_v1_user_proto_goTypes = []any{
 	(*RemoveUserPasskeyRequest)(nil),  // 21: wisconsinauv.auth.v1.RemoveUserPasskeyRequest
 	(*RemoveUserPasskeyResponse)(nil), // 22: wisconsinauv.auth.v1.RemoveUserPasskeyResponse
 	(*timestamppb.Timestamp)(nil),     // 23: google.protobuf.Timestamp
-	(*Passkey)(nil),                   // 24: wisconsinauv.auth.v1.Passkey
+	(*AttributeValue)(nil),            // 24: wisconsinauv.auth.v1.AttributeValue
+	(*Passkey)(nil),                   // 25: wisconsinauv.auth.v1.Passkey
 }
 var file_wisconsinauv_auth_v1_user_proto_depIdxs = []int32{
 	23, // 0: wisconsinauv.auth.v1.User.created_at:type_name -> google.protobuf.Timestamp
 	23, // 1: wisconsinauv.auth.v1.User.last_login_at:type_name -> google.protobuf.Timestamp
-	23, // 2: wisconsinauv.auth.v1.Profile.created_at:type_name -> google.protobuf.Timestamp
-	0,  // 3: wisconsinauv.auth.v1.ListUsersResponse.users:type_name -> wisconsinauv.auth.v1.User
-	0,  // 4: wisconsinauv.auth.v1.MarkEmailVerifiedResponse.user:type_name -> wisconsinauv.auth.v1.User
-	0,  // 5: wisconsinauv.auth.v1.DeactivateUserResponse.user:type_name -> wisconsinauv.auth.v1.User
-	0,  // 6: wisconsinauv.auth.v1.ReactivateUserResponse.user:type_name -> wisconsinauv.auth.v1.User
-	24, // 7: wisconsinauv.auth.v1.ListUserPasskeysResponse.passkeys:type_name -> wisconsinauv.auth.v1.Passkey
-	3,  // 8: wisconsinauv.auth.v1.UserService.ListUsers:input_type -> wisconsinauv.auth.v1.ListUsersRequest
-	5,  // 9: wisconsinauv.auth.v1.UserService.SetUserPassword:input_type -> wisconsinauv.auth.v1.SetUserPasswordRequest
-	7,  // 10: wisconsinauv.auth.v1.UserService.DeleteUser:input_type -> wisconsinauv.auth.v1.DeleteUserRequest
-	9,  // 11: wisconsinauv.auth.v1.UserService.SignOutUser:input_type -> wisconsinauv.auth.v1.SignOutUserRequest
-	11, // 12: wisconsinauv.auth.v1.UserService.MarkEmailVerified:input_type -> wisconsinauv.auth.v1.MarkEmailVerifiedRequest
-	13, // 13: wisconsinauv.auth.v1.UserService.DeactivateUser:input_type -> wisconsinauv.auth.v1.DeactivateUserRequest
-	15, // 14: wisconsinauv.auth.v1.UserService.ReactivateUser:input_type -> wisconsinauv.auth.v1.ReactivateUserRequest
-	17, // 15: wisconsinauv.auth.v1.UserService.SendPasswordReset:input_type -> wisconsinauv.auth.v1.SendPasswordResetRequest
-	19, // 16: wisconsinauv.auth.v1.UserService.ListUserPasskeys:input_type -> wisconsinauv.auth.v1.ListUserPasskeysRequest
-	21, // 17: wisconsinauv.auth.v1.UserService.RemoveUserPasskey:input_type -> wisconsinauv.auth.v1.RemoveUserPasskeyRequest
-	4,  // 18: wisconsinauv.auth.v1.UserService.ListUsers:output_type -> wisconsinauv.auth.v1.ListUsersResponse
-	6,  // 19: wisconsinauv.auth.v1.UserService.SetUserPassword:output_type -> wisconsinauv.auth.v1.SetUserPasswordResponse
-	8,  // 20: wisconsinauv.auth.v1.UserService.DeleteUser:output_type -> wisconsinauv.auth.v1.DeleteUserResponse
-	10, // 21: wisconsinauv.auth.v1.UserService.SignOutUser:output_type -> wisconsinauv.auth.v1.SignOutUserResponse
-	12, // 22: wisconsinauv.auth.v1.UserService.MarkEmailVerified:output_type -> wisconsinauv.auth.v1.MarkEmailVerifiedResponse
-	14, // 23: wisconsinauv.auth.v1.UserService.DeactivateUser:output_type -> wisconsinauv.auth.v1.DeactivateUserResponse
-	16, // 24: wisconsinauv.auth.v1.UserService.ReactivateUser:output_type -> wisconsinauv.auth.v1.ReactivateUserResponse
-	18, // 25: wisconsinauv.auth.v1.UserService.SendPasswordReset:output_type -> wisconsinauv.auth.v1.SendPasswordResetResponse
-	20, // 26: wisconsinauv.auth.v1.UserService.ListUserPasskeys:output_type -> wisconsinauv.auth.v1.ListUserPasskeysResponse
-	22, // 27: wisconsinauv.auth.v1.UserService.RemoveUserPasskey:output_type -> wisconsinauv.auth.v1.RemoveUserPasskeyResponse
-	18, // [18:28] is the sub-list for method output_type
-	8,  // [8:18] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	24, // 2: wisconsinauv.auth.v1.User.attributes:type_name -> wisconsinauv.auth.v1.AttributeValue
+	23, // 3: wisconsinauv.auth.v1.Profile.created_at:type_name -> google.protobuf.Timestamp
+	0,  // 4: wisconsinauv.auth.v1.ListUsersResponse.users:type_name -> wisconsinauv.auth.v1.User
+	0,  // 5: wisconsinauv.auth.v1.MarkEmailVerifiedResponse.user:type_name -> wisconsinauv.auth.v1.User
+	0,  // 6: wisconsinauv.auth.v1.DeactivateUserResponse.user:type_name -> wisconsinauv.auth.v1.User
+	0,  // 7: wisconsinauv.auth.v1.ReactivateUserResponse.user:type_name -> wisconsinauv.auth.v1.User
+	25, // 8: wisconsinauv.auth.v1.ListUserPasskeysResponse.passkeys:type_name -> wisconsinauv.auth.v1.Passkey
+	3,  // 9: wisconsinauv.auth.v1.UserService.ListUsers:input_type -> wisconsinauv.auth.v1.ListUsersRequest
+	5,  // 10: wisconsinauv.auth.v1.UserService.SetUserPassword:input_type -> wisconsinauv.auth.v1.SetUserPasswordRequest
+	7,  // 11: wisconsinauv.auth.v1.UserService.DeleteUser:input_type -> wisconsinauv.auth.v1.DeleteUserRequest
+	9,  // 12: wisconsinauv.auth.v1.UserService.SignOutUser:input_type -> wisconsinauv.auth.v1.SignOutUserRequest
+	11, // 13: wisconsinauv.auth.v1.UserService.MarkEmailVerified:input_type -> wisconsinauv.auth.v1.MarkEmailVerifiedRequest
+	13, // 14: wisconsinauv.auth.v1.UserService.DeactivateUser:input_type -> wisconsinauv.auth.v1.DeactivateUserRequest
+	15, // 15: wisconsinauv.auth.v1.UserService.ReactivateUser:input_type -> wisconsinauv.auth.v1.ReactivateUserRequest
+	17, // 16: wisconsinauv.auth.v1.UserService.SendPasswordReset:input_type -> wisconsinauv.auth.v1.SendPasswordResetRequest
+	19, // 17: wisconsinauv.auth.v1.UserService.ListUserPasskeys:input_type -> wisconsinauv.auth.v1.ListUserPasskeysRequest
+	21, // 18: wisconsinauv.auth.v1.UserService.RemoveUserPasskey:input_type -> wisconsinauv.auth.v1.RemoveUserPasskeyRequest
+	4,  // 19: wisconsinauv.auth.v1.UserService.ListUsers:output_type -> wisconsinauv.auth.v1.ListUsersResponse
+	6,  // 20: wisconsinauv.auth.v1.UserService.SetUserPassword:output_type -> wisconsinauv.auth.v1.SetUserPasswordResponse
+	8,  // 21: wisconsinauv.auth.v1.UserService.DeleteUser:output_type -> wisconsinauv.auth.v1.DeleteUserResponse
+	10, // 22: wisconsinauv.auth.v1.UserService.SignOutUser:output_type -> wisconsinauv.auth.v1.SignOutUserResponse
+	12, // 23: wisconsinauv.auth.v1.UserService.MarkEmailVerified:output_type -> wisconsinauv.auth.v1.MarkEmailVerifiedResponse
+	14, // 24: wisconsinauv.auth.v1.UserService.DeactivateUser:output_type -> wisconsinauv.auth.v1.DeactivateUserResponse
+	16, // 25: wisconsinauv.auth.v1.UserService.ReactivateUser:output_type -> wisconsinauv.auth.v1.ReactivateUserResponse
+	18, // 26: wisconsinauv.auth.v1.UserService.SendPasswordReset:output_type -> wisconsinauv.auth.v1.SendPasswordResetResponse
+	20, // 27: wisconsinauv.auth.v1.UserService.ListUserPasskeys:output_type -> wisconsinauv.auth.v1.ListUserPasskeysResponse
+	22, // 28: wisconsinauv.auth.v1.UserService.RemoveUserPasskey:output_type -> wisconsinauv.auth.v1.RemoveUserPasskeyResponse
+	19, // [19:29] is the sub-list for method output_type
+	9,  // [9:19] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_wisconsinauv_auth_v1_user_proto_init() }
@@ -1329,6 +1344,7 @@ func file_wisconsinauv_auth_v1_user_proto_init() {
 	if File_wisconsinauv_auth_v1_user_proto != nil {
 		return
 	}
+	file_wisconsinauv_auth_v1_attribute_proto_init()
 	file_wisconsinauv_auth_v1_passkey_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{

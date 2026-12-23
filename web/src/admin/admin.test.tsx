@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import App from '@/App'
 import { AccessService, AccessSource } from '@/gen/wisconsinauv/auth/v1/access_pb'
 import { AppService } from '@/gen/wisconsinauv/auth/v1/app_pb'
+import { AttributeService, FieldType } from '@/gen/wisconsinauv/auth/v1/attribute_pb'
 import { AuditService } from '@/gen/wisconsinauv/auth/v1/audit_pb'
 import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
 import { GroupService } from '@/gen/wisconsinauv/auth/v1/group_pb'
@@ -13,6 +14,7 @@ import { SigningKeyService, SigningKeyState } from '@/gen/wisconsinauv/auth/v1/s
 import { UserService } from '@/gen/wisconsinauv/auth/v1/user_pb'
 import { queryClient } from '@/lib/queryClient'
 import { router } from '@/router'
+import { toValues } from './attributes'
 
 vi.mock('@/lib/leave', () => ({ leaveTo: vi.fn() }))
 
@@ -35,6 +37,21 @@ const leadMembers = [
   })),
   { user: cooper, email: cooper.email },
 ]
+
+const gradYear = {
+  id: 'grad',
+  key: 'graduation_year',
+  label: 'Graduation year',
+  type: FieldType.NUMBER,
+  userCount: 1,
+}
+const subteam = {
+  id: 'subteam',
+  key: 'subteam',
+  label: 'Subteam',
+  type: FieldType.CHOICE,
+  choices: ['Hull', 'Software'],
+}
 
 const SECRET = 'the-client-secret'
 
@@ -62,6 +79,8 @@ function setup({
     replaceSigningKeys: vi.fn(),
     getGroup: vi.fn(),
     deleteGroup: vi.fn(),
+    createAttribute: vi.fn(),
+    setUserAttributes: vi.fn(),
   }
   const app = { ...krill, url: 'https://krill.test/' }
   const transport = createRouterTransport(({ service }) => {
@@ -73,7 +92,25 @@ function setup({
         emailCodesEnabled: true,
       }),
     })
-    service(UserService, { listUsers: () => ({ users: [{ ...cooper, admin: true }, giddey] }) })
+    service(UserService, {
+      listUsers: () => ({
+        users: [
+          { ...cooper, admin: true },
+          { ...giddey, attributes: [{ attributeId: 'grad', value: '2027' }] },
+        ],
+      }),
+    })
+    service(AttributeService, {
+      listAttributes: () => ({ attributes: [gradYear, subteam] }),
+      createAttribute: ({ key, type, choices, shared }) => {
+        calls.createAttribute({ key, type, choices, shared })
+        return {}
+      },
+      setUserAttributes: ({ userId, values }) => {
+        calls.setUserAttributes(userId, toValues(values))
+        return {}
+      },
+    })
     service(SessionService, { listSessions: () => ({}) })
     service(SigningKeyService, {
       listSigningKeys: () => ({ keys: [{ id: 'key-1', state: SigningKeyState.CURRENT }] }),
@@ -112,7 +149,7 @@ function setup({
       listInvites: () => ({}),
       listApprovedEmails: () => ({}),
       addApprovedEmails: (req) => {
-        calls.addApprovedEmails(req.emails)
+        calls.addApprovedEmails(req.emails, toValues(req.attributes))
         return { approvedEmails: req.emails.map((email) => ({ email })) }
       },
       createInvite: (req) => {
@@ -388,6 +425,56 @@ describe('admin', () => {
     expect(await person('Coby White')).toBeNull()
   })
 
+  it('suggests a key for a new attribute', async () => {
+    await router.navigate('/admin/attributes')
+    const { createAttribute } = setup()
+    fireEvent.click(await screen.findByRole('button', { name: 'New attribute' }))
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Name' }), {
+      target: { value: '2nd T-shirt size!' },
+    })
+    expect(screen.getByRole('textbox', { name: 'Key' })).toHaveValue('nd_t_shirt_size')
+    await choose('Type', 'Choice')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Choices' }), {
+      target: { value: 'Small\n\n Large ' },
+    })
+    click('button', 'Create attribute')
+    await waitFor(() =>
+      expect(createAttribute).toHaveBeenCalledWith({
+        key: 'nd_t_shirt_size',
+        type: FieldType.CHOICE,
+        choices: ['Small', 'Large'],
+        shared: false,
+      }),
+    )
+  })
+
+  it('changes and clears someone’s attributes', async () => {
+    await router.navigate('/admin/users/giddey')
+    const { setUserAttributes } = setup()
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit attributes' }))
+    const year = await screen.findByRole('spinbutton', { name: 'Graduation year' })
+    expect(year).toHaveValue(2027)
+    fireEvent.change(year, { target: { value: '' } })
+    await choose('Subteam', 'Hull')
+    click('button', 'Save')
+    await waitFor(() =>
+      expect(setUserAttributes).toHaveBeenCalledWith('giddey', { grad: '', subteam: 'Hull' }),
+    )
+  })
+
+  it('finds people by an attribute', async () => {
+    await router.navigate('/admin/users')
+    setup()
+    await screen.findByRole('columnheader', { name: 'Graduation year' })
+    // Nobody has a subteam, so it would only be an empty column.
+    expect(screen.queryByRole('columnheader', { name: 'Subteam' })).toBeNull()
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search users' }), {
+      target: { value: '2027' },
+    })
+    await waitFor(() => expect(screen.queryByRole('link', { name: /Cooper Flagg/ })).toBeNull())
+    expect(screen.getByRole('link', { name: /Josh Giddey/ })).toBeVisible()
+  })
+
   it('invites people into groups', async () => {
     await router.navigate('/admin/invites')
     const { createInvite } = setup()
@@ -412,9 +499,14 @@ describe('admin', () => {
     click('button', 'Edit giddey@wisc')
     expect(box).toHaveValue('giddey@wisc')
     fireEvent.change(box, { target: { value: 'giddey@wisc.edu' } })
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Graduation year' }), {
+      target: { value: '2027' },
+    })
     click('button', 'Approve 2 emails')
     await waitFor(() =>
-      expect(addApprovedEmails).toHaveBeenCalledWith(['flagg@wisc.edu', 'giddey@wisc.edu']),
+      expect(addApprovedEmails).toHaveBeenCalledWith(['flagg@wisc.edu', 'giddey@wisc.edu'], {
+        grad: '2027',
+      }),
     )
   })
 
@@ -428,7 +520,10 @@ describe('admin', () => {
     })
     click('button', 'Approve 300 emails')
     await waitFor(() =>
-      expect(addApprovedEmails.mock.calls).toEqual([[list.slice(0, 200)], [list.slice(200)]]),
+      expect(addApprovedEmails.mock.calls.map(([emails]) => emails)).toEqual([
+        list.slice(0, 200),
+        list.slice(200),
+      ]),
     )
   })
 

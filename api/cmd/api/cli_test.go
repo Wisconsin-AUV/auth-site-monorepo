@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/app"
@@ -52,12 +53,12 @@ func systemEntry(t *testing.T, pool *pgxpool.Pool, action string, u db.User) map
 }
 
 func TestParseCreate(t *testing.T) {
-	want := newUser{profile: auth.Profile{Name: "Victor Wembanyama", Username: "wemby", Email: "wemby@wisc.edu"}, admin: true}
+	want := newUser{profile: auth.Profile{Name: "Victor Wembanyama", Username: "wemby", Email: "wemby@wisc.edu"}, admin: true, attributes: []string{"graduation_year=2027", "motto=a=b"}}
 	for _, args := range [][]string{
-		{"Wemby@wisc.edu", "--name", "Victor Wembanyama", "--username", "wemby", "--admin"},
-		{"--name=Victor Wembanyama", "--admin", "wemby@wisc.edu", "--username=Wemby"},
+		{"Wemby@wisc.edu", "--name", "Victor Wembanyama", "--username", "wemby", "--admin", "--set", "graduation_year=2027", "--set", "motto=a=b"},
+		{"--name=Victor Wembanyama", "--set=graduation_year=2027", "--admin", "wemby@wisc.edu", "--username=Wemby", "--set=motto=a=b"},
 	} {
-		if got, err := parseCreate(args); err != nil || got != want {
+		if got, err := parseCreate(args); err != nil || !reflect.DeepEqual(got, want) {
 			t.Errorf("parseCreate(%q) = %+v, %v", args, got, err)
 		}
 	}
@@ -67,6 +68,7 @@ func TestParseCreate(t *testing.T) {
 		{"wemby@wisc.edu", "--username", "wemby"},
 		{"wemby@wisc.edu", "--name", "Wemby"},
 		{"wemby@wisc.edu", "--name", "Wemby", "--username", "wemby", "extra"},
+		{"wemby@wisc.edu", "--name", "Wemby", "--username", "wemby", "--set", "graduation_year"},
 		{"wemby@wisc.edu", "--name", "Wemby", "--username", "wemby", "--password", "Correct-Horse-9"},
 	} {
 		if got, err := parseCreate(args); err == nil {
@@ -80,11 +82,23 @@ func TestCreateUser(t *testing.T) {
 	q := db.New(pool)
 	name := "t" + strings.ReplaceAll(uuid.NewString(), "-", "")[:16]
 	n := newUser{profile: auth.Profile{Name: "Wemby", Username: name, Email: name + "@example.com"}, admin: true}
+	a, err := q.CreateAttribute(t.Context(), db.CreateAttributeParams{Key: name, Label: "Graduation year " + name, Type: "number", Choices: []string{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = q.DeleteAttribute(context.Background(), a.ID) })
 	const password = "Correct-Horse-9"
 
 	if _, err := createUser(t.Context(), pool, n, "weak"); err == nil {
 		t.Fatal("accepted a weak password")
 	}
+	for _, set := range []string{name + "=soon", "not_" + name + "=2027"} {
+		n.attributes = []string{set}
+		if _, err := createUser(t.Context(), pool, n, password); err == nil {
+			t.Fatalf("accepted --set %s", set)
+		}
+	}
+	n.attributes = []string{name + "=2027"}
 	u, err := createUser(t.Context(), pool, n, password)
 	if err != nil {
 		t.Fatal(err)
@@ -92,6 +106,9 @@ func TestCreateUser(t *testing.T) {
 	t.Cleanup(func() { _, _ = q.DeleteUser(context.Background(), u.ID) })
 	if admin, err := q.IsAdmin(t.Context(), u.ID); err != nil || !admin || !u.EmailVerifiedAt.Valid {
 		t.Errorf("user = %+v, admin = %v, %v, want a verified admin", u, admin, err)
+	}
+	if values, err := q.ListUserAttributes(t.Context(), pgtype.UUID{Bytes: u.ID, Valid: true}); err != nil || len(values) != 1 || string(values[0].Value) != "2027" {
+		t.Errorf("attributes = %v, %v", values, err)
 	}
 	hash, err := q.GetPasswordHash(t.Context(), u.ID)
 	if err != nil {

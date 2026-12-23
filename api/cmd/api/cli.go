@@ -16,6 +16,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/access"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/attribute"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/audit"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/config"
@@ -24,8 +25,9 @@ import (
 
 const usage = `usage:
   auth                                       start the server
-  auth user create <email> --name <name> --username <username> [--admin]
-                                             make an account, asking for its password
+  auth user create <email> --name <name> --username <username> [--admin] [--set <attribute>=<value>]
+                                             make an account, asking for its password; repeat --set
+                                             for more attributes, like --set graduation_year=2027
   auth user role <email or username> <role>  set a user's role here: user or admin
   auth app create <name> --redirect-uri <url> [--logout-uri <url>] [--backchannel-logout-uri <url>]
                          [--no-pkce] [--open] [--json]
@@ -90,6 +92,8 @@ func parseOne(fs *flag.FlagSet, args []string) (string, error) {
 type newUser struct {
 	profile auth.Profile
 	admin   bool
+	// attributes are written as key=value.
+	attributes []string
 }
 
 func (n newUser) role() string {
@@ -104,6 +108,14 @@ func parseCreate(args []string) (newUser, error) {
 	name := fs.String("name", "", "")
 	username := fs.String("username", "", "")
 	admin := fs.Bool("admin", false, "")
+	var attributes []string
+	fs.Func("set", "", func(v string) error {
+		if !strings.Contains(v, "=") {
+			return errors.New("write it as <attribute>=<value>")
+		}
+		attributes = append(attributes, v)
+		return nil
+	})
 	email, err := parseOne(fs, args)
 	if err != nil {
 		return newUser{}, err
@@ -112,7 +124,7 @@ func parseCreate(args []string) (newUser, error) {
 	if err != nil {
 		return newUser{}, err
 	}
-	return newUser{profile: p, admin: *admin}, nil
+	return newUser{profile: p, admin: *admin, attributes: attributes}, nil
 }
 
 func createCommand(ctx context.Context, args []string) error {
@@ -172,6 +184,15 @@ func readPassword() (string, error) {
 	return password, nil
 }
 
+// message drops the code from an error made for the web app.
+func message(err error) error {
+	var known *connect.Error
+	if errors.As(err, &known) {
+		return errors.New(known.Message())
+	}
+	return err
+}
+
 // createUser makes an account whatever the sign-up settings are. Its email
 // counts as verified, since whoever runs this controls the server.
 func createUser(ctx context.Context, pool *pgxpool.Pool, n newUser, password string) (db.User, error) {
@@ -193,9 +214,8 @@ func createUser(ctx context.Context, pool *pgxpool.Pool, n newUser, password str
 		Name: n.profile.Name, Username: n.profile.Username, Email: n.profile.Email,
 	})
 	if err != nil {
-		var dup *connect.Error
-		if errors.As(auth.DuplicateError(err), &dup) {
-			return db.User{}, errors.New(dup.Message())
+		if dup := auth.DuplicateError(err); dup != nil {
+			return db.User{}, message(dup)
 		}
 		return db.User{}, fmt.Errorf("create user: %w", err)
 	}
@@ -205,12 +225,24 @@ func createUser(ctx context.Context, pool *pgxpool.Pool, n newUser, password str
 	if u, err = q.MarkEmailVerified(ctx, db.MarkEmailVerifiedParams{ID: u.ID, Email: u.Email}); err != nil {
 		return db.User{}, fmt.Errorf("verify email: %w", err)
 	}
+	values, err := attribute.ParseKeys(ctx, q, n.attributes)
+	if err != nil {
+		return db.User{}, message(err)
+	}
+	set, err := attribute.Set(ctx, q, u.ID, values)
+	if err != nil {
+		return db.User{}, err
+	}
+	details := map[string]any{"email": u.Email, "admin": n.admin}
+	if len(set) > 0 {
+		details["attributes"] = set
+	}
 	err = audit.Record(ctx, q, audit.Entry{
 		Action:     audit.UserCreate,
 		TargetType: audit.TargetUser,
 		TargetID:   u.ID.String(),
 		TargetName: u.Name,
-		Details:    map[string]any{"email": u.Email, "admin": n.admin},
+		Details:    details,
 	})
 	if err != nil {
 		return db.User{}, err

@@ -39,6 +39,7 @@ import {
   TableRow,
 } from '@/components/ui/Table'
 import { Text } from '@/components/ui/Text'
+import type { Attribute } from '@/gen/wisconsinauv/auth/v1/attribute_pb'
 import { GroupService } from '@/gen/wisconsinauv/auth/v1/group_pb'
 import {
   InviteService,
@@ -52,6 +53,13 @@ import { useSession } from '@/lib/auth'
 import { flash } from '@/lib/flash'
 import { plural } from '@/lib/format'
 import { invalidateService } from '@/lib/queryClient'
+import {
+  AttributeFields,
+  fromValues,
+  GivenAttributes,
+  useAttributes,
+  type Values,
+} from './attributes'
 
 const tableClass = 'mt-6 [--gutter:--spacing(6)] lg:[--gutter:--spacing(10)]'
 
@@ -166,10 +174,24 @@ function CreatedInvites({
   )
 }
 
-function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+function NewInviteDialog({
+  open,
+  onClose,
+  attributes,
+}: {
+  open: boolean
+  onClose: () => void
+  attributes: Attribute[]
+}) {
   const canEmail = useSession().data?.emailCodesEnabled ?? false
   const groups = useQuery(GroupService.method.listGroups, {}, { enabled: open })
-  const blank = { groupIds: [] as string[], maxUses: 1, hours: 24 * 7, note: '' }
+  const blank = {
+    groupIds: [] as string[],
+    maxUses: 1,
+    hours: 24 * 7,
+    note: '',
+    attributes: {} as Values,
+  }
   const [form, setForm] = useState(blank)
   const emails = useEmailList(maxInvites)
   const [created, setCreated] = useState<CreateInviteResponse[]>([])
@@ -189,6 +211,7 @@ function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void
           maxUses: form.maxUses,
           expiresInHours: form.hours,
           note: form.note,
+          attributes: fromValues(form.attributes),
           email,
         })
         setCreated((c) => [...c, res])
@@ -261,6 +284,11 @@ function NewInviteDialog({ open, onClose }: { open: boolean; onClose: () => void
                 onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
               />
             </Field>
+            <AttributeFields
+              attributes={attributes}
+              values={form.attributes}
+              onChange={(values) => setForm((f) => ({ ...f, attributes: values }))}
+            />
             <EmailsField
               label="Email the link to"
               description={
@@ -353,7 +381,7 @@ function UsedBy({ people }: { people: Profile[] }) {
   )
 }
 
-function InviteRow({ invite }: { invite: Invite }) {
+function InviteRow({ invite, attributes }: { invite: Invite; attributes: Attribute[] }) {
   const revoke = useMutation(InviteService.method.revokeInvite, {
     onSuccess: () => invalidateService(InviteService),
     onError: (err) => flash.error('Could not revoke invite', err),
@@ -369,6 +397,7 @@ function InviteRow({ invite }: { invite: Invite }) {
         {invite.note && invite.email && (
           <div className="text-zinc-500 dark:text-zinc-400">{invite.email}</div>
         )}
+        <GivenAttributes attributes={attributes} values={invite.attributes} />
       </TableCell>
       <TableCell>
         <div className="flex max-w-64 flex-wrap gap-1.5">
@@ -412,7 +441,7 @@ function InviteRow({ invite }: { invite: Invite }) {
   )
 }
 
-function InvitesTable({ invites }: { invites: Invite[] }) {
+function InvitesTable({ invites, attributes }: { invites: Invite[]; attributes: Attribute[] }) {
   if (invites.length === 0) {
     return <Empty title="No active invites">Anyone with an invite link can make an account.</Empty>
   }
@@ -432,7 +461,7 @@ function InvitesTable({ invites }: { invites: Invite[] }) {
       </TableHead>
       <TableBody>
         {invites.map((i) => (
-          <InviteRow key={String(i.id)} invite={i} />
+          <InviteRow key={String(i.id)} invite={i} attributes={attributes} />
         ))}
       </TableBody>
     </Table>
@@ -442,14 +471,15 @@ function InvitesTable({ invites }: { invites: Invite[] }) {
 // The most the server takes in one request.
 const approvalBatch = 200
 
-function ApproveForm({ onClose }: { onClose: () => void }) {
+function ApproveForm({ onClose, attributes }: { onClose: () => void; attributes: Attribute[] }) {
+  const [values, setValues] = useState<Values>({})
   const emails = useEmailList()
   const addBatch = useMutation(InviteService.method.addApprovedEmails)
   const add = useAsyncMutation({
     mutationFn: async (list: string[]) => {
       for (let i = 0; i < list.length; i += approvalBatch) {
         const batch = list.slice(i, i + approvalBatch)
-        await addBatch.mutateAsync({ emails: batch })
+        await addBatch.mutateAsync({ emails: batch, attributes: fromValues(values) })
         // If a later batch fails, only what's left stays in the box.
         emails.remove(batch)
       }
@@ -479,6 +509,7 @@ function ApproveForm({ onClose }: { onClose: () => void }) {
             disabled={add.isPending}
             tall
           />
+          <AttributeFields attributes={attributes} values={values} onChange={setValues} />
           <FormError error={add.error} />
         </FieldGroup>
       </DialogBody>
@@ -494,7 +525,15 @@ function ApproveForm({ onClose }: { onClose: () => void }) {
   )
 }
 
-function ApprovedEmailsTable({ approved, search }: { approved: ApprovedEmail[]; search: string }) {
+function ApprovedEmailsTable({
+  approved,
+  search,
+  attributes,
+}: {
+  approved: ApprovedEmail[]
+  search: string
+  attributes: Attribute[]
+}) {
   const remove = useMutation(InviteService.method.removeApprovedEmail, {
     onSuccess: () => invalidateService(InviteService),
     onError: (err) => flash.error('Could not remove email', err),
@@ -531,7 +570,10 @@ function ApprovedEmailsTable({ approved, search }: { approved: ApprovedEmail[]; 
       <TableBody>
         {rows.map((a) => (
           <TableRow key={a.email}>
-            <TableCell className="font-medium text-zinc-950 dark:text-white">{a.email}</TableCell>
+            <TableCell className="font-medium text-zinc-950 dark:text-white">
+              {a.email}
+              <GivenAttributes attributes={attributes} values={a.attributes} />
+            </TableCell>
             <TableCell>
               {a.usedAt ? (
                 <span className="flex items-center gap-2">
@@ -578,6 +620,7 @@ export function InvitesPage() {
   // Both load up front so switching tabs doesn't flash a spinner.
   const links = useQuery(InviteService.method.listInvites, {})
   const emails = useQuery(InviteService.method.listApprovedEmails, {})
+  const attributes = useAttributes().data?.attributes ?? []
   const invites = links.data?.invites ?? []
   const active = invites.filter((i) => i.state === InviteState.ACTIVE)
   const approved = emails.data?.approvedEmails ?? []
@@ -630,7 +673,7 @@ export function InvitesPage() {
         ) : links.error ? (
           <QueryError title="Could not load invites" error={links.error} className="mt-6" />
         ) : (
-          <InvitesTable invites={showClosed ? invites : active} />
+          <InvitesTable invites={showClosed ? invites : active} attributes={attributes} />
         )
       ) : emails.isPending ? (
         <Loading />
@@ -639,14 +682,19 @@ export function InvitesPage() {
       ) : (
         <ApprovedEmailsTable
           approved={approved}
+          attributes={attributes}
           // The box is hidden for a short list, so its text can't filter one.
           search={approved.length > 10 ? search : ''}
         />
       )}
 
-      <NewInviteDialog open={adding === 'invite'} onClose={() => setAdding(null)} />
+      <NewInviteDialog
+        open={adding === 'invite'}
+        onClose={() => setAdding(null)}
+        attributes={attributes}
+      />
       <Dialog open={adding === 'emails'} onClose={() => setAdding(null)}>
-        <ApproveForm onClose={() => setAdding(null)} />
+        <ApproveForm onClose={() => setAdding(null)} attributes={attributes} />
       </Dialog>
     </PageContentBlock>
   )

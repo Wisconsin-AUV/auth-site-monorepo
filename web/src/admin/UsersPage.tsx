@@ -20,6 +20,7 @@ import {
 import { UserService, type User } from '@/gen/wisconsinauv/auth/v1/user_pb'
 import { useSession, useUser } from '@/lib/auth'
 import { formatRelative } from '@/lib/format'
+import { formatValue, toValues, useAttributes } from './attributes'
 import { UserActions } from './UserActions'
 
 export function UserBadges({ user, self }: { user: User; self: boolean }) {
@@ -41,12 +42,16 @@ export function UsersPage() {
   const [search, setSearch] = useState('')
   const query = useDeferredValue(search.trim().toLowerCase())
   const all = data?.users ?? []
+  const attributes = useAttributes().data?.attributes.filter((a) => a.userCount > 0) ?? []
   const users = all.filter(
     (u) =>
       !query ||
       u.name.toLowerCase().includes(query) ||
       u.username.includes(query) ||
-      u.email.includes(query),
+      u.email.includes(query) ||
+      attributes.some((a) =>
+        formatValue(a, toValues(u.attributes)[a.id]).toLowerCase().includes(query),
+      ),
   )
 
   return (
@@ -78,6 +83,9 @@ export function UsersPage() {
               <TableHeader>User</TableHeader>
               <TableHeader>Username</TableHeader>
               <TableHeader>Sign-in</TableHeader>
+              {attributes.map((a) => (
+                <TableHeader key={a.id}>{a.label}</TableHeader>
+              ))}
               <TableHeader className="text-right">Last sign-in</TableHeader>
               <TableHeader className="relative w-0">
                 <span className="sr-only">Actions</span>
@@ -87,6 +95,7 @@ export function UsersPage() {
           <TableBody>
             {users.map((u) => {
               const self = u.id === me?.id
+              const values = toValues(u.attributes)
               return (
                 <TableRow key={u.id}>
                   <TableCell>
@@ -105,6 +114,11 @@ export function UsersPage() {
                       {u.hasPasskey && <Badge>Passkey</Badge>}
                     </div>
                   </TableCell>
+                  {attributes.map((a) => (
+                    <TableCell key={a.id} className="max-w-64 truncate">
+                      {formatValue(a, values[a.id])}
+                    </TableCell>
+                  ))}
                   <TableCell className="text-right text-zinc-500 dark:text-zinc-400">
                     {u.lastLoginAt ? formatRelative(timestampDate(u.lastLoginAt)) : 'Never'}
                   </TableCell>

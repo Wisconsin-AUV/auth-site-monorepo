@@ -23,6 +23,13 @@ export function formatDate(date: Date): string {
   return fullDate.format(date)
 }
 
+const dayOnly = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' })
+
+// day is like 2027-05-10. It's the same day in every time zone.
+export function formatDay(day: string): string {
+  return dayOnly.format(new Date(day))
+}
+
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
 const steps: [Intl.RelativeTimeFormatUnit, number][] = [
   ['year', 365 * 24 * 3600],

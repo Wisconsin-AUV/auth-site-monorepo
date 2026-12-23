@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/field"
 )
 
 var (
@@ -72,8 +73,15 @@ func grantSignup(ctx context.Context, q *db.Queries, rules signupRules, token, e
 				}
 				groups, err := q.JoinInviteGroups(ctx, db.JoinInviteGroupsParams{InviteID: inv.ID, UserID: userID})
 				details["invite"] = inv.ID
+				if err != nil {
+					return err
+				}
 				if len(groups) > 0 {
 					details["groups"] = groups
+				}
+				values, err := q.CopyInviteAttributes(ctx, db.CopyInviteAttributesParams{InviteID: inv.ID, UserID: userID})
+				for _, v := range values {
+					noteAttribute(details, v.Label, v.Value)
 				}
 				return err
 			},
@@ -86,6 +94,13 @@ func grantSignup(ctx context.Context, q *db.Queries, rules signupRules, token, e
 			return grant{
 				redeem: func(ctx context.Context, q *db.Queries, userID uuid.UUID, details map[string]any) error {
 					details["approved email"] = true
+					values, err := q.CopyApprovedEmailAttributes(ctx, db.CopyApprovedEmailAttributesParams{Email: email, UserID: userID})
+					if err != nil {
+						return err
+					}
+					for _, v := range values {
+						noteAttribute(details, v.Label, v.Value)
+					}
 					return q.UseApprovedEmail(ctx, db.UseApprovedEmailParams{Email: email, UsedBy: pgtype.UUID{Bytes: userID, Valid: true}})
 				},
 			}, nil
@@ -102,6 +117,11 @@ func grantSignup(ctx context.Context, q *db.Queries, rules signupRules, token, e
 		return grant{}, errClosed
 	}
 	return grant{}, nil
+}
+
+func noteAttribute(details map[string]any, label string, value []byte) {
+	noted, _ := details["attributes"].([]string)
+	details["attributes"] = append(noted, label+": "+field.Format(value))
 }
 
 type errDomain struct{ domain string }

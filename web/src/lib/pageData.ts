@@ -4,6 +4,7 @@ import type { LoaderFunction } from 'react-router'
 import { AccessService } from '@/gen/wisconsinauv/auth/v1/access_pb'
 import { AdminService } from '@/gen/wisconsinauv/auth/v1/admin_pb'
 import { AppService } from '@/gen/wisconsinauv/auth/v1/app_pb'
+import { AttributeService } from '@/gen/wisconsinauv/auth/v1/attribute_pb'
 import { AuditService } from '@/gen/wisconsinauv/auth/v1/audit_pb'
 import { DatabaseService } from '@/gen/wisconsinauv/auth/v1/database_pb'
 import { GroupService } from '@/gen/wisconsinauv/auth/v1/group_pb'
@@ -50,14 +51,19 @@ export const pageData = {
     load(SessionService.method.listMySessions, {})
     load(PasskeyService.method.listMyPasskeys, {})
   }),
-  users: loader('admin', () => load(UserService.method.listUsers, {})),
+  users: loader('admin', () => {
+    load(UserService.method.listUsers, {})
+    load(AttributeService.method.listAttributes, {})
+  }),
   user: loader('admin', (id) => {
     load(UserService.method.listUsers, {})
+    load(AttributeService.method.listAttributes, {})
     load(AccessService.method.listUserAccess, { userId: id })
     load(SessionService.method.listSessions, { userId: id })
     load(UserService.method.listUserPasskeys, { userId: id })
     load(AuditService.method.listAuditLog, userActivity(id))
   }),
+  attributes: loader('admin', () => load(AttributeService.method.listAttributes, {})),
   groups: loader('admin', () => load(GroupService.method.listGroups, {})),
   group: loader('admin', (id) => load(GroupService.method.getGroup, { id })),
   apps: loader('admin', () => load(AppService.method.listApps, {})),
@@ -65,6 +71,7 @@ export const pageData = {
   invites: loader('admin', () => {
     load(InviteService.method.listInvites, {})
     load(InviteService.method.listApprovedEmails, {})
+    load(AttributeService.method.listAttributes, {})
   }),
   sessions: loader('admin', () => load(SessionService.method.listSessions, {})),
   audit: loader('admin', () => {

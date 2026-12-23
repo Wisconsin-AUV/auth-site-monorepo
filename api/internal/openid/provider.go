@@ -34,7 +34,7 @@ var (
 	responseModes = []string{string(oidc.ResponseModeQuery), string(oidc.ResponseModeFragment), string(oidc.ResponseModeFormPost)}
 	claims        = []string{
 		"iss", "sub", "aud", "azp", "exp", "iat", "auth_time", "amr", "nonce", "sid", "at_hash", "c_hash",
-		"name", "preferred_username", "email", "email_verified", "roles",
+		"name", "preferred_username", "email", "email_verified", "roles", "attributes",
 	}
 )
 
@@ -487,9 +487,12 @@ func (p *Provider) userinfo(w http.ResponseWriter, r *http.Request) {
 		refuse()
 		return
 	}
-	if err != nil {
+	fail := func(err error) {
 		slog.ErrorContext(r.Context(), "load userinfo", "err", err)
 		http.Error(w, "could not load the account", http.StatusInternalServerError)
+	}
+	if err != nil {
+		fail(err)
 		return
 	}
 	info := &oidc.UserInfo{Subject: row.User.ID.String()}
@@ -497,6 +500,16 @@ func (p *Provider) userinfo(w http.ResponseWriter, r *http.Request) {
 	if slices.Contains(row.Scopes, oidc.ScopeProfile) {
 		info.Name = row.User.Name
 		info.PreferredUsername = row.User.Username
+		attributes, err := p.q.ListSharedAttributes(r.Context(), row.User.ID)
+		if err != nil {
+			fail(err)
+			return
+		}
+		claim := make(map[string]json.RawMessage, len(attributes))
+		for _, a := range attributes {
+			claim[a.Key] = a.Value
+		}
+		info.AppendClaims("attributes", claim)
 	}
 	if slices.Contains(row.Scopes, oidc.ScopeEmail) {
 		info.Email = row.User.Email

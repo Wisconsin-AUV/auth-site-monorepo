@@ -6,11 +6,13 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1/authv1connect"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/access"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/attribute"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/audit"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
@@ -71,9 +73,18 @@ func (s *Service) ListUsers(ctx context.Context, _ *authv1.ListUsersRequest) (*a
 	if err != nil {
 		return nil, rpc.Internal(err, "list users")
 	}
+	values, err := s.q.ListUserAttributes(ctx, pgtype.UUID{})
+	if err != nil {
+		return nil, rpc.Internal(err, "list attributes")
+	}
+	attributes := map[uuid.UUID][]*authv1.AttributeValue{}
+	for _, v := range values {
+		attributes[v.UserID] = append(attributes[v.UserID], attribute.ValueProto(v.AttributeID, v.Value))
+	}
 	out := make([]*authv1.User, len(rows))
 	for i, r := range rows {
 		out[i] = auth.ListedToProto(r)
+		out[i].Attributes = attributes[r.User.ID]
 	}
 	return &authv1.ListUsersResponse{Users: out}, nil
 }

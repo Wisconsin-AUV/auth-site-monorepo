@@ -60,6 +60,11 @@ const adminRoute: RouteObject = {
       lazy: () => import('@/admin/UserDetailPage').then((m) => ({ Component: m.UserDetailPage })),
     },
     {
+      path: 'attributes',
+      loader: pageData.attributes,
+      lazy: () => import('@/admin/AttributesPage').then((m) => ({ Component: m.AttributesPage })),
+    },
+    {
       path: 'groups',
       loader: pageData.groups,
       lazy: () => import('@/admin/GroupsPage').then((m) => ({ Component: m.GroupsPage })),

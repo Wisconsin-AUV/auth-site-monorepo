@@ -3,6 +3,7 @@ syntax = "proto3";
 package wisconsinauv.auth.v1;
 
 import "google/protobuf/timestamp.proto";
+import "wisconsinauv/auth/v1/attribute.proto";
 import "wisconsinauv/auth/v1/user.proto";
 
 // InviteService manages invite links and pre-approved emails, which let
@@ -54,6 +55,8 @@ message Invite {
   InviteState state = 12;
   // Accounts that sign up with it join these.
   repeated Group groups = 13;
+  // And get these.
+  repeated AttributeValue attributes = 14;
 }
 
 message ListInvitesRequest {}
@@ -76,6 +79,8 @@ message CreateInviteRequest {
   string email = 5;
   // Groups that accounts signing up with it join.
   repeated string group_ids = 6;
+  // What they get for these attributes.
+  repeated AttributeValue attributes = 7;
 }
 
 message CreateInviteResponse {
@@ -99,6 +104,8 @@ message ApprovedEmail {
   // Unset until the email signs up, and after that account is deleted.
   Profile used_by = 4;
   google.protobuf.Timestamp used_at = 5;
+  // What the account that signs up with it gets.
+  repeated AttributeValue attributes = 6;
 }
 
 message ListApprovedEmailsRequest {}
@@ -109,6 +116,8 @@ message ListApprovedEmailsResponse {
 
 message AddApprovedEmailsRequest {
   repeated string emails = 1;
+  // Given to every one of them when they sign up.
+  repeated AttributeValue attributes = 2;
 }
 
 message AddApprovedEmailsResponse {

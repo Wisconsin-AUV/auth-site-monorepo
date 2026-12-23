@@ -22,6 +22,7 @@ import (
 	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1/authv1connect"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/access"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/attribute"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/audit"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
@@ -82,21 +83,47 @@ func timestamp(t pgtype.Timestamptz) *timestamppb.Timestamp {
 	return timestamppb.New(t.Time)
 }
 
-func toProto(i db.Invite, creator *authv1.Profile, uses []*authv1.InviteUse, groups []*authv1.Group) *authv1.Invite {
+// extras is what an invite's own row doesn't have.
+type extras struct {
+	uses       map[int64][]*authv1.InviteUse
+	groups     map[int64][]*authv1.Group
+	attributes map[int64][]*authv1.AttributeValue
+}
+
+func toProto(i db.Invite, creator *authv1.Profile, x extras) *authv1.Invite {
 	return &authv1.Invite{
-		Id:        i.ID,
-		MaxUses:   i.MaxUses,
-		Uses:      i.Uses,
-		Note:      i.Note,
-		Email:     i.Email,
-		ExpiresAt: timestamp(i.ExpiresAt),
-		RevokedAt: timestamp(i.RevokedAt),
-		CreatedAt: timestamp(i.CreatedAt),
-		CreatedBy: creator,
-		UsedBy:    uses,
-		Groups:    groups,
-		State:     state(i, time.Now()),
+		Id:         i.ID,
+		MaxUses:    i.MaxUses,
+		Uses:       i.Uses,
+		Note:       i.Note,
+		Email:      i.Email,
+		ExpiresAt:  timestamp(i.ExpiresAt),
+		RevokedAt:  timestamp(i.RevokedAt),
+		CreatedAt:  timestamp(i.CreatedAt),
+		CreatedBy:  creator,
+		UsedBy:     x.uses[i.ID],
+		Groups:     x.groups[i.ID],
+		Attributes: x.attributes[i.ID],
+		State:      state(i, time.Now()),
 	}
+}
+
+func listExtras(ctx context.Context, q *db.Queries, ids []int64) (x extras, err error) {
+	if x.uses, err = listUses(ctx, q, ids); err != nil {
+		return x, rpc.Internal(err, "list invite uses")
+	}
+	if x.groups, err = listGroups(ctx, q, ids); err != nil {
+		return x, rpc.Internal(err, "list invite groups")
+	}
+	rows, err := q.ListInviteAttributes(ctx, ids)
+	if err != nil {
+		return x, rpc.Internal(err, "list invite attributes")
+	}
+	x.attributes = map[int64][]*authv1.AttributeValue{}
+	for _, r := range rows {
+		x.attributes[r.InviteID] = append(x.attributes[r.InviteID], attribute.ValueProto(r.AttributeID, r.Value))
+	}
+	return x, nil
 }
 
 func listUses(ctx context.Context, q *db.Queries, ids []int64) (map[int64][]*authv1.InviteUse, error) {
@@ -135,18 +162,14 @@ func (s *Service) ListInvites(ctx context.Context, _ *authv1.ListInvitesRequest)
 	for i, r := range rows {
 		ids[i] = r.Invite.ID
 	}
-	uses, err := listUses(ctx, s.q, ids)
+	x, err := listExtras(ctx, s.q, ids)
 	if err != nil {
-		return nil, rpc.Internal(err, "list invite uses")
-	}
-	groups, err := listGroups(ctx, s.q, ids)
-	if err != nil {
-		return nil, rpc.Internal(err, "list invite groups")
+		return nil, err
 	}
 	out := make([]*authv1.Invite, len(rows))
 	for i, r := range rows {
 		creator := profile(r.Invite.CreatedBy, r.CreatorName, r.CreatorUsername, r.CreatorCreatedAt)
-		out[i] = toProto(r.Invite, creator, uses[r.Invite.ID], groups[r.Invite.ID])
+		out[i] = toProto(r.Invite, creator, x)
 	}
 	return &authv1.ListInvitesResponse{Invites: out}, nil
 }
@@ -199,7 +222,10 @@ func (s *Service) CreateInvite(ctx context.Context, req *authv1.CreateInviteRequ
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := s.q.WithTx(tx)
-	groups := make([]*authv1.Group, 0, len(groupIDs))
+	values, err := attribute.Parse(ctx, q, req.GetAttributes())
+	if err != nil {
+		return nil, err
+	}
 	groupNames := make([]string, 0, len(groupIDs))
 	var inv db.Invite
 	// The groups can make whoever uses the invite an admin.
@@ -219,7 +245,6 @@ func (s *Service) CreateInvite(ctx context.Context, req *authv1.CreateInviteRequ
 			if err != nil {
 				return rpc.DBError(err, "group")
 			}
-			groups = append(groups, &authv1.Group{Id: id.String(), Name: name})
 			groupNames = append(groupNames, name)
 		}
 		return nil
@@ -227,16 +252,32 @@ func (s *Service) CreateInvite(ctx context.Context, req *authv1.CreateInviteRequ
 	if err != nil {
 		return nil, err
 	}
-	slices.SortFunc(groups, func(a, b *authv1.Group) int { return strings.Compare(a.GetName(), b.GetName()) })
 	slices.Sort(groupNames)
+	var given []string
+	for _, v := range values {
+		if v.JSON == nil {
+			continue
+		}
+		if err := q.AddInviteAttribute(ctx, db.AddInviteAttributeParams{InviteID: inv.ID, AttributeID: v.Attribute.ID, Value: v.JSON}); err != nil {
+			return nil, rpc.Internal(err, "add attribute")
+		}
+		given = append(given, attribute.Describe(v))
+	}
 	details := map[string]any{"max_uses": inv.MaxUses, "expires_at": expires.UTC().Format(time.RFC3339)}
-	if len(groups) > 0 {
+	if len(groupNames) > 0 {
 		details["groups"] = groupNames
+	}
+	if len(given) > 0 {
+		details["attributes"] = given
 	}
 	if to != "" {
 		details["email"] = to
 	}
 	if err := record(ctx, q, audit.InviteCreate, inv, details); err != nil {
+		return nil, err
+	}
+	x, err := listExtras(ctx, q, []int64{inv.ID})
+	if err != nil {
 		return nil, err
 	}
 	// Sent before commit so a failed email leaves no invite behind.
@@ -260,7 +301,7 @@ func (s *Service) CreateInvite(ctx context.Context, req *authv1.CreateInviteRequ
 		return nil, rpc.Internal(err, "commit")
 	}
 	creator := auth.PublicProfile(sess.User.ID, sess.User.Name, sess.User.Username, sess.User.CreatedAt)
-	return &authv1.CreateInviteResponse{Invite: toProto(inv, creator, nil, groups), Url: url}, nil
+	return &authv1.CreateInviteResponse{Invite: toProto(inv, creator, x), Url: url}, nil
 }
 
 func inviteName(i db.Invite) string {
@@ -307,19 +348,15 @@ func (s *Service) RevokeInvite(ctx context.Context, req *authv1.RevokeInviteRequ
 			return nil, err
 		}
 	}
-	uses, err := listUses(ctx, q, []int64{inv.ID})
+	x, err := listExtras(ctx, q, []int64{inv.ID})
 	if err != nil {
-		return nil, rpc.Internal(err, "list invite uses")
-	}
-	groups, err := listGroups(ctx, q, []int64{inv.ID})
-	if err != nil {
-		return nil, rpc.Internal(err, "list invite groups")
+		return nil, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, rpc.Internal(err, "commit")
 	}
 	creator := profile(before.Invite.CreatedBy, before.CreatorName, before.CreatorUsername, before.CreatorCreatedAt)
-	return &authv1.RevokeInviteResponse{Invite: toProto(inv, creator, uses[inv.ID], groups[inv.ID])}, nil
+	return &authv1.RevokeInviteResponse{Invite: toProto(inv, creator, x)}, nil
 }
 
 func (s *Service) CheckInvite(ctx context.Context, req *authv1.CheckInviteRequest) (*authv1.CheckInviteResponse, error) {
@@ -340,25 +377,38 @@ func (s *Service) CheckInvite(ctx context.Context, req *authv1.CheckInviteReques
 	return &authv1.CheckInviteResponse{Valid: true, Email: inv.Email}, nil
 }
 
-func approvedProto(r db.ListApprovedEmailsRow) *authv1.ApprovedEmail {
-	a := r.ApprovedEmail
-	return &authv1.ApprovedEmail{
-		Email:     a.Email,
-		CreatedBy: profile(a.CreatedBy, r.CreatorName, r.CreatorUsername, r.CreatorCreatedAt),
-		CreatedAt: timestamp(a.CreatedAt),
-		UsedBy:    profile(a.UsedBy, r.UserName, r.UserUsername, r.UserCreatedAt),
-		UsedAt:    timestamp(a.UsedAt),
-	}
-}
-
-func (s *Service) ListApprovedEmails(ctx context.Context, _ *authv1.ListApprovedEmailsRequest) (*authv1.ListApprovedEmailsResponse, error) {
-	rows, err := s.q.ListApprovedEmails(ctx)
+func listApproved(ctx context.Context, q *db.Queries) ([]*authv1.ApprovedEmail, error) {
+	rows, err := q.ListApprovedEmails(ctx)
 	if err != nil {
 		return nil, rpc.Internal(err, "list approved emails")
 	}
+	values, err := q.ListApprovedEmailAttributes(ctx)
+	if err != nil {
+		return nil, rpc.Internal(err, "list attributes")
+	}
+	attributes := map[string][]*authv1.AttributeValue{}
+	for _, v := range values {
+		attributes[v.Email] = append(attributes[v.Email], attribute.ValueProto(v.AttributeID, v.Value))
+	}
 	out := make([]*authv1.ApprovedEmail, len(rows))
 	for i, r := range rows {
-		out[i] = approvedProto(r)
+		a := r.ApprovedEmail
+		out[i] = &authv1.ApprovedEmail{
+			Email:      a.Email,
+			CreatedBy:  profile(a.CreatedBy, r.CreatorName, r.CreatorUsername, r.CreatorCreatedAt),
+			CreatedAt:  timestamp(a.CreatedAt),
+			UsedBy:     profile(a.UsedBy, r.UserName, r.UserUsername, r.UserCreatedAt),
+			UsedAt:     timestamp(a.UsedAt),
+			Attributes: attributes[a.Email],
+		}
+	}
+	return out, nil
+}
+
+func (s *Service) ListApprovedEmails(ctx context.Context, _ *authv1.ListApprovedEmailsRequest) (*authv1.ListApprovedEmailsResponse, error) {
+	out, err := listApproved(ctx, s.q)
+	if err != nil {
+		return nil, err
 	}
 	return &authv1.ListApprovedEmailsResponse{ApprovedEmails: out}, nil
 }
@@ -390,6 +440,10 @@ func (s *Service) AddApprovedEmails(ctx context.Context, req *authv1.AddApproved
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	q := s.q.WithTx(tx)
+	values, err := attribute.Parse(ctx, q, req.GetAttributes())
+	if err != nil {
+		return nil, err
+	}
 	for _, e := range emails {
 		_, err := q.AddApprovedEmail(ctx, db.AddApprovedEmailParams{
 			Email:     e,
@@ -398,30 +452,44 @@ func (s *Service) AddApprovedEmails(ctx context.Context, req *authv1.AddApproved
 		if err != nil {
 			return nil, rpc.Internal(err, "approve email")
 		}
+		// It may have been approved before, with others.
+		if err := q.ClearApprovedEmailAttributes(ctx, e); err != nil {
+			return nil, rpc.Internal(err, "clear attributes")
+		}
+		var given []string
+		for _, v := range values {
+			if v.JSON == nil {
+				continue
+			}
+			if err := q.AddApprovedEmailAttribute(ctx, db.AddApprovedEmailAttributeParams{Email: e, AttributeID: v.Attribute.ID, Value: v.JSON}); err != nil {
+				return nil, rpc.Internal(err, "add attribute")
+			}
+			given = append(given, attribute.Describe(v))
+		}
+		var details map[string]any
+		if len(given) > 0 {
+			details = map[string]any{"attributes": given}
+		}
 		err = audit.Record(ctx, q, audit.Entry{
 			Action:     audit.ApprovedEmailAdd,
 			TargetType: audit.TargetApprovedEmail,
 			TargetID:   e,
 			TargetName: e,
+			Details:    details,
 		})
 		if err != nil {
 			return nil, rpc.Internal(err, "record audit entry")
 		}
 	}
-	rows, err := q.ListApprovedEmails(ctx)
+	approved, err := listApproved(ctx, q)
 	if err != nil {
-		return nil, rpc.Internal(err, "list approved emails")
+		return nil, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, rpc.Internal(err, "commit")
 	}
-	var out []*authv1.ApprovedEmail
-	for _, r := range rows {
-		if seen[r.ApprovedEmail.Email] {
-			out = append(out, approvedProto(r))
-		}
-	}
-	return &authv1.AddApprovedEmailsResponse{ApprovedEmails: out}, nil
+	added := slices.DeleteFunc(approved, func(a *authv1.ApprovedEmail) bool { return !seen[a.GetEmail()] })
+	return &authv1.AddApprovedEmailsResponse{ApprovedEmails: added}, nil
 }
 
 func (s *Service) RemoveApprovedEmail(ctx context.Context, req *authv1.RemoveApprovedEmailRequest) (*authv1.RemoveApprovedEmailResponse, error) {

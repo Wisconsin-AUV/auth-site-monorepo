@@ -29,6 +29,7 @@ import { userActivity } from '@/lib/pageData'
 import { passkeyName } from '@/lib/passkeys'
 import { invalidateService } from '@/lib/queryClient'
 import { useRevokeSession } from '@/lib/sessions'
+import { UserAttributes } from './UserAttributes'
 import { UserAccess } from './UserAccess'
 import { UserActions } from './UserActions'
 import { UserBadges } from './UsersPage'
@@ -203,6 +204,8 @@ export function UserDetailPage() {
               </>
             )}
           </DescriptionList>
+
+          <UserAttributes user={user} />
 
           <UserAccess key={user.id} user={user} />
 

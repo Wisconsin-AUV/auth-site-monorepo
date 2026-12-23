@@ -7,6 +7,7 @@ import {
   EnvelopeIcon,
   KeyIcon,
   Squares2X2Icon,
+  TagIcon,
   TicketIcon,
   UserGroupIcon,
   UsersIcon,
@@ -35,6 +36,7 @@ const sections = [
     items: [
       { label: 'Users', to: '/admin/users', icon: UsersIcon },
       { label: 'Invites', to: '/admin/invites', icon: TicketIcon },
+      { label: 'Attributes', to: '/admin/attributes', icon: TagIcon },
       { label: 'Sessions', to: '/admin/sessions', icon: ComputerDesktopIcon },
       { label: 'Audit log', to: '/admin/audit', icon: ClipboardDocumentListIcon },
     ],

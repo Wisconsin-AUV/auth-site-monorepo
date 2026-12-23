@@ -1074,6 +1074,42 @@ func TestAppGetsRoles(t *testing.T) {
 	a.wantRoles(a.mustRefresh(tok.RefreshToken), "labeler", "admin")
 }
 
+func TestAppGetsOnlySharedAttributes(t *testing.T) {
+	a := newServer(t).newApp(true)
+	name := "t" + strings.ReplaceAll(uuid.NewString(), "-", "")[:16]
+	for _, shared := range []bool{true, false} {
+		key := fmt.Sprintf("%s_%t", name, shared)
+		row, err := a.q.CreateAttribute(t.Context(), db.CreateAttributeParams{Key: key, Label: key, Type: "number", Choices: []string{}, Shared: shared})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = a.q.DeleteAttribute(context.Background(), row.ID) })
+		if err := a.q.SetUserAttribute(t.Context(), db.SetUserAttributeParams{UserID: a.user.ID, AttributeID: row.ID, Value: []byte("2027")}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(a testApp) map[string]any {
+		info, err := a.userInfo(a.tokens())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var claims struct {
+			Attributes map[string]any `json:"attributes"`
+		}
+		if err := info.Claims(&claims); err != nil {
+			t.Fatal(err)
+		}
+		return claims.Attributes
+	}
+	if got := read(a); len(got) != 1 || got[name+"_true"] != 2027.0 {
+		t.Errorf("attributes = %v", got)
+	}
+	a.Scopes = []string{oidc.ScopeOpenID}
+	if got := read(a); got != nil {
+		t.Errorf("attributes without the profile scope = %v", got)
+	}
+}
+
 func TestNoAccess(t *testing.T) {
 	a := newServer(t).newApp(true)
 	b := a.newBrowser()
