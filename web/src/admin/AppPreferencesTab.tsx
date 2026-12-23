@@ -32,8 +32,8 @@ export function AppPreferencesTab({ settings }: { settings: GetAppResponse }) {
     <section className="mt-10">
       <Subheading>Preferences</Subheading>
       <Text className="mt-1">
-        The app sends the settings it shares with other apps. People change them in any of those
-        apps, or on their account page. Every app also gets their theme.
+        The app sends the settings it shares with other apps. Once another app has one too, it’s
+        also on people’s account page. Every app gets their theme.
       </Text>
       {preferences.length === 0 ? (
         <p className="py-10 text-center text-sm/6 text-zinc-500 dark:text-zinc-400">

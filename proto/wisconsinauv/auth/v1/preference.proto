@@ -41,7 +41,7 @@ message MyPreference {
 message ListMyPreferencesRequest {}
 
 message ListMyPreferencesResponse {
-  // The theme comes first.
+  // The theme comes first. The others are in at least two of their apps.
   repeated MyPreference preferences = 1;
 }
 

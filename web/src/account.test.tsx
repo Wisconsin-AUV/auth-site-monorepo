@@ -59,18 +59,18 @@ async function setup({
           { preference: { key: 'theme', label: 'Theme', type: FieldType.CHOICE } },
           {
             preference: {
-              key: 'sounds',
-              label: 'Play sounds',
+              key: 'motion',
+              label: 'Reduce motion',
               type: FieldType.BOOLEAN,
               defaultValue: 'true',
             },
-            value: values.sounds,
+            value: values.motion,
             apps: [{ name: 'Krill' }, { name: 'Sim' }],
           },
           {
             preference: { key: 'rows', label: 'Rows per page', type: FieldType.NUMBER },
             value: values.rows,
-            apps: [{ name: 'Krill' }],
+            apps: [{ name: 'Krill' }, { name: 'Sim' }],
           },
         ],
       }),
@@ -203,12 +203,12 @@ describe('account page', () => {
 
   it('saves the preferences that apps share', async () => {
     const { setPreference } = await setup()
-    expect(await screen.findByText('Used by Krill and Sim')).toBeInTheDocument()
-    const sounds = screen.getByRole('switch', { name: 'Play sounds' })
-    expect(sounds).toBeChecked()
-    fireEvent.click(sounds)
-    await waitFor(() => expect(sounds).not.toBeChecked())
-    expect(setPreference).toHaveBeenLastCalledWith('sounds', 'false')
+    expect(await screen.findAllByText('Used by Krill and Sim')).toHaveLength(2)
+    const motion = screen.getByRole('switch', { name: 'Reduce motion' })
+    expect(motion).toBeChecked()
+    fireEvent.click(motion)
+    await waitFor(() => expect(motion).not.toBeChecked())
+    expect(setPreference).toHaveBeenLastCalledWith('motion', 'false')
 
     const rows = screen.getByRole('spinbutton', { name: 'Rows per page' })
     fireEvent.change(rows, { target: { value: '50' } })

@@ -33,7 +33,9 @@ type shared struct {
 	apps []db.App
 }
 
-// mine returns the theme, then the preferences of every app someone can use.
+// mine returns the theme, then the preferences that at least two of the apps
+// someone can use have in common. One that a single app sent isn't shared with
+// anything yet, so it's only in that app's own settings.
 func (s *Service) mine(ctx context.Context, userID uuid.UUID) ([]*shared, error) {
 	rows, err := s.q.ListUserAppPreferences(ctx, userID)
 	if err != nil {
@@ -58,7 +60,7 @@ func (s *Service) mine(ctx context.Context, userID uuid.UUID) ([]*shared, error)
 			}
 		}
 	}
-	return out, nil
+	return slices.DeleteFunc(out, func(p *shared) bool { return p.Key != Theme.Key && len(p.apps) < 2 }), nil
 }
 
 func (s *Service) ListMyPreferences(ctx context.Context, _ *authv1.ListMyPreferencesRequest) (*authv1.ListMyPreferencesResponse, error) {

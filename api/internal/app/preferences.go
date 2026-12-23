@@ -14,15 +14,15 @@ import (
 )
 
 // PreferencesHandler takes the list of preferences an app shares with the
-// others, which it sends when it starts. An empty list is fine: the app stopped
-// using them.
+// others, which it sends when it starts. Settings that only matter in one app
+// belong in its own database. An empty list is fine: the app stopped using them.
 func PreferencesHandler(pool *pgxpool.Pool) http.HandlerFunc {
 	return receive(pool, "preferences", func(body []byte) (change, error) {
 		var sent struct {
 			Preferences *[]preference.Preference `json:"preferences"`
 		}
 		if json.Unmarshal(body, &sent) != nil || sent.Preferences == nil {
-			return nil, errors.New(`the body must be JSON like {"preferences": [{"key": "sounds", "label": "Play sounds", "type": "boolean", "default": true}]}`)
+			return nil, errors.New(`the body must be JSON like {"preferences": [{"key": "reduce_motion", "label": "Reduce motion", "type": "boolean", "default": false}]}`)
 		}
 		list, err := preference.Clean(*sent.Preferences)
 		if err != nil {

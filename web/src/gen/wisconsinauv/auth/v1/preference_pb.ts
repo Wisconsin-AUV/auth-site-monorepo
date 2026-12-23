@@ -133,7 +133,7 @@ export const ListMyPreferencesRequestSchema: GenMessage<ListMyPreferencesRequest
  */
 export type ListMyPreferencesResponse = Message<"wisconsinauv.auth.v1.ListMyPreferencesResponse"> & {
   /**
-   * The theme comes first.
+   * The theme comes first. The others are in at least two of their apps.
    *
    * @generated from field: repeated wisconsinauv.auth.v1.MyPreference preferences = 1;
    */

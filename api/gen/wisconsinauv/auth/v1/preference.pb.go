@@ -254,7 +254,7 @@ func (*ListMyPreferencesRequest) Descriptor() ([]byte, []int) {
 
 type ListMyPreferencesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The theme comes first.
+	// The theme comes first. The others are in at least two of their apps.
 	Preferences   []*MyPreference `protobuf:"bytes,1,rep,name=preferences,proto3" json:"preferences,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

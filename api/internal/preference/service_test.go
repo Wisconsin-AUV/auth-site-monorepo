@@ -69,6 +69,9 @@ func TestMyPreferences(t *testing.T) {
 	newApp("b "+key, true, size)
 	hidden := Preference{Key: key + "_hidden", Label: "Hidden", Type: field.Boolean}
 	newApp("c "+key, false, hidden)
+	newApp("d "+key, false, hidden)
+	alone := Preference{Key: key + "_alone", Label: "Play sounds", Type: field.Boolean}
+	newApp("e "+key, true, alone)
 
 	mine := func(key string) *authv1.MyPreference {
 		t.Helper()
@@ -114,4 +117,11 @@ func TestMyPreferences(t *testing.T) {
 		t.Error("shows a preference of an app they can't use")
 	}
 	set(hidden.Key, "true", connect.CodeNotFound)
+	if mine(alone.Key) != nil {
+		t.Error("shows a preference that only one app has")
+	}
+	newApp("f "+key, true, alone)
+	if mine(alone.Key) == nil {
+		t.Error("doesn't show a preference once a second app has it")
+	}
 }
