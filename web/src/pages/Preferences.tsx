@@ -1,96 +1,185 @@
 import * as Headless from '@headlessui/react'
 import { useMutation, useQuery } from '@connectrpc/connect-query'
-import { ComputerDesktopIcon, MoonIcon, SunIcon } from '@heroicons/react/20/solid'
+import { CheckIcon } from '@heroicons/react/16/solid'
 import { clsx } from 'clsx'
-import { useState } from 'react'
-import { card, Row, Rows } from '@/components/Rows'
+import { useRef, useState } from 'react'
+import { AppIcon } from '@/components/AppIcon'
+import { Row, Rows } from '@/components/Rows'
+import { SegmentedChoice } from '@/components/SegmentedChoice'
 import { QueryError } from '@/components/ui/Callout'
 import { Input } from '@/components/ui/Input'
 import { Listbox, ListboxLabel, ListboxOption } from '@/components/ui/Listbox'
 import { Switch } from '@/components/ui/Switch'
+import type { AppSummary } from '@/gen/wisconsinauv/auth/v1/access_pb'
 import { FieldType } from '@/gen/wisconsinauv/auth/v1/attribute_pb'
-import { PreferenceService, type MyPreference } from '@/gen/wisconsinauv/auth/v1/preference_pb'
-import { refreshSession, useSession } from '@/lib/auth'
+import {
+  PreferenceService,
+  type MyPreference,
+  type Preference,
+} from '@/gen/wisconsinauv/auth/v1/preference_pb'
+import { refreshSession, setSessionTheme, useSession } from '@/lib/auth'
 import { flash } from '@/lib/flash'
 import { invalidateService } from '@/lib/queryClient'
-import { showTheme, type Theme } from '@/lib/theme'
+import { changeTheme, type Theme, useDeviceIsDark } from '@/lib/theme'
 
-const themes = [
-  { value: 'auto', label: 'Auto', icon: ComputerDesktopIcon },
-  { value: 'light', label: 'Light', icon: SunIcon },
-  { value: 'dark', label: 'Dark', icon: MoonIcon },
-] as const
+// There's no Save button here, so each row says when its change went through. A new submittedAt
+// starts the fade over.
+function Saved({ save }: { save: { isSuccess: boolean; submittedAt: number } }) {
+  return (
+    <output>
+      {save.isSuccess && (
+        <span
+          key={save.submittedAt}
+          className="animate-saved flex items-center gap-1 text-sm/6 font-normal text-emerald-700 sm:text-xs/6 dark:text-emerald-400"
+        >
+          <CheckIcon aria-hidden className="size-4" />
+          Saved
+        </span>
+      )}
+    </output>
+  )
+}
 
+const themes: { value: Theme; label: string; short?: string }[] = [
+  { value: 'auto', label: 'System preference', short: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+]
+
+// This page, made small.
 function Preview({ dark, className }: { dark?: boolean; className?: string }) {
+  const strong = dark ? 'bg-zinc-200' : 'bg-zinc-800'
+  const faint = dark ? 'bg-zinc-600' : 'bg-zinc-300'
+  const edge = dark ? 'ring-white/10' : 'ring-zinc-950/10'
   return (
     <span
       className={clsx(
         className,
-        'absolute inset-0 flex items-end pt-4 pl-4 sm:pt-5 sm:pl-6',
+        'absolute inset-0 flex flex-col px-1.5',
         dark ? 'bg-zinc-950' : 'bg-zinc-200',
       )}
     >
+      <span className="flex h-3.5 shrink-0 items-center justify-between px-0.5">
+        <span className={clsx('h-[3px] w-5 rounded-full', strong)} />
+        <span className="size-1.5 rounded-full bg-sky-400" />
+      </span>
       <span
         className={clsx(
-          'flex h-full w-full flex-col gap-1.5 rounded-tl-lg p-2.5 ring-1 sm:gap-2 sm:p-3',
-          dark ? 'bg-zinc-800 ring-white/10' : 'bg-white ring-zinc-950/10',
+          'flex flex-1 flex-col gap-1.5 rounded-t-[5px] px-3 pt-2.5 ring-1',
+          edge,
+          dark ? 'bg-zinc-900' : 'bg-white',
         )}
       >
-        <span className={clsx('h-1.5 w-1/2 rounded-full', dark ? 'bg-zinc-300' : 'bg-zinc-700')} />
-        <span className={clsx('h-1.5 w-4/5 rounded-full', dark ? 'bg-zinc-600' : 'bg-zinc-300')} />
-        <span className={clsx('h-1.5 w-2/3 rounded-full', dark ? 'bg-zinc-600' : 'bg-zinc-300')} />
+        <span className={clsx('h-1 w-2/5 rounded-full', strong)} />
+        <span className={clsx('flex flex-1 flex-col gap-2 rounded-t-[4px] p-2 ring-1', edge)}>
+          {['w-3/5', 'w-2/5'].map((width) => (
+            <span key={width} className="flex items-center justify-between">
+              <span className={clsx('h-[3px] rounded-full', width, faint)} />
+              <span className={clsx('h-1.5 w-3 rounded-full', faint)} />
+            </span>
+          ))}
+        </span>
       </span>
     </span>
   )
 }
 
-function ThemePicker() {
+function ThemePreference() {
   const saved = (useSession().data?.theme || 'auto') as Theme
+  const deviceIsDark = useDeviceIsDark()
+  const latest = useRef<string>(undefined)
   const save = useMutation(PreferenceService.method.setMyPreference, {
-    onSuccess: () => refreshSession(),
-    onError: (err) => {
-      showTheme(saved)
+    // One at a time, so that the last pick is the one that stays.
+    scope: { id: 'theme' },
+    // An earlier pick would undo the latest one.
+    onSuccess: (_, { value = '' }) => {
+      if (value === latest.current) setSessionTheme(value)
+    },
+    onError: (err, { value }) => {
+      if (value !== latest.current) return
+      changeTheme(saved)
       flash.error('Could not save the theme', err)
+      // One of the picks before it may have been saved.
+      void refreshSession()
     },
   })
-  const value = save.isPending ? (save.variables.value as Theme) : saved
+  const picked = save.isPending ? (save.variables.value as Theme) : saved
+  const detail = {
+    auto: `Same as your device, ${deviceIsDark ? 'dark' : 'light'} right now.`,
+    light: 'Always light.',
+    dark: 'Always dark.',
+  }
   return (
-    <Headless.RadioGroup
-      aria-label="Theme"
-      value={value}
-      onChange={(theme: Theme) => {
-        showTheme(theme)
-        save.mutate({ key: 'theme', value: theme })
-      }}
-      className={`${card} grid grid-cols-3 gap-3 p-4 sm:gap-5 sm:p-5`}
-    >
-      {themes.map(({ value, label, icon: Icon }) => (
-        <Headless.Radio
-          key={value}
-          value={value}
-          aria-label={label}
-          className="group cursor-default focus:outline-hidden"
+    <Row
+      stacked
+      title={
+        <>
+          Theme
+          <Saved save={save} />
+        </>
+      }
+      detail={detail[picked]}
+      action={
+        <Headless.RadioGroup
+          aria-label="Theme"
+          value={picked}
+          onChange={(theme: Theme) => {
+            latest.current = theme
+            changeTheme(theme)
+            save.mutate({ key: 'theme', value: theme })
+          }}
+          className="grid grid-cols-3 gap-3 max-sm:mt-1 sm:w-90 sm:shrink-0 sm:gap-4"
         >
-          <span
-            aria-hidden
-            className={clsx(
-              'relative block aspect-8/5 overflow-hidden rounded-lg ring-1 ring-zinc-950/10 dark:ring-white/15',
-              'outline-offset-2 outline-blue-500 group-data-checked:outline-2 group-data-focus:outline-3',
-              'group-data-hover:ring-zinc-950/25 dark:group-data-hover:ring-white/30',
-            )}
-          >
-            <Preview dark={value === 'dark'} />
-            {value === 'auto' && (
-              <Preview dark className="[clip-path:polygon(100%_0,100%_100%,0_100%)]" />
-            )}
+          {themes.map(({ value, label, short = label }) => (
+            <Headless.Radio
+              key={value}
+              value={value}
+              aria-label={label}
+              className="group cursor-default focus:outline-hidden"
+            >
+              <span
+                aria-hidden
+                className={clsx(
+                  'relative block aspect-8/5 overflow-hidden rounded-lg ring-1 ring-zinc-950/10 dark:ring-white/15',
+                  'group-data-hover:ring-zinc-950/30 dark:group-data-hover:ring-white/40',
+                  'transition-transform duration-150 ease-out group-active:scale-97 motion-reduce:transition-none',
+                  'outline-offset-2 outline-zinc-950 group-data-checked:outline-2 dark:outline-white',
+                  'group-data-focus:outline-2 group-data-focus:outline-blue-500 dark:group-data-focus:outline-blue-500',
+                )}
+              >
+                <Preview dark={value === 'dark'} />
+                {value === 'auto' && (
+                  <Preview dark className="[clip-path:polygon(60%_0,100%_0,100%_100%,40%_100%)]" />
+                )}
+              </span>
+              <span className="mt-2 block text-center text-sm/5 text-zinc-500 group-data-checked:font-medium group-data-checked:text-zinc-950 group-data-hover:text-zinc-950 sm:text-xs/5 dark:text-zinc-400 dark:group-data-checked:text-white dark:group-data-hover:text-white">
+                <span className="sm:hidden">{short}</span>
+                <span className="max-sm:hidden">{label}</span>
+              </span>
+            </Headless.Radio>
+          ))}
+        </Headless.RadioGroup>
+      }
+    />
+  )
+}
+
+function UsedBy({ apps }: { apps: AppSummary[] }) {
+  const names = new Intl.ListFormat(undefined, { type: 'conjunction' }).format(
+    apps.map((a) => a.name),
+  )
+  return (
+    <>
+      <span className="sr-only">Used by {names}</span>
+      <span aria-hidden className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5">
+        {apps.map((a) => (
+          <span key={a.id} className="flex min-w-0 items-center gap-1.5">
+            <AppIcon app={a} className="size-4 text-[0.625rem]" />
+            <span className="truncate">{a.name}</span>
           </span>
-          <span className="mt-2.5 flex items-center justify-center gap-1.5 text-sm/6 text-zinc-500 group-data-checked:font-medium group-data-checked:text-zinc-950 dark:text-zinc-400 dark:group-data-checked:text-white">
-            <Icon aria-hidden className="size-4 fill-current" />
-            {label}
-          </span>
-        </Headless.Radio>
-      ))}
-    </Headless.RadioGroup>
+        ))}
+      </span>
+    </>
   )
 }
 
@@ -99,75 +188,124 @@ const inputTypes: Partial<Record<FieldType, string>> = {
   [FieldType.DATE]: 'date',
 }
 
-// Saves when someone leaves it, since there's no form around it.
+// Saves on Enter or when someone leaves it. Emptying it goes back to the default.
 function TypedValue({
-  label,
-  type,
+  preference: p,
+  saved,
   value,
+  failed,
   onSave,
 }: {
-  label: string
-  type: FieldType
+  preference: Preference
+  saved: string
+  // What's being saved, or saved if nothing is.
   value: string
+  failed: boolean
   onSave: (value: string) => void
 }) {
-  const [text, setText] = useState(value)
+  const [text, setText] = useState(saved)
+  const [shown, setShown] = useState(saved)
+  if (saved !== shown) {
+    setShown(saved)
+    setText(saved)
+  }
+  const commit = () => {
+    const next = text.trim()
+    setText(next || p.defaultValue)
+    if ((next || p.defaultValue) !== value) onSave(next)
+  }
   return (
     <Input
-      aria-label={label}
-      type={inputTypes[type] ?? 'text'}
-      step={type === FieldType.NUMBER ? 'any' : undefined}
+      aria-label={p.label}
+      type={inputTypes[p.type] ?? 'text'}
+      step={p.type === FieldType.NUMBER ? 'any' : undefined}
       maxLength={500}
+      placeholder={p.defaultValue || 'Not set'}
+      invalid={failed && text !== saved}
       value={text}
       onChange={(e) => setText(e.target.value)}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') e.currentTarget.blur()
+        if (e.key === 'Enter') commit()
+        if (e.key === 'Escape') setText(saved)
       }}
-      onBlur={() => {
-        if (text.trim() !== value) onSave(text.trim())
-      }}
+      onBlur={commit}
     />
   )
 }
 
-function names(apps: MyPreference['apps']) {
-  return new Intl.ListFormat(undefined, { type: 'conjunction' }).format(apps.map((a) => a.name))
+// Whether the choices are few and short enough to sit side by side without being cut off.
+function fitsSideBySide({ choices }: Preference) {
+  const longest = Math.max(...choices.map((c) => c.label.length))
+  return choices.length <= 3 && choices.length * longest <= 24
 }
 
-function SharedPreference({ mine }: { mine: MyPreference }) {
-  const { preference: p, apps } = mine
+function ChoiceValue({
+  preference: p,
+  value,
+  onSave,
+}: {
+  preference: Preference
+  value: string
+  onSave: (value: string) => void
+}) {
+  if (fitsSideBySide(p)) {
+    return <SegmentedChoice label={p.label} choices={p.choices} value={value} onChange={onSave} />
+  }
+  return (
+    <Listbox
+      aria-label={p.label}
+      // It only shows the placeholder for null.
+      value={value || null}
+      onChange={(next) => next && onSave(next)}
+      placeholder="Not set"
+    >
+      {p.choices.map((c) => (
+        <ListboxOption key={c.value} value={c.value}>
+          <ListboxLabel>{c.label}</ListboxLabel>
+        </ListboxOption>
+      ))}
+    </Listbox>
+  )
+}
+
+function SharedPreference({ preference: p, mine }: { preference: Preference; mine: MyPreference }) {
   const save = useMutation(PreferenceService.method.setMyPreference, {
     onSuccess: () => invalidateService(PreferenceService),
-    onError: (err) => flash.error(`Could not save ${p?.label}`, err),
+    onError: (err) => flash.error(`Could not save ${p.label}`, err),
   })
-  if (!p) return null
   const saved = mine.value || p.defaultValue
-  const value = save.isPending ? (save.variables.value ?? '') : saved
+  const value = save.isPending ? save.variables.value || p.defaultValue : saved
   const set = (next: string) => save.mutate({ key: p.key, value: next })
+  const isSwitch = p.type === FieldType.BOOLEAN
   return (
     <Row
-      title={p.label}
-      detail={`Used by ${names(apps)}`}
+      stacked={!isSwitch}
+      title={
+        <>
+          {p.label}
+          <Saved save={save} />
+        </>
+      }
+      detail={<UsedBy apps={mine.apps} />}
       action={
-        p.type === FieldType.BOOLEAN ? (
+        isSwitch ? (
           <Switch
             aria-label={p.label}
             checked={value === 'true'}
             onChange={(on) => set(String(on))}
           />
         ) : (
-          <div className="w-40 shrink-0 sm:w-48">
+          <div className="sm:w-52 sm:shrink-0">
             {p.type === FieldType.CHOICE ? (
-              <Listbox aria-label={p.label} value={value} onChange={set} placeholder="Not set">
-                {p.choices.map((c) => (
-                  <ListboxOption key={c.value} value={c.value}>
-                    <ListboxLabel>{c.label}</ListboxLabel>
-                  </ListboxOption>
-                ))}
-              </Listbox>
+              <ChoiceValue preference={p} value={value} onSave={set} />
             ) : (
-              // A new value from the API starts it over.
-              <TypedValue key={saved} label={p.label} type={p.type} value={saved} onSave={set} />
+              <TypedValue
+                preference={p}
+                saved={saved}
+                value={value}
+                failed={save.isError}
+                onSave={set}
+              />
             )}
           </div>
         )
@@ -178,18 +316,23 @@ function SharedPreference({ mine }: { mine: MyPreference }) {
 
 export function Preferences() {
   const { data, error } = useQuery(PreferenceService.method.listMyPreferences, {})
-  const shared = data?.preferences.filter((p) => p.preference?.key !== 'theme') ?? []
   return (
     <div className="space-y-4">
-      <ThemePicker />
+      <Rows label="Preferences">
+        <ThemePreference />
+        {data?.preferences.map(
+          (mine) =>
+            mine.preference &&
+            mine.preference.key !== 'theme' && (
+              <SharedPreference
+                key={mine.preference.key}
+                preference={mine.preference}
+                mine={mine}
+              />
+            ),
+        )}
+      </Rows>
       {error && <QueryError title="Could not load your other preferences" error={error} />}
-      {shared.length > 0 && (
-        <Rows label="Preferences">
-          {shared.map((p) => (
-            <SharedPreference key={p.preference?.key} mine={p} />
-          ))}
-        </Rows>
-      )}
     </div>
   )
 }

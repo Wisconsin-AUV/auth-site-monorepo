@@ -1,3 +1,4 @@
+import { clsx } from 'clsx'
 import type React from 'react'
 
 export const card = 'rounded-xl ring-1 ring-zinc-950/10 dark:ring-white/10'
@@ -29,15 +30,23 @@ export function Row({
   detail,
   detailId,
   action,
+  stacked = false,
 }: {
   icon?: React.ReactNode
   title: React.ReactNode
   detail: React.ReactNode
   detailId?: string
   action?: React.ReactNode
+  // Puts the action under the text on a phone, for one that's too wide to go beside it.
+  stacked?: boolean
 }) {
   return (
-    <li className="flex items-center gap-4 py-4">
+    <li
+      className={clsx(
+        'flex gap-x-4 gap-y-3 py-4 sm:items-center',
+        stacked ? 'max-sm:flex-col' : 'items-center',
+      )}
+    >
       {icon && (
         <span
           aria-hidden

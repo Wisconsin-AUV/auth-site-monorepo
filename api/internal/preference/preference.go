@@ -47,7 +47,7 @@ var Theme = Preference{
 	Key:     "theme",
 	Label:   "Theme",
 	Type:    field.Choice,
-	Choices: []Choice{{"auto", "Auto"}, {"light", "Light"}, {"dark", "Dark"}},
+	Choices: []Choice{{"auto", "System preference"}, {"light", "Light"}, {"dark", "Dark"}},
 	Default: json.RawMessage(`"auto"`),
 }
 

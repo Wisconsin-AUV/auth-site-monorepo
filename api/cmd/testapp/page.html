@@ -27,7 +27,7 @@
   <p>Shared with your other apps.</p>
   {{$p := .Preferences}}
   <form method="post" action="/preferences">
-    <button name="theme" value="auto" aria-pressed="{{eq $p.Theme "auto"}}">Auto</button>
+    <button name="theme" value="auto" aria-pressed="{{eq $p.Theme "auto"}}">System preference</button>
     <button name="theme" value="light" aria-pressed="{{eq $p.Theme "light"}}">Light</button>
     <button name="theme" value="dark" aria-pressed="{{eq $p.Theme "dark"}}">Dark</button>
   </form>

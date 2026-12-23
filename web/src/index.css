@@ -45,6 +45,7 @@
   --animate-scan: scan 1.8s cubic-bezier(0.77, 0, 0.175, 1) infinite;
   --animate-orbit: orbit 1.2s linear infinite;
   --animate-caret-blink: caret-blink 1.1s step-end infinite;
+  --animate-saved: saved 2s ease-out forwards;
 
   @keyframes appear {
     from {
@@ -82,4 +83,25 @@
       opacity: 0;
     }
   }
+
+  @keyframes saved {
+    from,
+    to {
+      opacity: 0;
+    }
+    8%,
+    80% {
+      opacity: 1;
+    }
+  }
+}
+
+/* Only a change of theme uses these, to fade between the two. The page underneath can still be
+   clicked. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 150ms;
 }

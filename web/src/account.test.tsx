@@ -12,6 +12,10 @@ import { useUIStore } from '@/store/useUIStore'
 import App from './App'
 
 const giddey = { id: '2', name: 'Josh Giddey', username: 'giddey', email: 'giddey@wisc.edu' }
+const apps = [
+  { id: 'krill', name: 'Krill' },
+  { id: 'sim', name: 'Sim' },
+]
 const strong = 'Lakeshore-Heron-77'
 
 async function setup({
@@ -65,12 +69,44 @@ async function setup({
               defaultValue: 'true',
             },
             value: values.motion,
-            apps: [{ name: 'Krill' }, { name: 'Sim' }],
+            apps,
           },
           {
-            preference: { key: 'rows', label: 'Rows per page', type: FieldType.NUMBER },
+            preference: {
+              key: 'units',
+              label: 'Units',
+              type: FieldType.CHOICE,
+              choices: [
+                { value: 'metric', label: 'Metric' },
+                { value: 'imperial', label: 'Imperial' },
+              ],
+              defaultValue: 'metric',
+            },
+            value: values.units,
+            apps,
+          },
+          {
+            preference: {
+              key: 'zone',
+              label: 'Time zone',
+              type: FieldType.CHOICE,
+              choices: ['Eastern', 'Central', 'Mountain', 'Pacific'].map((label) => ({
+                value: label,
+                label,
+              })),
+            },
+            value: values.zone,
+            apps,
+          },
+          {
+            preference: {
+              key: 'rows',
+              label: 'Rows per page',
+              type: FieldType.NUMBER,
+              defaultValue: '25',
+            },
             value: values.rows,
-            apps: [{ name: 'Krill' }, { name: 'Sim' }],
+            apps,
           },
         ],
       }),
@@ -188,8 +224,10 @@ describe('account page', () => {
     expect(root.dataset.theme).toBe('dark')
     await waitFor(() => expect(setPreference).toHaveBeenCalledWith('theme', 'dark'))
     await waitFor(() => expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked())
-    fireEvent.click(screen.getByRole('radio', { name: 'Auto' }))
-    await waitFor(() => expect(screen.getByRole('radio', { name: 'Auto' })).toBeChecked())
+    fireEvent.click(screen.getByRole('radio', { name: 'System preference' }))
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'System preference' })).toBeChecked(),
+    )
     expect(root.dataset.theme).toBeUndefined()
 
     cleanup()
@@ -201,20 +239,78 @@ describe('account page', () => {
     expect(screen.getByRole('radio', { name: 'Light' })).toBeChecked()
   })
 
+  it('stays on the last theme when someone picks a few quickly', async () => {
+    const { setPreference } = await setup()
+    const root = document.documentElement
+    expect(screen.getByText('Same as your device, light right now.')).toBeInTheDocument()
+    const shown: (string | undefined)[] = []
+    const observer = new MutationObserver(() => shown.push(root.dataset.theme))
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Light' }))
+    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+    observer.disconnect()
+    expect(setPreference.mock.calls).toEqual([
+      ['theme', 'dark'],
+      ['theme', 'light'],
+    ])
+    expect(shown).not.toContain('dark')
+    expect(root.dataset.theme).toBe('light')
+    expect(screen.getByText('Always light.')).toBeInTheDocument()
+  })
+
   it('saves the preferences that apps share', async () => {
     const { setPreference } = await setup()
-    expect(await screen.findAllByText('Used by Krill and Sim')).toHaveLength(2)
+    expect(await screen.findAllByText('Used by Krill and Sim')).toHaveLength(4)
+    expect(screen.queryByText('Saved')).toBeNull()
     const motion = screen.getByRole('switch', { name: 'Reduce motion' })
     expect(motion).toBeChecked()
     fireEvent.click(motion)
-    await waitFor(() => expect(motion).not.toBeChecked())
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+    expect(motion).not.toBeChecked()
     expect(setPreference).toHaveBeenLastCalledWith('motion', 'false')
 
-    const rows = screen.getByRole('spinbutton', { name: 'Rows per page' })
-    fireEvent.change(rows, { target: { value: '50' } })
-    expect(setPreference).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('radio', { name: 'Metric' })).toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: 'Imperial' }))
+    await waitFor(() => expect(setPreference).toHaveBeenLastCalledWith('units', 'imperial'))
+    expect(screen.getByRole('radio', { name: 'Imperial' })).toBeChecked()
+
+    expect(screen.queryByRole('radio', { name: 'Central' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Time zone' })).toHaveTextContent('Not set')
+  })
+
+  it('saves a typed preference on Enter or when someone leaves it', async () => {
+    const { setPreference } = await setup()
+    const rows = await screen.findByRole('spinbutton', { name: 'Rows per page' })
+    fireEvent.change(rows, { target: { value: '10' } })
+    fireEvent.keyDown(rows, { key: 'Escape' })
+    expect(rows).toHaveValue(25)
     fireEvent.blur(rows)
-    await waitFor(() => expect(setPreference).toHaveBeenLastCalledWith('rows', '50'))
+    expect(setPreference).not.toHaveBeenCalled()
+
+    fireEvent.change(rows, { target: { value: '50' } })
+    fireEvent.keyDown(rows, { key: 'Enter' })
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+    fireEvent.blur(rows)
+    expect(setPreference.mock.calls).toEqual([['rows', '50']])
+
+    fireEvent.change(rows, { target: { value: '' } })
+    fireEvent.blur(rows)
+    expect(rows).toHaveValue(25)
+    await waitFor(() => expect(setPreference).toHaveBeenLastCalledWith('rows', ''))
+  })
+
+  it('keeps what someone typed when it wasn’t saved', async () => {
+    await setup({ preferencesFail: true })
+    const rows = await screen.findByRole('spinbutton', { name: 'Rows per page' })
+    fireEvent.change(rows, { target: { value: '50' } })
+    fireEvent.blur(rows)
+    expect(await screen.findByText('Could not save Rows per page')).toBeInTheDocument()
+    expect(rows).toHaveValue(50)
+    expect(rows).toBeInvalid()
+    fireEvent.keyDown(rows, { key: 'Escape' })
+    expect(rows).toHaveValue(25)
+    expect(rows).toBeValid()
   })
 
   it('offers emailed codes only when the server can send them', async () => {

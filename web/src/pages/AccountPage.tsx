@@ -582,7 +582,7 @@ export function AccountPage() {
       <Profile user={user} />
       <Section
         title="Preferences"
-        description="These follow you to every app that has them. Open pages change when you reload them."
+        description="Change these once and they change in all your apps. Reload any that are open."
       >
         <Preferences />
       </Section>
