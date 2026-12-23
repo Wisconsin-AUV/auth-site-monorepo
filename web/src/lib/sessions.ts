@@ -1,8 +1,8 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { useMutation } from '@connectrpc/connect-query'
+import { flash } from '@wisconsin-auv/ui/flash'
 import { SessionService, type Session } from '@/gen/wisconsinauv/auth/v1/session_pb'
 import { UserService } from '@/gen/wisconsinauv/auth/v1/user_pb'
-import { flash } from './flash'
 import { invalidateService } from './queryClient'
 
 // The API marks a session seen at most every five minutes.

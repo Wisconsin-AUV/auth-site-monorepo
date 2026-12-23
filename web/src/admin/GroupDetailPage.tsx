@@ -1,16 +1,12 @@
 import { useMutation, useQuery } from '@connectrpc/connect-query'
 import { PlusIcon } from '@heroicons/react/20/solid'
-import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
-import { BackLink } from '@/components/BackLink'
-import { When } from '@/components/When'
-import { Badge } from '@/components/ui/Badge'
-import { UserLink } from '@/components/UserLink'
-import { Button } from '@/components/ui/Button'
-import { QueryError } from '@/components/ui/Callout'
-import { Heading, Subheading } from '@/components/ui/Heading'
-import { PageSpinner } from '@/components/ui/LoadingSpinner'
-import PageContentBlock from '@/components/ui/PageContentBlock'
+import { BackLink } from '@wisconsin-auv/ui/BackLink'
+import { Badge } from '@wisconsin-auv/ui/Badge'
+import { Button } from '@wisconsin-auv/ui/Button'
+import { QueryError } from '@wisconsin-auv/ui/Callout'
+import { Heading, Subheading } from '@wisconsin-auv/ui/Heading'
+import { PageSpinner } from '@wisconsin-auv/ui/LoadingSpinner'
+import PageContentBlock from '@wisconsin-auv/ui/PageContentBlock'
 import {
   Table,
   TableBody,
@@ -18,7 +14,12 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/Table'
+} from '@wisconsin-auv/ui/Table'
+import { flash } from '@wisconsin-auv/ui/flash'
+import { useState } from 'react'
+import { useNavigate, useParams } from 'react-router'
+import { When } from '@/components/When'
+import { UserLink } from '@/components/UserLink'
 import { AppService } from '@/gen/wisconsinauv/auth/v1/app_pb'
 import {
   GroupService,
@@ -27,7 +28,6 @@ import {
   type GroupSummary,
 } from '@/gen/wisconsinauv/auth/v1/group_pb'
 import type { Group } from '@/gen/wisconsinauv/auth/v1/user_pb'
-import { flash } from '@/lib/flash'
 import { refreshAccess } from '@/lib/queryClient'
 import { AppLink, RoleName } from './Cells'
 import { AddMembers, DeleteGroup } from './GroupActions'

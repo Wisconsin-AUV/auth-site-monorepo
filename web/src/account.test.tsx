@@ -1,6 +1,7 @@
 import { timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useFlashStore } from '@wisconsin-auv/ui/flash'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
 import { FieldType } from '@/gen/wisconsinauv/auth/v1/attribute_pb'
@@ -8,7 +9,6 @@ import { PreferenceService } from '@/gen/wisconsinauv/auth/v1/preference_pb'
 import { SessionService } from '@/gen/wisconsinauv/auth/v1/session_pb'
 import { queryClient } from '@/lib/queryClient'
 import { router } from '@/router'
-import { useUIStore } from '@/store/useUIStore'
 import App from './App'
 
 const giddey = { id: '2', name: 'Josh Giddey', username: 'giddey', email: 'giddey@wisc.edu' }
@@ -140,7 +140,7 @@ describe('account page', () => {
   afterEach(async () => {
     cleanup()
     queryClient.clear()
-    useUIStore.setState({ flashes: [] })
+    useFlashStore.setState({ flashes: [] })
     await router.navigate('/')
   })
 

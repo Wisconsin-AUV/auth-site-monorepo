@@ -1,6 +1,6 @@
+import { Avatar } from '@wisconsin-auv/ui/Avatar'
 import { clsx } from 'clsx'
 import { Link } from 'react-router'
-import { Avatar } from '@/components/ui/Avatar'
 
 // UserLink is how the admin panel shows a person, so they can always be opened.
 // With an email it's two lines, for a row about them. fallback is for when

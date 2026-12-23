@@ -1,7 +1,7 @@
+import { FlashMessageRender } from '@wisconsin-auv/ui/FlashMessageRender'
+import ProgressBar from '@wisconsin-auv/ui/ProgressBar'
 import { LazyMotion } from 'motion/react'
 import { Outlet, ScrollRestoration } from 'react-router'
-import { FlashMessageRender } from '@/components/ui/FlashMessageRender'
-import ProgressBar from '@/components/ui/ProgressBar'
 import { useSessionTheme } from '@/lib/theme'
 
 // Nothing moves until someone does something, so the page shows before the animation code is here.

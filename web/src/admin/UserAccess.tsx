@@ -1,12 +1,11 @@
 import { useMutation, useQuery } from '@connectrpc/connect-query'
-import { useState } from 'react'
-import { CheckList } from '@/components/CheckList'
-import { BadgeButton } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
-import { FormError, QueryError } from '@/components/ui/Callout'
-import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog'
-import { Subheading } from '@/components/ui/Heading'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
+import { BadgeButton } from '@wisconsin-auv/ui/Badge'
+import { Button } from '@wisconsin-auv/ui/Button'
+import { FormError, QueryError } from '@wisconsin-auv/ui/Callout'
+import { CheckList } from '@wisconsin-auv/ui/CheckList'
+import { Dialog, DialogActions, DialogBody, DialogTitle } from '@wisconsin-auv/ui/Dialog'
+import { Subheading } from '@wisconsin-auv/ui/Heading'
+import LoadingSpinner from '@wisconsin-auv/ui/LoadingSpinner'
 import {
   Table,
   TableBody,
@@ -14,7 +13,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/Table'
+} from '@wisconsin-auv/ui/Table'
+import { useState } from 'react'
 import { AccessService } from '@/gen/wisconsinauv/auth/v1/access_pb'
 import { GroupService } from '@/gen/wisconsinauv/auth/v1/group_pb'
 import type { Group, User } from '@/gen/wisconsinauv/auth/v1/user_pb'

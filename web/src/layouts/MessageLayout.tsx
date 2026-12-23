@@ -1,7 +1,7 @@
+import { AuthLayout as Frame } from '@wisconsin-auv/ui/AuthLayout'
+import LoadingSpinner from '@wisconsin-auv/ui/LoadingSpinner'
 import { Credit } from '@/components/auth/Credit'
 import { SwapOutlet } from '@/components/auth/Swap'
-import { AuthLayout as Frame } from '@/components/ui/AuthLayout'
-import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import { useSession } from '@/lib/auth'
 
 // For pages the API sends people to, whether or not they're signed in.

@@ -1,5 +1,5 @@
+import { PageSpinner } from '@wisconsin-auv/ui/LoadingSpinner'
 import { useEffect } from 'react'
-import { PageSpinner } from '@/components/ui/LoadingSpinner'
 import { leaveTo } from '@/lib/leave'
 
 export function FullPageSpinner() {

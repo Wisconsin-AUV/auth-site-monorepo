@@ -3,6 +3,7 @@ import { timestampFromMs, timestampNow } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect'
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useFlashStore } from '@wisconsin-auv/ui/flash'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuditService } from '@/gen/wisconsinauv/auth/v1/audit_pb'
 import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
@@ -13,7 +14,6 @@ import { leaveTo } from '@/lib/leave'
 import { detectPasskeys, unlockFor } from '@/lib/passkeys'
 import { queryClient } from '@/lib/queryClient'
 import { router } from '@/router'
-import { useUIStore } from '@/store/useUIStore'
 import App from './App'
 
 vi.mock('@/lib/leave', () => ({ leaveTo: vi.fn() }))
@@ -144,7 +144,7 @@ afterEach(async () => {
   vi.unstubAllGlobals()
   vi.clearAllMocks()
   queryClient.clear()
-  useUIStore.setState({ flashes: [] })
+  useFlashStore.setState({ flashes: [] })
   localStorage.clear()
   document.cookie = 'auth_passkey_offered=; path=/; max-age=0'
   await router.navigate('/')

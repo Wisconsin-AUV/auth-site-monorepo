@@ -11,9 +11,33 @@ gen:
 
 # install dependencies for every project
 setup:
+    @cd web && npm view @wisconsin-auv/ui version >/dev/null 2>&1 || {{just_executable()}} ui-login
     cd web && pnpm install
     cd emails && pnpm install
     cd api && go mod download
+
+# save the GitHub token that installs our private UI kit, from GITHUB_PACKAGES_TOKEN or by asking for it
+ui-login:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    token=${GITHUB_PACKAGES_TOKEN:-}
+    if [ -z "$token" ]; then
+        echo "Our UI kit is private, so installing it needs a GitHub token. Make one with only read:packages:"
+        echo "  https://github.com/settings/tokens/new?scopes=read:packages&description=Wisconsin+AUV+UI"
+        read -rsp "Paste it here, or press Enter to use the gh CLI's: " token
+        echo
+    fi
+    if [ -z "$token" ]; then
+        gh auth refresh -h github.com -s read:packages
+        token=$(gh auth token)
+    fi
+    cd web
+    if ! npm view @wisconsin-auv/ui version "--//npm.pkg.github.com/:_authToken=$token" >/dev/null; then
+        echo "That token can't read @wisconsin-auv/ui. Check that it has read:packages and that you can open https://github.com/Wisconsin-AUV/ui" >&2
+        exit 1
+    fi
+    npm config set --location=user "//npm.pkg.github.com/:_authToken=$token"
+    echo "Saved to ~/.npmrc"
 
 # start Postgres, then run api and web on the host
 dev:
@@ -70,4 +94,4 @@ test:
 
 # build the api image, which bundles the web app
 build version="dev":
-    docker build --pull -f deploy/api.Dockerfile --build-arg VERSION=$(git describe --tags --always --dirty) -t auth-api:{{version}} .
+    docker build --pull --secret id=npmrc,src="$HOME/.npmrc" -f deploy/api.Dockerfile --build-arg VERSION=$(git describe --tags --always --dirty) -t auth-api:{{version}} .

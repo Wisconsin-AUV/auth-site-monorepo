@@ -1,8 +1,8 @@
-import { AuthLayout as Frame } from '@/components/ui/AuthLayout'
-import { Button } from '@/components/ui/Button'
-import { Heading } from '@/components/ui/Heading'
-import PageContentBlock from '@/components/ui/PageContentBlock'
-import { Text } from '@/components/ui/Text'
+import { AuthLayout as Frame } from '@wisconsin-auv/ui/AuthLayout'
+import { Button } from '@wisconsin-auv/ui/Button'
+import { Heading } from '@wisconsin-auv/ui/Heading'
+import PageContentBlock from '@wisconsin-auv/ui/PageContentBlock'
+import { Text } from '@wisconsin-auv/ui/Text'
 
 // Mostly for tabs left open during a deploy, which ask for code the server no longer has.
 export function RouteError() {

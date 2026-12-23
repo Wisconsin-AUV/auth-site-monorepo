@@ -5,8 +5,8 @@ import {
   FingerPrintIcon,
   KeyIcon,
 } from '@heroicons/react/24/outline'
+import { Avatar } from '@wisconsin-auv/ui/Avatar'
 import { clsx } from 'clsx'
-import { Avatar } from '@/components/ui/Avatar'
 
 export type Mark = 'fingerprint' | 'face' | 'key' | 'phone'
 export type SetupState = 'ready' | 'waiting' | 'saving' | 'done'

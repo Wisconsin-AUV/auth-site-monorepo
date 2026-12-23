@@ -1,18 +1,18 @@
 import { ConnectError } from '@connectrpc/connect'
 import { useMutation, useQuery } from '@connectrpc/connect-query'
 import { CheckCircleIcon, XMarkIcon } from '@heroicons/react/16/solid'
+import { Button } from '@wisconsin-auv/ui/Button'
+import { Callout } from '@wisconsin-auv/ui/Callout'
+import { Code } from '@wisconsin-auv/ui/Text'
+import { flash } from '@wisconsin-auv/ui/flash'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { Button } from '@/components/ui/Button'
-import { Callout } from '@/components/ui/Callout'
-import { Code } from '@/components/ui/Text'
 import {
   type GetSlackTestResultResponse,
   GetSlackTestResultResponseSchema,
   SettingsCheckService,
   SlackProblem,
 } from '@/gen/wisconsinauv/auth/v1/settings_check_pb'
-import { flash } from '@/lib/flash'
 
 type Result = Pick<GetSlackTestResultResponse, 'problem' | 'detail' | 'redirectUrl'> &
   Partial<Pick<GetSlackTestResultResponse, 'teamId' | 'teamName' | 'expectedTeamId' | 'userName'>>

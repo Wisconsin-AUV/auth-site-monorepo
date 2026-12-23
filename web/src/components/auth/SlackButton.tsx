@@ -1,5 +1,5 @@
+import { Button } from '@wisconsin-auv/ui/Button'
 import { useSearchParams } from 'react-router'
-import { Button } from '@/components/ui/Button'
 import { appWaiting } from '@/lib/auth'
 import { LastUsedBadge } from './LastUsedBadge'
 

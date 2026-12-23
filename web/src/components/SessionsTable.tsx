@@ -1,8 +1,6 @@
 import { ComputerDesktopIcon, DevicePhoneMobileIcon } from '@heroicons/react/20/solid'
-import { UserLink } from '@/components/UserLink'
-import { When } from '@/components/When'
-import { Badge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
+import { Badge } from '@wisconsin-auv/ui/Badge'
+import { Button } from '@wisconsin-auv/ui/Button'
 import {
   Table,
   TableBody,
@@ -10,7 +8,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/Table'
+} from '@wisconsin-auv/ui/Table'
+import { UserLink } from '@/components/UserLink'
+import { When } from '@/components/When'
 import type { Session } from '@/gen/wisconsinauv/auth/v1/session_pb'
 import { isActive } from '@/lib/sessions'
 

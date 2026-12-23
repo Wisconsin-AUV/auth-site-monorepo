@@ -5,12 +5,11 @@ import {
   PlusIcon,
   TrashIcon,
 } from '@heroicons/react/20/solid'
-import { useState } from 'react'
-import { ConfirmAlert } from '@/components/ConfirmAlert'
-import { Badge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
-import { FormError, QueryError } from '@/components/ui/Callout'
-import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog'
+import { Badge } from '@wisconsin-auv/ui/Badge'
+import { Button } from '@wisconsin-auv/ui/Button'
+import { FormError, QueryError } from '@wisconsin-auv/ui/Callout'
+import { ConfirmAlert } from '@wisconsin-auv/ui/ConfirmAlert'
+import { Dialog, DialogActions, DialogBody, DialogTitle } from '@wisconsin-auv/ui/Dialog'
 import {
   Dropdown,
   DropdownButton,
@@ -18,14 +17,14 @@ import {
   DropdownItem,
   DropdownLabel,
   DropdownMenu,
-} from '@/components/ui/Dropdown'
-import { Description, Field, FieldGroup, Label } from '@/components/ui/Fieldset'
-import { Heading } from '@/components/ui/Heading'
-import { Input } from '@/components/ui/Input'
-import { Listbox, ListboxLabel, ListboxOption } from '@/components/ui/Listbox'
-import { PageSpinner } from '@/components/ui/LoadingSpinner'
-import PageContentBlock from '@/components/ui/PageContentBlock'
-import { Switch } from '@/components/ui/Switch'
+} from '@wisconsin-auv/ui/Dropdown'
+import { Description, Field, FieldGroup, Label } from '@wisconsin-auv/ui/Fieldset'
+import { Heading } from '@wisconsin-auv/ui/Heading'
+import { Input } from '@wisconsin-auv/ui/Input'
+import { Listbox, ListboxLabel, ListboxOption } from '@wisconsin-auv/ui/Listbox'
+import { PageSpinner } from '@wisconsin-auv/ui/LoadingSpinner'
+import PageContentBlock from '@wisconsin-auv/ui/PageContentBlock'
+import { Switch } from '@wisconsin-auv/ui/Switch'
 import {
   Table,
   TableBody,
@@ -33,15 +32,16 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/Table'
-import { Code, Text } from '@/components/ui/Text'
-import { Textarea } from '@/components/ui/Textarea'
+} from '@wisconsin-auv/ui/Table'
+import { Code, Text } from '@wisconsin-auv/ui/Text'
+import { Textarea } from '@wisconsin-auv/ui/Textarea'
+import { flash } from '@wisconsin-auv/ui/flash'
+import { useState } from 'react'
 import {
   AttributeService,
   FieldType,
   type Attribute,
 } from '@/gen/wisconsinauv/auth/v1/attribute_pb'
-import { flash } from '@/lib/flash'
 import { formatNumber, plural } from '@/lib/format'
 import { refreshAttributes, typeLabels, useAttributes } from './attributes'
 

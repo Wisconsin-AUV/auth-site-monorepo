@@ -1,5 +1,5 @@
-import { TouchTarget } from '@/components/ui/Button'
-import { TextLink } from '@/components/ui/Text'
+import { TouchTarget } from '@wisconsin-auv/ui/Button'
+import { TextLink } from '@wisconsin-auv/ui/Text'
 
 // A link that's easy to tap on a phone.
 export function BigLink({

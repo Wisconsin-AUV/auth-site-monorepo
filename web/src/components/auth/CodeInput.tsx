@@ -1,7 +1,7 @@
 import * as Headless from '@headlessui/react'
+import { useShake } from '@wisconsin-auv/ui/useShake'
 import { clsx } from 'clsx'
 import { Fragment, useEffect, useState } from 'react'
-import { useShake } from '@/components/useShake'
 
 export const CODE_LENGTH = 8
 

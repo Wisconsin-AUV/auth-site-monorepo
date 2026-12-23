@@ -1,18 +1,18 @@
 import { useMutation } from '@connectrpc/connect-query'
-import { useRef, useState } from 'react'
-import { useLocation } from 'react-router'
-import { PasswordInput } from '@/components/PasswordInput'
-import { Button } from '@/components/ui/Button'
-import { FormError } from '@/components/ui/Callout'
+import { Button } from '@wisconsin-auv/ui/Button'
+import { FormError } from '@wisconsin-auv/ui/Callout'
 import {
   Dialog,
   DialogActions,
   DialogBody,
   DialogDescription,
   DialogTitle,
-} from '@/components/ui/Dialog'
-import { Field, LabelRow } from '@/components/ui/Fieldset'
-import { TextLink } from '@/components/ui/Text'
+} from '@wisconsin-auv/ui/Dialog'
+import { Field, LabelRow } from '@wisconsin-auv/ui/Fieldset'
+import { TextLink } from '@wisconsin-auv/ui/Text'
+import { useRef, useState } from 'react'
+import { useLocation } from 'react-router'
+import { PasswordInput } from '@/components/PasswordInput'
 import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
 import { useUser } from '@/lib/auth'
 import { useConfirm } from '@/lib/confirm'

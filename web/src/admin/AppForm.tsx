@@ -1,7 +1,7 @@
-import { CopyField } from '@/components/CopyButton'
-import { Description, Field, FieldGroup, Label } from '@/components/ui/Fieldset'
-import { Input } from '@/components/ui/Input'
-import { Textarea } from '@/components/ui/Textarea'
+import { CopyField } from '@wisconsin-auv/ui/CopyButton'
+import { Description, Field, FieldGroup, Label } from '@wisconsin-auv/ui/Fieldset'
+import { Input } from '@wisconsin-auv/ui/Input'
+import { Textarea } from '@wisconsin-auv/ui/Textarea'
 import type { AppFields } from '@/lib/app'
 
 export function AppFormFields({

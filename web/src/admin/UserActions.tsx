@@ -9,12 +9,10 @@ import {
   ArrowUturnLeftIcon,
   TrashIcon,
 } from '@heroicons/react/20/solid'
-import { useCallback, useEffect, useState } from 'react'
-import { ConfirmAlert } from '@/components/ConfirmAlert'
-import { PasswordInput } from '@/components/PasswordInput'
-import { Button } from '@/components/ui/Button'
-import { FormError } from '@/components/ui/Callout'
-import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog'
+import { Button } from '@wisconsin-auv/ui/Button'
+import { FormError } from '@wisconsin-auv/ui/Callout'
+import { ConfirmAlert } from '@wisconsin-auv/ui/ConfirmAlert'
+import { Dialog, DialogActions, DialogBody, DialogTitle } from '@wisconsin-auv/ui/Dialog'
 import {
   Dropdown,
   DropdownButton,
@@ -22,12 +20,14 @@ import {
   DropdownItem,
   DropdownLabel,
   DropdownMenu,
-} from '@/components/ui/Dropdown'
-import { Description, Field, Label } from '@/components/ui/Fieldset'
+} from '@wisconsin-auv/ui/Dropdown'
+import { Description, Field, Label } from '@wisconsin-auv/ui/Fieldset'
+import { flash } from '@wisconsin-auv/ui/flash'
+import { useCallback, useEffect, useState } from 'react'
+import { PasswordInput } from '@/components/PasswordInput'
 import { SessionService } from '@/gen/wisconsinauv/auth/v1/session_pb'
 import { UserService, type User } from '@/gen/wisconsinauv/auth/v1/user_pb'
 import { useSession } from '@/lib/auth'
-import { flash } from '@/lib/flash'
 import { plural } from '@/lib/format'
 import { usePasswordCheck } from '@/lib/password'
 import { invalidateService, refreshAccess } from '@/lib/queryClient'

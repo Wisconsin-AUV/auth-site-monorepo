@@ -1,19 +1,18 @@
 import { useMutation, useQuery } from '@connectrpc/connect-query'
 import { PlusIcon } from '@heroicons/react/20/solid'
-import { useState } from 'react'
-import { Button } from '@/components/ui/Button'
-import { FormError, QueryError } from '@/components/ui/Callout'
+import { Button } from '@wisconsin-auv/ui/Button'
+import { FormError, QueryError } from '@wisconsin-auv/ui/Callout'
 import {
   Dialog,
   DialogActions,
   DialogBody,
   DialogDescription,
   DialogTitle,
-} from '@/components/ui/Dialog'
-import { FieldGroup } from '@/components/ui/Fieldset'
-import { Heading } from '@/components/ui/Heading'
-import { PageSpinner } from '@/components/ui/LoadingSpinner'
-import PageContentBlock from '@/components/ui/PageContentBlock'
+} from '@wisconsin-auv/ui/Dialog'
+import { FieldGroup } from '@wisconsin-auv/ui/Fieldset'
+import { Heading } from '@wisconsin-auv/ui/Heading'
+import { PageSpinner } from '@wisconsin-auv/ui/LoadingSpinner'
+import PageContentBlock from '@wisconsin-auv/ui/PageContentBlock'
 import {
   Table,
   TableBody,
@@ -21,7 +20,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/Table'
+} from '@wisconsin-auv/ui/Table'
+import { useState } from 'react'
 import { AppService, type CreateAppResponse } from '@/gen/wisconsinauv/auth/v1/app_pb'
 import { parseUris } from '@/lib/app'
 import { formatNumber } from '@/lib/format'

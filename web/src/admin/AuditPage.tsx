@@ -1,15 +1,13 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { useInfiniteQuery, useQuery } from '@connectrpc/connect-query'
 import { keepPreviousData } from '@tanstack/react-query'
-import { useState } from 'react'
-import { UserLink } from '@/components/UserLink'
-import { Avatar } from '@/components/ui/Avatar'
-import { Button } from '@/components/ui/Button'
-import { QueryError } from '@/components/ui/Callout'
-import { Combobox, ComboboxLabel, ComboboxOption } from '@/components/ui/Combobox'
-import { Heading } from '@/components/ui/Heading'
-import { PageSpinner } from '@/components/ui/LoadingSpinner'
-import PageContentBlock from '@/components/ui/PageContentBlock'
+import { Avatar } from '@wisconsin-auv/ui/Avatar'
+import { Button } from '@wisconsin-auv/ui/Button'
+import { QueryError } from '@wisconsin-auv/ui/Callout'
+import { Combobox, ComboboxLabel, ComboboxOption } from '@wisconsin-auv/ui/Combobox'
+import { Heading } from '@wisconsin-auv/ui/Heading'
+import { PageSpinner } from '@wisconsin-auv/ui/LoadingSpinner'
+import PageContentBlock from '@wisconsin-auv/ui/PageContentBlock'
 import {
   Table,
   TableBody,
@@ -17,7 +15,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/Table'
+} from '@wisconsin-auv/ui/Table'
+import { useState } from 'react'
+import { UserLink } from '@/components/UserLink'
 import { AuditService } from '@/gen/wisconsinauv/auth/v1/audit_pb'
 import { summarize } from '@/lib/audit'
 import { auditPages } from '@/lib/pageData'

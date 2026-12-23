@@ -1,10 +1,10 @@
 import { timestampMs } from '@bufbuild/protobuf/wkt'
+import { AuthLayout as Frame } from '@wisconsin-auv/ui/AuthLayout'
 import { useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 import { Credit } from '@/components/auth/Credit'
 import { SwapOutlet } from '@/components/auth/Swap'
 import { TestAccounts } from '@/components/auth/TestAccounts'
-import { AuthLayout as Frame } from '@/components/ui/AuthLayout'
 import { GoNext } from '@/layouts/GoNext'
 import { useSession } from '@/lib/auth'
 
