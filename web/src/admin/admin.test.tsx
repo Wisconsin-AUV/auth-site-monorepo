@@ -50,6 +50,7 @@ function setup({
     addApprovedEmails: vi.fn(),
     setAppRoles: vi.fn(),
     replaceSigningKeys: vi.fn(),
+    getGroup: vi.fn(),
   }
   const app = { ...krill, url: 'https://krill.test/' }
   const transport = createRouterTransport(({ service }) => {
@@ -82,6 +83,11 @@ function setup({
     })
     service(GroupService, {
       listGroups: () => ({ groups: [{ group: leads }, { group: software }] }),
+      getGroup: ({ id }) => {
+        calls.getGroup(id)
+        return { group: { group: leads } }
+      },
+      deleteGroup: () => ({}),
     })
     service(InviteService, {
       listInvites: () => ({}),
@@ -299,6 +305,16 @@ describe('admin', () => {
     expect(role).toHaveTextContent('Viewer (removed)')
     fireEvent.click(role)
     expect(await optionNames()).toContain('Viewer (removed)')
+  })
+
+  it('leaves a deleted group without asking for it again', async () => {
+    await router.navigate('/admin/groups/leads')
+    const { getGroup } = setup()
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete group' }))
+    await screen.findByText('Leads deleted')
+    await screen.findByRole('link', { name: 'Software' })
+    expect(getGroup).toHaveBeenCalledTimes(1)
   })
 
   it('saves typed-in roles in their new order', async () => {

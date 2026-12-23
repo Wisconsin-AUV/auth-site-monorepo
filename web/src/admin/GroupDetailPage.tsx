@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@connectrpc/connect-query'
+import { createConnectQueryKey, useMutation, useQuery } from '@connectrpc/connect-query'
 import { PlusIcon } from '@heroicons/react/20/solid'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
@@ -32,7 +32,7 @@ import {
 import { UserService, type Group } from '@/gen/wisconsinauv/auth/v1/user_pb'
 import { flash } from '@/lib/flash'
 import { plural } from '@/lib/format'
-import { refreshAccess } from '@/lib/queryClient'
+import { queryClient, refreshAccess } from '@/lib/queryClient'
 import { AppLink, RoleName } from './Cells'
 import { GroupDialog } from './GroupDialog'
 import { AddGrant, GrantActions } from './GroupGrants'
@@ -45,8 +45,16 @@ function GroupActions({ summary, group }: { summary: GroupSummary; group: Group 
   const close = () => setDialog(null)
   const remove = useMutation(GroupService.method.deleteGroup, {
     onSuccess: async () => {
-      // Leaves first, since reloading this page would look for the deleted group.
       await navigate('/admin/groups')
+      // This page is still up for a moment after navigate finishes, so refreshAccess would ask for
+      // the deleted group again.
+      queryClient.removeQueries({
+        queryKey: createConnectQueryKey({
+          schema: GroupService.method.getGroup,
+          input: { id: group.id },
+          cardinality: 'finite',
+        }),
+      })
       flash.success(`${group.name} deleted`)
       await refreshAccess()
     },

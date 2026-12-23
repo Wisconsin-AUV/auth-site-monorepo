@@ -52,7 +52,7 @@ function GroupForm({
               autoComplete="off"
               placeholder="Leads"
               required
-              maxLength={100}
+              maxLength={60}
             />
           </Field>
           <Field>
