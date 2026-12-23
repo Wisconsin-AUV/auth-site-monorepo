@@ -15,6 +15,7 @@ All notable changes to this project are documented here. The format follows
 - `auth user create` and `auth user role` on the server
 - Sign in to other apps with OpenID Connect, and connect them with `auth app create`
 - Apps, groups, and roles: who can use which app, and as what
+- The list of groups shows who’s in each one and what its roles can do, and you can search it by person or app
 - Apps send the roles they have to `PUT /api/app/roles`
 - Accounts and the admin panel have their own address, `AUTH_ID_URL`
 - Apps are told within seconds when someone signs out, is deactivated, or loses access

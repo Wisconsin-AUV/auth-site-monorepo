@@ -151,7 +151,8 @@ type Querier interface {
 	ListGrants(ctx context.Context, arg ListGrantsParams) ([]ListGrantsRow, error)
 	// What groups give, for one group, in one app, or both.
 	ListGroupAccess(ctx context.Context, arg ListGroupAccessParams) ([]ListGroupAccessRow, error)
-	ListGroupMembers(ctx context.Context, groupID uuid.UUID) ([]ListGroupMembersRow, error)
+	// Who is in one group, or in every group.
+	ListGroupMembers(ctx context.Context, groupID pgtype.UUID) ([]ListGroupMembersRow, error)
 	ListGroups(ctx context.Context) ([]ListGroupsRow, error)
 	ListInviteGroups(ctx context.Context, inviteIds []int64) ([]ListInviteGroupsRow, error)
 	ListInviteUses(ctx context.Context, inviteIds []int64) ([]ListInviteUsesRow, error)

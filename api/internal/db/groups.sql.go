@@ -76,13 +76,14 @@ func (q *Queries) GetGroup(ctx context.Context, id uuid.UUID) (Group, error) {
 }
 
 const listGroupMembers = `-- name: ListGroupMembers :many
-SELECT u.id, u.name, u.username, u.email, u.disabled, u.created_at, m.added_at
+SELECT m.group_id, u.id, u.name, u.username, u.email, u.disabled, u.created_at, m.added_at
 FROM group_members m JOIN users u ON u.id = m.user_id
-WHERE m.group_id = $1
+WHERE $1::uuid IS NULL OR m.group_id = $1::uuid
 ORDER BY lower(u.name), u.id
 `
 
 type ListGroupMembersRow struct {
+	GroupID   uuid.UUID          `json:"group_id"`
 	ID        uuid.UUID          `json:"id"`
 	Name      string             `json:"name"`
 	Username  string             `json:"username"`
@@ -92,7 +93,8 @@ type ListGroupMembersRow struct {
 	AddedAt   pgtype.Timestamptz `json:"added_at"`
 }
 
-func (q *Queries) ListGroupMembers(ctx context.Context, groupID uuid.UUID) ([]ListGroupMembersRow, error) {
+// Who is in one group, or in every group.
+func (q *Queries) ListGroupMembers(ctx context.Context, groupID pgtype.UUID) ([]ListGroupMembersRow, error) {
 	rows, err := q.db.Query(ctx, listGroupMembers, groupID)
 	if err != nil {
 		return nil, err
@@ -102,6 +104,7 @@ func (q *Queries) ListGroupMembers(ctx context.Context, groupID uuid.UUID) ([]Li
 	for rows.Next() {
 		var i ListGroupMembersRow
 		if err := rows.Scan(
+			&i.GroupID,
 			&i.ID,
 			&i.Name,
 			&i.Username,

@@ -23,8 +23,18 @@ const leads = { id: 'leads', name: 'Leads' }
 const software = { id: 'software', name: 'Software' }
 
 const labeler = { key: 'labeler', label: 'Labeler' }
-const admin = { key: 'admin', label: 'Admin' }
+const admin = { key: 'admin', label: 'Admin', permissions: ['Change settings'] }
 const viewer = { key: 'viewer', label: 'Viewer', removed: true }
+
+// Cooper is last, so the list of groups has no room for his picture.
+const leadMembers = [
+  { user: giddey, email: giddey.email },
+  ...['Bam Adebayo', 'Coby White', 'Trae Young'].map((name) => ({
+    user: { id: name, name },
+    disabled: name === 'Trae Young',
+  })),
+  { user: cooper, email: cooper.email },
+]
 
 const SECRET = 'the-client-secret'
 
@@ -39,7 +49,7 @@ function setup({
   ownAdminError = false,
 }: {
   graceAccess?: object
-  grantRole?: { key: string; label: string; removed?: boolean }
+  grantRole?: { key: string; label: string; permissions?: string[]; removed?: boolean }
   ownAdminError?: boolean
 } = {}) {
   const calls = {
@@ -51,6 +61,7 @@ function setup({
     setAppRoles: vi.fn(),
     replaceSigningKeys: vi.fn(),
     getGroup: vi.fn(),
+    deleteGroup: vi.fn(),
   }
   const app = { ...krill, url: 'https://krill.test/' }
   const transport = createRouterTransport(({ service }) => {
@@ -82,12 +93,20 @@ function setup({
       listAuditFilters: () => ({ actions: ['user.admin', 'user.delete'], actors: [cooper] }),
     })
     service(GroupService, {
-      listGroups: () => ({ groups: [{ group: leads }, { group: software }] }),
+      listGroups: () => ({
+        groups: [
+          { group: leads, apps: [{ app: krill, role: grantRole }], members: leadMembers },
+          { group: software },
+        ],
+      }),
       getGroup: ({ id }) => {
         calls.getGroup(id)
         return { group: { group: leads } }
       },
-      deleteGroup: () => ({}),
+      deleteGroup: ({ id }) => {
+        calls.deleteGroup(id)
+        return {}
+      },
     })
     service(InviteService, {
       listInvites: () => ({}),
@@ -307,6 +326,31 @@ describe('admin', () => {
     expect(await optionNames()).toContain('Viewer (removed)')
   })
 
+  it('finds a group by someone in it, and shows them', async () => {
+    await router.navigate('/admin/groups')
+    setup()
+    expect(await screen.findByText('5 people')).toBeVisible()
+    expect(screen.getByText('1 deactivated')).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Cooper Flagg' })).toBeNull()
+    const search = screen.getByRole('searchbox', { name: 'Search groups' })
+    fireEvent.change(search, { target: { value: 'flagg' } })
+    expect(await screen.findByRole('link', { name: 'Cooper Flagg' })).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Software' })).toBeNull()
+    fireEvent.change(search, { target: { value: 'nobody' } })
+    expect(await screen.findByText('No groups match “nobody”')).toBeVisible()
+  })
+
+  it('says what a group’s role can do', async () => {
+    await router.navigate('/admin/groups')
+    setup()
+    const grant = await screen.findByRole('link', { name: 'Krill Admin' })
+    fireEvent.mouseEnter(grant)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Change settings')
+    expect(grant).toHaveAccessibleDescription(/Change settings/)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
   it('leaves a deleted group without asking for it again', async () => {
     await router.navigate('/admin/groups/leads')
     const { getGroup } = setup()
@@ -315,6 +359,15 @@ describe('admin', () => {
     await screen.findByText('Leads deleted')
     await screen.findByRole('link', { name: 'Software' })
     expect(getGroup).toHaveBeenCalledTimes(1)
+  })
+
+  it('deletes a group from the list', async () => {
+    await router.navigate('/admin/groups')
+    const { deleteGroup } = setup()
+    fireEvent.click(await screen.findByRole('button', { name: 'Options for Leads' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete group' }))
+    await waitFor(() => expect(deleteGroup).toHaveBeenCalledWith('leads'))
   })
 
   it('saves typed-in roles in their new order', async () => {

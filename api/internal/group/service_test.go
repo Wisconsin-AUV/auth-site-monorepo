@@ -98,6 +98,24 @@ func TestGroups(t *testing.T) {
 		if len(g.GetMembers()) != want {
 			t.Errorf("step %d: %d members, want %d", i, len(g.GetMembers()), want)
 		}
+		list, err := s.ListGroups(ctx, &authv1.ListGroupsRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, l := range list.GetGroups() {
+			wantListed := 0
+			switch l.GetGroup().GetId() {
+			case id:
+				wantListed = want
+			case other:
+			default:
+				continue
+			}
+			if len(l.GetMembers()) != wantListed || int(l.GetMemberCount()) != wantListed {
+				t.Errorf("step %d: %s lists %d members and counts %d, want %d",
+					i, l.GetGroup().GetName(), len(l.GetMembers()), l.GetMemberCount(), wantListed)
+			}
+		}
 	}
 	var n int
 	err = pool.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE action LIKE 'group.member_%' AND target_id = $1`, me.ID.String()).Scan(&n)

@@ -144,11 +144,13 @@ func (x *GroupMember) GetAddedAt() *timestamppb.Timestamp {
 }
 
 type GroupSummary struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Group         *Group                 `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
-	Description   string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
-	MemberCount   int32                  `protobuf:"varint,3,opt,name=member_count,json=memberCount,proto3" json:"member_count,omitempty"`
-	Apps          []*GroupApp            `protobuf:"bytes,4,rep,name=apps,proto3" json:"apps,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Group       *Group                 `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
+	Description string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	MemberCount int32                  `protobuf:"varint,3,opt,name=member_count,json=memberCount,proto3" json:"member_count,omitempty"`
+	Apps        []*GroupApp            `protobuf:"bytes,4,rep,name=apps,proto3" json:"apps,omitempty"`
+	// By name. Only ListGroups sets it, since GetGroupResponse has its own.
+	Members       []*GroupMember `protobuf:"bytes,5,rep,name=members,proto3" json:"members,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -207,6 +209,13 @@ func (x *GroupSummary) GetMemberCount() int32 {
 func (x *GroupSummary) GetApps() []*GroupApp {
 	if x != nil {
 		return x.Apps
+	}
+	return nil
+}
+
+func (x *GroupSummary) GetMembers() []*GroupMember {
+	if x != nil {
+		return x.Members
 	}
 	return nil
 }
@@ -855,12 +864,13 @@ const file_wisconsinauv_auth_v1_group_proto_rawDesc = "" +
 	"\x04user\x18\x01 \x01(\v2\x1d.wisconsinauv.auth.v1.ProfileR\x04user\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x1a\n" +
 	"\bdisabled\x18\x03 \x01(\bR\bdisabled\x125\n" +
-	"\badded_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\aaddedAt\"\xba\x01\n" +
+	"\badded_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\aaddedAt\"\xf7\x01\n" +
 	"\fGroupSummary\x121\n" +
 	"\x05group\x18\x01 \x01(\v2\x1b.wisconsinauv.auth.v1.GroupR\x05group\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12!\n" +
 	"\fmember_count\x18\x03 \x01(\x05R\vmemberCount\x122\n" +
-	"\x04apps\x18\x04 \x03(\v2\x1e.wisconsinauv.auth.v1.GroupAppR\x04apps\"\x13\n" +
+	"\x04apps\x18\x04 \x03(\v2\x1e.wisconsinauv.auth.v1.GroupAppR\x04apps\x12;\n" +
+	"\amembers\x18\x05 \x03(\v2!.wisconsinauv.auth.v1.GroupMemberR\amembers\"\x13\n" +
 	"\x11ListGroupsRequest\"P\n" +
 	"\x12ListGroupsResponse\x12:\n" +
 	"\x06groups\x18\x01 \x03(\v2\".wisconsinauv.auth.v1.GroupSummaryR\x06groups\"!\n" +
@@ -947,30 +957,31 @@ var file_wisconsinauv_auth_v1_group_proto_depIdxs = []int32{
 	20, // 3: wisconsinauv.auth.v1.GroupMember.added_at:type_name -> google.protobuf.Timestamp
 	21, // 4: wisconsinauv.auth.v1.GroupSummary.group:type_name -> wisconsinauv.auth.v1.Group
 	0,  // 5: wisconsinauv.auth.v1.GroupSummary.apps:type_name -> wisconsinauv.auth.v1.GroupApp
-	2,  // 6: wisconsinauv.auth.v1.ListGroupsResponse.groups:type_name -> wisconsinauv.auth.v1.GroupSummary
-	2,  // 7: wisconsinauv.auth.v1.GetGroupResponse.group:type_name -> wisconsinauv.auth.v1.GroupSummary
-	1,  // 8: wisconsinauv.auth.v1.GetGroupResponse.members:type_name -> wisconsinauv.auth.v1.GroupMember
-	21, // 9: wisconsinauv.auth.v1.CreateGroupResponse.group:type_name -> wisconsinauv.auth.v1.Group
-	21, // 10: wisconsinauv.auth.v1.UpdateGroupResponse.group:type_name -> wisconsinauv.auth.v1.Group
-	3,  // 11: wisconsinauv.auth.v1.GroupService.ListGroups:input_type -> wisconsinauv.auth.v1.ListGroupsRequest
-	5,  // 12: wisconsinauv.auth.v1.GroupService.GetGroup:input_type -> wisconsinauv.auth.v1.GetGroupRequest
-	7,  // 13: wisconsinauv.auth.v1.GroupService.CreateGroup:input_type -> wisconsinauv.auth.v1.CreateGroupRequest
-	9,  // 14: wisconsinauv.auth.v1.GroupService.UpdateGroup:input_type -> wisconsinauv.auth.v1.UpdateGroupRequest
-	11, // 15: wisconsinauv.auth.v1.GroupService.DeleteGroup:input_type -> wisconsinauv.auth.v1.DeleteGroupRequest
-	13, // 16: wisconsinauv.auth.v1.GroupService.AddGroupMembers:input_type -> wisconsinauv.auth.v1.AddGroupMembersRequest
-	15, // 17: wisconsinauv.auth.v1.GroupService.RemoveGroupMember:input_type -> wisconsinauv.auth.v1.RemoveGroupMemberRequest
-	4,  // 18: wisconsinauv.auth.v1.GroupService.ListGroups:output_type -> wisconsinauv.auth.v1.ListGroupsResponse
-	6,  // 19: wisconsinauv.auth.v1.GroupService.GetGroup:output_type -> wisconsinauv.auth.v1.GetGroupResponse
-	8,  // 20: wisconsinauv.auth.v1.GroupService.CreateGroup:output_type -> wisconsinauv.auth.v1.CreateGroupResponse
-	10, // 21: wisconsinauv.auth.v1.GroupService.UpdateGroup:output_type -> wisconsinauv.auth.v1.UpdateGroupResponse
-	12, // 22: wisconsinauv.auth.v1.GroupService.DeleteGroup:output_type -> wisconsinauv.auth.v1.DeleteGroupResponse
-	14, // 23: wisconsinauv.auth.v1.GroupService.AddGroupMembers:output_type -> wisconsinauv.auth.v1.AddGroupMembersResponse
-	16, // 24: wisconsinauv.auth.v1.GroupService.RemoveGroupMember:output_type -> wisconsinauv.auth.v1.RemoveGroupMemberResponse
-	18, // [18:25] is the sub-list for method output_type
-	11, // [11:18] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	1,  // 6: wisconsinauv.auth.v1.GroupSummary.members:type_name -> wisconsinauv.auth.v1.GroupMember
+	2,  // 7: wisconsinauv.auth.v1.ListGroupsResponse.groups:type_name -> wisconsinauv.auth.v1.GroupSummary
+	2,  // 8: wisconsinauv.auth.v1.GetGroupResponse.group:type_name -> wisconsinauv.auth.v1.GroupSummary
+	1,  // 9: wisconsinauv.auth.v1.GetGroupResponse.members:type_name -> wisconsinauv.auth.v1.GroupMember
+	21, // 10: wisconsinauv.auth.v1.CreateGroupResponse.group:type_name -> wisconsinauv.auth.v1.Group
+	21, // 11: wisconsinauv.auth.v1.UpdateGroupResponse.group:type_name -> wisconsinauv.auth.v1.Group
+	3,  // 12: wisconsinauv.auth.v1.GroupService.ListGroups:input_type -> wisconsinauv.auth.v1.ListGroupsRequest
+	5,  // 13: wisconsinauv.auth.v1.GroupService.GetGroup:input_type -> wisconsinauv.auth.v1.GetGroupRequest
+	7,  // 14: wisconsinauv.auth.v1.GroupService.CreateGroup:input_type -> wisconsinauv.auth.v1.CreateGroupRequest
+	9,  // 15: wisconsinauv.auth.v1.GroupService.UpdateGroup:input_type -> wisconsinauv.auth.v1.UpdateGroupRequest
+	11, // 16: wisconsinauv.auth.v1.GroupService.DeleteGroup:input_type -> wisconsinauv.auth.v1.DeleteGroupRequest
+	13, // 17: wisconsinauv.auth.v1.GroupService.AddGroupMembers:input_type -> wisconsinauv.auth.v1.AddGroupMembersRequest
+	15, // 18: wisconsinauv.auth.v1.GroupService.RemoveGroupMember:input_type -> wisconsinauv.auth.v1.RemoveGroupMemberRequest
+	4,  // 19: wisconsinauv.auth.v1.GroupService.ListGroups:output_type -> wisconsinauv.auth.v1.ListGroupsResponse
+	6,  // 20: wisconsinauv.auth.v1.GroupService.GetGroup:output_type -> wisconsinauv.auth.v1.GetGroupResponse
+	8,  // 21: wisconsinauv.auth.v1.GroupService.CreateGroup:output_type -> wisconsinauv.auth.v1.CreateGroupResponse
+	10, // 22: wisconsinauv.auth.v1.GroupService.UpdateGroup:output_type -> wisconsinauv.auth.v1.UpdateGroupResponse
+	12, // 23: wisconsinauv.auth.v1.GroupService.DeleteGroup:output_type -> wisconsinauv.auth.v1.DeleteGroupResponse
+	14, // 24: wisconsinauv.auth.v1.GroupService.AddGroupMembers:output_type -> wisconsinauv.auth.v1.AddGroupMembersResponse
+	16, // 25: wisconsinauv.auth.v1.GroupService.RemoveGroupMember:output_type -> wisconsinauv.auth.v1.RemoveGroupMemberResponse
+	19, // [19:26] is the sub-list for method output_type
+	12, // [12:19] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_wisconsinauv_auth_v1_group_proto_init() }

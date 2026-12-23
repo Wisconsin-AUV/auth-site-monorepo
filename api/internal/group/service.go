@@ -100,6 +100,24 @@ func (s *Service) apps(ctx context.Context, id pgtype.UUID) (map[uuid.UUID][]*au
 	return out, nil
 }
 
+// members is who is in groups, by group. An unset id is every group.
+func (s *Service) members(ctx context.Context, id pgtype.UUID) (map[uuid.UUID][]*authv1.GroupMember, error) {
+	rows, err := s.q.ListGroupMembers(ctx, id)
+	if err != nil {
+		return nil, rpc.Internal(err, "list members")
+	}
+	out := map[uuid.UUID][]*authv1.GroupMember{}
+	for _, m := range rows {
+		out[m.GroupID] = append(out[m.GroupID], &authv1.GroupMember{
+			User:     auth.PublicProfile(m.ID, m.Name, m.Username, m.CreatedAt),
+			Email:    m.Email,
+			Disabled: m.Disabled,
+			AddedAt:  timestamppb.New(m.AddedAt.Time),
+		})
+	}
+	return out, nil
+}
+
 func (s *Service) ListGroups(ctx context.Context, _ *authv1.ListGroupsRequest) (*authv1.ListGroupsResponse, error) {
 	rows, err := s.q.ListGroups(ctx)
 	if err != nil {
@@ -109,10 +127,15 @@ func (s *Service) ListGroups(ctx context.Context, _ *authv1.ListGroupsRequest) (
 	if err != nil {
 		return nil, err
 	}
+	members, err := s.members(ctx, pgtype.UUID{})
+	if err != nil {
+		return nil, err
+	}
 	out := make([]*authv1.GroupSummary, len(rows))
 	for i, r := range rows {
 		out[i] = &authv1.GroupSummary{
-			Group: toProto(r.Group), Description: r.Group.Description, MemberCount: r.MemberCount, Apps: apps[r.Group.ID],
+			Group: toProto(r.Group), Description: r.Group.Description, MemberCount: r.MemberCount,
+			Apps: apps[r.Group.ID], Members: members[r.Group.ID],
 		}
 	}
 	return &authv1.ListGroupsResponse{Groups: out}, nil
@@ -127,27 +150,22 @@ func (s *Service) GetGroup(ctx context.Context, req *authv1.GetGroupRequest) (*a
 	if err != nil {
 		return nil, rpc.DBError(err, "group")
 	}
-	rows, err := s.q.ListGroupMembers(ctx, id)
-	if err != nil {
-		return nil, rpc.Internal(err, "list members")
-	}
-	apps, err := s.apps(ctx, pgtype.UUID{Bytes: id, Valid: true})
+	only := pgtype.UUID{Bytes: id, Valid: true}
+	members, err := s.members(ctx, only)
 	if err != nil {
 		return nil, err
 	}
-	out := &authv1.GetGroupResponse{Group: &authv1.GroupSummary{
-		Group: toProto(g), Description: g.Description, Apps: apps[id],
-		MemberCount: int32(len(rows)), //nolint:gosec // people in a team
-	}}
-	for _, m := range rows {
-		out.Members = append(out.Members, &authv1.GroupMember{
-			User:     auth.PublicProfile(m.ID, m.Name, m.Username, m.CreatedAt),
-			Email:    m.Email,
-			Disabled: m.Disabled,
-			AddedAt:  timestamppb.New(m.AddedAt.Time),
-		})
+	apps, err := s.apps(ctx, only)
+	if err != nil {
+		return nil, err
 	}
-	return out, nil
+	return &authv1.GetGroupResponse{
+		Group: &authv1.GroupSummary{
+			Group: toProto(g), Description: g.Description, Apps: apps[id],
+			MemberCount: int32(len(members[id])), //nolint:gosec // people in a team
+		},
+		Members: members[id],
+	}, nil
 }
 
 func (s *Service) CreateGroup(ctx context.Context, req *authv1.CreateGroupRequest) (*authv1.CreateGroupResponse, error) {
@@ -199,7 +217,7 @@ func (s *Service) UpdateGroup(ctx context.Context, req *authv1.UpdateGroupReques
 
 func (s *Service) DeleteGroup(ctx context.Context, req *authv1.DeleteGroupRequest) (*authv1.DeleteGroupResponse, error) {
 	err := s.inTx(ctx, req.GetId(), func(q *db.Queries, g db.Group) error {
-		members, err := q.ListGroupMembers(ctx, g.ID)
+		members, err := q.ListGroupMembers(ctx, pgtype.UUID{Bytes: g.ID, Valid: true})
 		if err != nil {
 			return rpc.Internal(err, "list members")
 		}

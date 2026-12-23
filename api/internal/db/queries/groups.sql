@@ -12,9 +12,10 @@ WHERE m.user_id = $1
 ORDER BY lower(g.name);
 
 -- name: ListGroupMembers :many
-SELECT u.id, u.name, u.username, u.email, u.disabled, u.created_at, m.added_at
+-- Who is in one group, or in every group.
+SELECT m.group_id, u.id, u.name, u.username, u.email, u.disabled, u.created_at, m.added_at
 FROM group_members m JOIN users u ON u.id = m.user_id
-WHERE m.group_id = $1
+WHERE sqlc.narg('group_id')::uuid IS NULL OR m.group_id = sqlc.narg('group_id')::uuid
 ORDER BY lower(u.name), u.id;
 
 -- name: CreateGroup :one

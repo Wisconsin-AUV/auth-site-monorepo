@@ -37,6 +37,8 @@ message GroupSummary {
   string description = 2;
   int32 member_count = 3;
   repeated GroupApp apps = 4;
+  // By name. Only ListGroups sets it, since GetGroupResponse has its own.
+  repeated GroupMember members = 5;
 }
 
 message ListGroupsRequest {}
