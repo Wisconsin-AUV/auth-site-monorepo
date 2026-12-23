@@ -10,12 +10,14 @@ import { PageSpinner } from '@/components/ui/LoadingSpinner'
 import PageContentBlock from '@/components/ui/PageContentBlock'
 import { AppService } from '@/gen/wisconsinauv/auth/v1/app_pb'
 import { AppAccessTab } from './AppAccessTab'
+import { AppPreferencesTab } from './AppPreferencesTab'
 import { AppRolesTab } from './AppRolesTab'
 import { AppSettingsTab } from './AppSettingsTab'
 
 const tabs = [
   { key: 'access', label: 'Who can use it' },
   { key: 'roles', label: 'Roles' },
+  { key: 'preferences', label: 'Preferences' },
   { key: 'settings', label: 'Settings' },
 ]
 
@@ -24,8 +26,8 @@ export function AppDetailPage() {
   const [params, setParams] = useSearchParams()
   const { data, isPending, error } = useQuery(AppService.method.getApp, { id })
   const app = data?.app
-  // This site has no settings to change, since it isn't connected like other apps.
-  const shown = app?.internal ? tabs.filter((t) => t.key !== 'settings') : tabs
+  // This site isn't connected like other apps, so it has nothing to show in the last two.
+  const shown = app?.internal ? tabs.slice(0, 2) : tabs
   const tab = shown.find((t) => t.key === params.get('tab'))?.key ?? 'access'
 
   return (
@@ -65,6 +67,7 @@ export function AppDetailPage() {
 
           {tab === 'access' && <AppAccessTab app={app} settings={data} />}
           {tab === 'roles' && <AppRolesTab app={app} settings={data} />}
+          {tab === 'preferences' && <AppPreferencesTab settings={data} />}
           {tab === 'settings' && <AppSettingsTab app={app} settings={data} />}
         </>
       )}

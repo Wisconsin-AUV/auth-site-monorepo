@@ -4,6 +4,7 @@ package wisconsinauv.auth.v1;
 
 import "google/protobuf/timestamp.proto";
 import "wisconsinauv/auth/v1/access.proto";
+import "wisconsinauv/auth/v1/preference.proto";
 import "wisconsinauv/auth/v1/user.proto";
 
 // AppService manages the apps that sign people in through this site.
@@ -110,6 +111,8 @@ message GetAppResponse {
   // The role everyone gets while it's open. Empty for none.
   string default_role_key = 8;
   repeated AppGroup groups = 9;
+  // The settings it shares with other apps, besides the theme.
+  repeated Preference preferences = 10;
 }
 
 message CreateAppRequest {

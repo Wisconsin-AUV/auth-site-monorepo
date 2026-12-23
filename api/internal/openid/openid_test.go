@@ -77,6 +77,7 @@ func poolIn(t *testing.T, schema string) *pgxpool.Pool {
 // sign in.
 type server struct {
 	t    *testing.T
+	mux  *http.ServeMux
 	url  string
 	pool *pgxpool.Pool
 	q    *db.Queries
@@ -104,7 +105,7 @@ func newServerIn(t *testing.T, schema string) *server {
 		t.Fatal(err)
 	}
 	p.Register(mux)
-	s := &server{t: t, url: srv.URL, pool: pool, q: db.New(pool), p: p, stop: own.Close}
+	s := &server{t: t, mux: mux, url: srv.URL, pool: pool, q: db.New(pool), p: p, stop: own.Close}
 	s.user = s.newUser()
 	return s
 }

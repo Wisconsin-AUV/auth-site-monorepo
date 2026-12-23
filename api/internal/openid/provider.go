@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -26,6 +27,7 @@ import (
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/config"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/preference"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/seal"
 )
 
@@ -34,7 +36,7 @@ var (
 	responseModes = []string{string(oidc.ResponseModeQuery), string(oidc.ResponseModeFragment), string(oidc.ResponseModeFormPost)}
 	claims        = []string{
 		"iss", "sub", "aud", "azp", "exp", "iat", "auth_time", "amr", "nonce", "sid", "at_hash", "c_hash",
-		"name", "preferred_username", "email", "email_verified", "roles", "attributes",
+		"name", "preferred_username", "email", "email_verified", "roles", "attributes", "preferences",
 	}
 )
 
@@ -86,6 +88,7 @@ type Provider struct {
 	storage *storage
 	keys    *keyring
 	signIns *auth.RequestLimit
+	saves   *auth.RequestLimit
 }
 
 func New(ctx context.Context, pool *pgxpool.Pool, opts Options) (*Provider, error) {
@@ -119,6 +122,7 @@ func New(ctx context.Context, pool *pgxpool.Pool, opts Options) (*Provider, erro
 	return &Provider{
 		Provider: p, opts: opts, pool: pool, q: q, storage: store, keys: keys,
 		signIns: auth.NewRequestLimit(maxSignIns, requestTTL, opts.ClientIPHeader),
+		saves:   auth.NewRequestLimit(maxPreferenceSaves, time.Hour, nil),
 	}, nil
 }
 
@@ -154,6 +158,8 @@ func (p *Provider) Register(mux *http.ServeMux) {
 	handle("GET "+auth.ContinuePath, private(p.resume))
 	handle("POST /oauth/token", private(p.token))
 	handle("POST /revoke", private(p.revoke))
+	handle("GET /api/preferences", private(p.getPreferences))
+	handle("PATCH /api/preferences", private(p.savePreferences))
 }
 
 // discovery lists what we serve. The library's own answer also names flows and
@@ -459,50 +465,64 @@ func (p *Provider) revoke(w http.ResponseWriter, r *http.Request) {
 	op.Revoke(w, r, p)
 }
 
-// userinfo replaces the library's handler, which answers 403 whether the token
-// is bad or the database is down. Apps have to tell those apart.
-func (p *Provider) userinfo(w http.ResponseWriter, r *http.Request) {
-	refuse := func() {
+// tokenUser returns who the access token in a request is for. It returns false
+// once it has answered the request, because the token is bad or it can't tell.
+func (p *Provider) tokenUser(w http.ResponseWriter, r *http.Request) (db.GetAccessTokenUserRow, bool) {
+	refuse := func() (db.GetAccessTokenUserRow, bool) {
 		w.Header().Set("WWW-Authenticate", `Bearer error="invalid_token"`)
 		http.Error(w, "invalid access token", http.StatusUnauthorized)
+		return db.GetAccessTokenUserRow{}, false
 	}
 	token, err := op.ParseUserinfoRequest(r, p.Decoder())
 	if err != nil || token == "" {
-		refuse()
-		return
+		return refuse()
 	}
 	plain, err := p.Crypto().Decrypt(token)
 	if err != nil {
-		refuse()
-		return
+		return refuse()
 	}
 	rawID, _, _ := strings.Cut(plain, ":")
 	id, err := uuid.Parse(rawID)
 	if err != nil {
-		refuse()
-		return
+		return refuse()
 	}
 	row, err := p.q.GetAccessTokenUser(r.Context(), id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		refuse()
-		return
-	}
-	fail := func(err error) {
-		slog.ErrorContext(r.Context(), "load userinfo", "err", err)
-		http.Error(w, "could not load the account", http.StatusInternalServerError)
+		return refuse()
 	}
 	if err != nil {
-		fail(err)
+		failLoading(w, r, err)
+		return row, false
+	}
+	return row, true
+}
+
+func failLoading(w http.ResponseWriter, r *http.Request, err error) {
+	slog.ErrorContext(r.Context(), "load an account for an app", "err", err)
+	http.Error(w, "could not load the account", http.StatusInternalServerError)
+}
+
+// userinfo replaces the library's handler, which answers 403 whether the token
+// is bad or the database is down. Apps have to tell those apart.
+func (p *Provider) userinfo(w http.ResponseWriter, r *http.Request) {
+	row, ok := p.tokenUser(w, r)
+	if !ok {
+		return
+	}
+	preferences, err := preference.Values(r.Context(), p.q, row.AppID, row.User.ID)
+	if err != nil {
+		failLoading(w, r, err)
 		return
 	}
 	info := &oidc.UserInfo{Subject: row.User.ID.String()}
 	info.AppendClaims("roles", row.Roles)
+	info.AppendClaims("preferences", preferences)
 	if slices.Contains(row.Scopes, oidc.ScopeProfile) {
 		info.Name = row.User.Name
 		info.PreferredUsername = row.User.Username
 		attributes, err := p.q.ListSharedAttributes(r.Context(), row.User.ID)
 		if err != nil {
-			fail(err)
+			failLoading(w, r, err)
 			return
 		}
 		claim := make(map[string]json.RawMessage, len(attributes))

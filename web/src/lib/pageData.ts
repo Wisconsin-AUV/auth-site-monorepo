@@ -10,6 +10,7 @@ import { DatabaseService } from '@/gen/wisconsinauv/auth/v1/database_pb'
 import { GroupService } from '@/gen/wisconsinauv/auth/v1/group_pb'
 import { InviteService } from '@/gen/wisconsinauv/auth/v1/invite_pb'
 import { PasskeyService } from '@/gen/wisconsinauv/auth/v1/passkey_pb'
+import { PreferenceService } from '@/gen/wisconsinauv/auth/v1/preference_pb'
 import { SessionService } from '@/gen/wisconsinauv/auth/v1/session_pb'
 import { SigningKeyService } from '@/gen/wisconsinauv/auth/v1/signing_key_pb'
 import { UserService } from '@/gen/wisconsinauv/auth/v1/user_pb'
@@ -50,6 +51,7 @@ export const pageData = {
   account: loader('anyone', () => {
     load(SessionService.method.listMySessions, {})
     load(PasskeyService.method.listMyPasskeys, {})
+    load(PreferenceService.method.listMyPreferences, {})
   }),
   users: loader('admin', () => {
     load(UserService.method.listUsers, {})

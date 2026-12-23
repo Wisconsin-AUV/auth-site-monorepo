@@ -17,6 +17,7 @@ import (
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/audit"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/preference"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/rpc"
 )
 
@@ -117,6 +118,10 @@ func (s *Service) GetApp(ctx context.Context, req *authv1.GetAppRequest) (*authv
 	if err != nil {
 		return nil, rpc.Internal(err, "list groups")
 	}
+	preferences, err := preference.List(ctx, s.q, id)
+	if err != nil {
+		return nil, rpc.Internal(err, "list preferences")
+	}
 
 	out := &authv1.GetAppResponse{
 		App: auth.AppSummary(a),
@@ -151,6 +156,9 @@ func (s *Service) GetApp(ctx context.Context, req *authv1.GetAppRequest) (*authv
 			MemberCount: g.MemberCount,
 			Role:        byKey[g.AppGroupAccess.Role.String],
 		})
+	}
+	for _, p := range preferences {
+		out.Preferences = append(out.Preferences, p.Proto())
 	}
 	return out, nil
 }

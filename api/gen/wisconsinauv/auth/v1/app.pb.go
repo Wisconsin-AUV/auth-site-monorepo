@@ -589,8 +589,10 @@ type GetAppResponse struct {
 	// The role everyone gets while it's open. Empty for none.
 	DefaultRoleKey string      `protobuf:"bytes,8,opt,name=default_role_key,json=defaultRoleKey,proto3" json:"default_role_key,omitempty"`
 	Groups         []*AppGroup `protobuf:"bytes,9,rep,name=groups,proto3" json:"groups,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The settings it shares with other apps, besides the theme.
+	Preferences   []*Preference `protobuf:"bytes,10,rep,name=preferences,proto3" json:"preferences,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetAppResponse) Reset() {
@@ -682,6 +684,13 @@ func (x *GetAppResponse) GetDefaultRoleKey() string {
 func (x *GetAppResponse) GetGroups() []*AppGroup {
 	if x != nil {
 		return x.Groups
+	}
+	return nil
+}
+
+func (x *GetAppResponse) GetPreferences() []*Preference {
+	if x != nil {
+		return x.Preferences
 	}
 	return nil
 }
@@ -1393,7 +1402,7 @@ var File_wisconsinauv_auth_v1_app_proto protoreflect.FileDescriptor
 
 const file_wisconsinauv_auth_v1_app_proto_rawDesc = "" +
 	"\n" +
-	"\x1ewisconsinauv/auth/v1/app.proto\x12\x14wisconsinauv.auth.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a!wisconsinauv/auth/v1/access.proto\x1a\x1fwisconsinauv/auth/v1/user.proto\"\xf1\x01\n" +
+	"\x1ewisconsinauv/auth/v1/app.proto\x12\x14wisconsinauv.auth.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a!wisconsinauv/auth/v1/access.proto\x1a%wisconsinauv/auth/v1/preference.proto\x1a\x1fwisconsinauv/auth/v1/user.proto\"\xf1\x01\n" +
 	"\vAppSettings\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12\x12\n" +
@@ -1431,7 +1440,7 @@ const file_wisconsinauv_auth_v1_app_proto_rawDesc = "" +
 	"\x10ListAppsResponse\x124\n" +
 	"\x04apps\x18\x01 \x03(\v2 .wisconsinauv.auth.v1.AppListingR\x04apps\"\x1f\n" +
 	"\rGetAppRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\xbe\x03\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x82\x04\n" +
 	"\x0eGetAppResponse\x122\n" +
 	"\x03app\x18\x01 \x01(\v2 .wisconsinauv.auth.v1.AppSummaryR\x03app\x12=\n" +
 	"\bsettings\x18\x02 \x01(\v2!.wisconsinauv.auth.v1.AppSettingsR\bsettings\x12\x16\n" +
@@ -1441,7 +1450,9 @@ const file_wisconsinauv_auth_v1_app_proto_rawDesc = "" +
 	"\rroles_sent_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\vrolesSentAt\x12\x12\n" +
 	"\x04open\x18\a \x01(\bR\x04open\x12(\n" +
 	"\x10default_role_key\x18\b \x01(\tR\x0edefaultRoleKey\x126\n" +
-	"\x06groups\x18\t \x03(\v2\x1e.wisconsinauv.auth.v1.AppGroupR\x06groups\"Q\n" +
+	"\x06groups\x18\t \x03(\v2\x1e.wisconsinauv.auth.v1.AppGroupR\x06groups\x12B\n" +
+	"\vpreferences\x18\n" +
+	" \x03(\v2 .wisconsinauv.auth.v1.PreferenceR\vpreferences\"Q\n" +
 	"\x10CreateAppRequest\x12=\n" +
 	"\bsettings\x18\x01 \x01(\v2!.wisconsinauv.auth.v1.AppSettingsR\bsettings\"\x84\x01\n" +
 	"\x11CreateAppResponse\x122\n" +
@@ -1537,6 +1548,7 @@ var file_wisconsinauv_auth_v1_app_proto_goTypes = []any{
 	(*AppSummary)(nil),              // 27: wisconsinauv.auth.v1.AppSummary
 	(*Group)(nil),                   // 28: wisconsinauv.auth.v1.Group
 	(*Role)(nil),                    // 29: wisconsinauv.auth.v1.Role
+	(*Preference)(nil),              // 30: wisconsinauv.auth.v1.Preference
 }
 var file_wisconsinauv_auth_v1_app_proto_depIdxs = []int32{
 	26, // 0: wisconsinauv.auth.v1.AppSecret.created_at:type_name -> google.protobuf.Timestamp
@@ -1554,36 +1566,37 @@ var file_wisconsinauv_auth_v1_app_proto_depIdxs = []int32{
 	29, // 12: wisconsinauv.auth.v1.GetAppResponse.roles:type_name -> wisconsinauv.auth.v1.Role
 	26, // 13: wisconsinauv.auth.v1.GetAppResponse.roles_sent_at:type_name -> google.protobuf.Timestamp
 	3,  // 14: wisconsinauv.auth.v1.GetAppResponse.groups:type_name -> wisconsinauv.auth.v1.AppGroup
-	0,  // 15: wisconsinauv.auth.v1.CreateAppRequest.settings:type_name -> wisconsinauv.auth.v1.AppSettings
-	27, // 16: wisconsinauv.auth.v1.CreateAppResponse.app:type_name -> wisconsinauv.auth.v1.AppSummary
-	0,  // 17: wisconsinauv.auth.v1.UpdateAppRequest.settings:type_name -> wisconsinauv.auth.v1.AppSettings
-	19, // 18: wisconsinauv.auth.v1.SetAppRolesRequest.roles:type_name -> wisconsinauv.auth.v1.NewRole
-	1,  // 19: wisconsinauv.auth.v1.CreateAppSecretResponse.secret:type_name -> wisconsinauv.auth.v1.AppSecret
-	5,  // 20: wisconsinauv.auth.v1.AppService.ListMyApps:input_type -> wisconsinauv.auth.v1.ListMyAppsRequest
-	7,  // 21: wisconsinauv.auth.v1.AppService.ListApps:input_type -> wisconsinauv.auth.v1.ListAppsRequest
-	9,  // 22: wisconsinauv.auth.v1.AppService.GetApp:input_type -> wisconsinauv.auth.v1.GetAppRequest
-	11, // 23: wisconsinauv.auth.v1.AppService.CreateApp:input_type -> wisconsinauv.auth.v1.CreateAppRequest
-	13, // 24: wisconsinauv.auth.v1.AppService.UpdateApp:input_type -> wisconsinauv.auth.v1.UpdateAppRequest
-	15, // 25: wisconsinauv.auth.v1.AppService.DeleteApp:input_type -> wisconsinauv.auth.v1.DeleteAppRequest
-	17, // 26: wisconsinauv.auth.v1.AppService.SetAppOpen:input_type -> wisconsinauv.auth.v1.SetAppOpenRequest
-	20, // 27: wisconsinauv.auth.v1.AppService.SetAppRoles:input_type -> wisconsinauv.auth.v1.SetAppRolesRequest
-	22, // 28: wisconsinauv.auth.v1.AppService.CreateAppSecret:input_type -> wisconsinauv.auth.v1.CreateAppSecretRequest
-	24, // 29: wisconsinauv.auth.v1.AppService.DeleteAppSecret:input_type -> wisconsinauv.auth.v1.DeleteAppSecretRequest
-	6,  // 30: wisconsinauv.auth.v1.AppService.ListMyApps:output_type -> wisconsinauv.auth.v1.ListMyAppsResponse
-	8,  // 31: wisconsinauv.auth.v1.AppService.ListApps:output_type -> wisconsinauv.auth.v1.ListAppsResponse
-	10, // 32: wisconsinauv.auth.v1.AppService.GetApp:output_type -> wisconsinauv.auth.v1.GetAppResponse
-	12, // 33: wisconsinauv.auth.v1.AppService.CreateApp:output_type -> wisconsinauv.auth.v1.CreateAppResponse
-	14, // 34: wisconsinauv.auth.v1.AppService.UpdateApp:output_type -> wisconsinauv.auth.v1.UpdateAppResponse
-	16, // 35: wisconsinauv.auth.v1.AppService.DeleteApp:output_type -> wisconsinauv.auth.v1.DeleteAppResponse
-	18, // 36: wisconsinauv.auth.v1.AppService.SetAppOpen:output_type -> wisconsinauv.auth.v1.SetAppOpenResponse
-	21, // 37: wisconsinauv.auth.v1.AppService.SetAppRoles:output_type -> wisconsinauv.auth.v1.SetAppRolesResponse
-	23, // 38: wisconsinauv.auth.v1.AppService.CreateAppSecret:output_type -> wisconsinauv.auth.v1.CreateAppSecretResponse
-	25, // 39: wisconsinauv.auth.v1.AppService.DeleteAppSecret:output_type -> wisconsinauv.auth.v1.DeleteAppSecretResponse
-	30, // [30:40] is the sub-list for method output_type
-	20, // [20:30] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	30, // 15: wisconsinauv.auth.v1.GetAppResponse.preferences:type_name -> wisconsinauv.auth.v1.Preference
+	0,  // 16: wisconsinauv.auth.v1.CreateAppRequest.settings:type_name -> wisconsinauv.auth.v1.AppSettings
+	27, // 17: wisconsinauv.auth.v1.CreateAppResponse.app:type_name -> wisconsinauv.auth.v1.AppSummary
+	0,  // 18: wisconsinauv.auth.v1.UpdateAppRequest.settings:type_name -> wisconsinauv.auth.v1.AppSettings
+	19, // 19: wisconsinauv.auth.v1.SetAppRolesRequest.roles:type_name -> wisconsinauv.auth.v1.NewRole
+	1,  // 20: wisconsinauv.auth.v1.CreateAppSecretResponse.secret:type_name -> wisconsinauv.auth.v1.AppSecret
+	5,  // 21: wisconsinauv.auth.v1.AppService.ListMyApps:input_type -> wisconsinauv.auth.v1.ListMyAppsRequest
+	7,  // 22: wisconsinauv.auth.v1.AppService.ListApps:input_type -> wisconsinauv.auth.v1.ListAppsRequest
+	9,  // 23: wisconsinauv.auth.v1.AppService.GetApp:input_type -> wisconsinauv.auth.v1.GetAppRequest
+	11, // 24: wisconsinauv.auth.v1.AppService.CreateApp:input_type -> wisconsinauv.auth.v1.CreateAppRequest
+	13, // 25: wisconsinauv.auth.v1.AppService.UpdateApp:input_type -> wisconsinauv.auth.v1.UpdateAppRequest
+	15, // 26: wisconsinauv.auth.v1.AppService.DeleteApp:input_type -> wisconsinauv.auth.v1.DeleteAppRequest
+	17, // 27: wisconsinauv.auth.v1.AppService.SetAppOpen:input_type -> wisconsinauv.auth.v1.SetAppOpenRequest
+	20, // 28: wisconsinauv.auth.v1.AppService.SetAppRoles:input_type -> wisconsinauv.auth.v1.SetAppRolesRequest
+	22, // 29: wisconsinauv.auth.v1.AppService.CreateAppSecret:input_type -> wisconsinauv.auth.v1.CreateAppSecretRequest
+	24, // 30: wisconsinauv.auth.v1.AppService.DeleteAppSecret:input_type -> wisconsinauv.auth.v1.DeleteAppSecretRequest
+	6,  // 31: wisconsinauv.auth.v1.AppService.ListMyApps:output_type -> wisconsinauv.auth.v1.ListMyAppsResponse
+	8,  // 32: wisconsinauv.auth.v1.AppService.ListApps:output_type -> wisconsinauv.auth.v1.ListAppsResponse
+	10, // 33: wisconsinauv.auth.v1.AppService.GetApp:output_type -> wisconsinauv.auth.v1.GetAppResponse
+	12, // 34: wisconsinauv.auth.v1.AppService.CreateApp:output_type -> wisconsinauv.auth.v1.CreateAppResponse
+	14, // 35: wisconsinauv.auth.v1.AppService.UpdateApp:output_type -> wisconsinauv.auth.v1.UpdateAppResponse
+	16, // 36: wisconsinauv.auth.v1.AppService.DeleteApp:output_type -> wisconsinauv.auth.v1.DeleteAppResponse
+	18, // 37: wisconsinauv.auth.v1.AppService.SetAppOpen:output_type -> wisconsinauv.auth.v1.SetAppOpenResponse
+	21, // 38: wisconsinauv.auth.v1.AppService.SetAppRoles:output_type -> wisconsinauv.auth.v1.SetAppRolesResponse
+	23, // 39: wisconsinauv.auth.v1.AppService.CreateAppSecret:output_type -> wisconsinauv.auth.v1.CreateAppSecretResponse
+	25, // 40: wisconsinauv.auth.v1.AppService.DeleteAppSecret:output_type -> wisconsinauv.auth.v1.DeleteAppSecretResponse
+	31, // [31:41] is the sub-list for method output_type
+	21, // [21:31] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_wisconsinauv_auth_v1_app_proto_init() }
@@ -1592,6 +1605,7 @@ func file_wisconsinauv_auth_v1_app_proto_init() {
 		return
 	}
 	file_wisconsinauv_auth_v1_access_proto_init()
+	file_wisconsinauv_auth_v1_preference_proto_init()
 	file_wisconsinauv_auth_v1_user_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"embed"
@@ -42,6 +43,15 @@ const roles = `{"roles": [
 	{"key": "admin", "label": "Admin", "permissions": ["Everything a developer can do", "Change the app's settings"]}
 ]}`
 
+// preferences are the ones it shares with other apps, besides the theme. Another
+// app that sends time_format gets the same value.
+const preferences = `{"preferences": [
+	{"key": "time_format", "label": "Time format", "type": "choice", "default": "12h", "choices": [
+		{"value": "12h", "label": "1:30 PM"},
+		{"value": "24h", "label": "13:30"}
+	]}
+]}`
+
 func main() {
 	if err := run(); err != nil {
 		log.Fatal(err)
@@ -74,10 +84,13 @@ func run() error {
 	if err := provider.Claims(&found); err != nil {
 		return err
 	}
-	if err := sendRoles(saved.Issuer, saved.ClientID, saved.ClientSecret); err != nil {
-		return fmt.Errorf("send roles: %w", err)
+	for what, list := range map[string]string{"roles": roles, "preferences": preferences} {
+		if err := send(saved.Issuer+"/api/app/"+what, saved.ClientID, saved.ClientSecret, list); err != nil {
+			return fmt.Errorf("send %s: %w", what, err)
+		}
 	}
 	a := &app{
+		issuer:     saved.Issuer,
 		provider:   provider,
 		endSession: found.EndSession,
 		oauth: oauth2.Config{
@@ -94,6 +107,7 @@ func run() error {
 	mux.HandleFunc("GET /sign-in", a.signIn)
 	mux.HandleFunc("GET /callback", a.callback)
 	mux.HandleFunc("POST /refresh", a.refresh)
+	mux.HandleFunc("POST /preferences", a.savePreferences)
 	mux.HandleFunc("POST /sign-out", a.signOut)
 	mux.HandleFunc("POST /backchannel-logout", a.backchannelLogout)
 	log.Printf("Open %s", home)
@@ -101,8 +115,8 @@ func run() error {
 	return srv.ListenAndServe()
 }
 
-func sendRoles(issuer, clientID, secret string) error {
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodPut, issuer+"/api/app/roles", strings.NewReader(roles))
+func send(to, clientID, secret, list string) error {
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPut, to, strings.NewReader(list))
 	if err != nil {
 		return err
 	}
@@ -120,6 +134,7 @@ func sendRoles(issuer, clientID, secret string) error {
 }
 
 type app struct {
+	issuer     string
 	provider   *oidc.Provider
 	endSession string
 	oauth      oauth2.Config
@@ -138,6 +153,12 @@ type visitor struct {
 	token     *oauth2.Token
 	idToken   string
 	Roles     []string
+	// Preferences are asked for on every page, since another app or the account
+	// page can change them.
+	Preferences struct {
+		Theme      string `json:"theme"`
+		TimeFormat string `json:"time_format"`
+	}
 	Claims    string
 	Profile   string
 	Refreshes int
@@ -146,7 +167,12 @@ type visitor struct {
 
 func (v *visitor) SignedIn() bool { return v.token != nil }
 
-func (v *visitor) Expires() string { return v.token.Expiry.Format(time.TimeOnly) }
+func (v *visitor) Expires() string {
+	if v.Preferences.TimeFormat == "24h" {
+		return v.token.Expiry.Format("15:04")
+	}
+	return v.token.Expiry.Format(time.Kitchen)
+}
 
 // visitor returns the browser's visitor with the app locked, and a function
 // that unlocks it.
@@ -167,6 +193,12 @@ func (a *app) visitor(w http.ResponseWriter, r *http.Request) (*visitor, func())
 func (a *app) home(w http.ResponseWriter, r *http.Request) {
 	v, done := a.visitor(w, r)
 	defer done()
+	if v.SignedIn() {
+		// It still works with the last ones it got.
+		if err := a.syncPreferences(r.Context(), v, http.MethodGet, nil); err != nil {
+			log.Print(err)
+		}
+	}
 	if err := page.Execute(w, v); err != nil {
 		log.Print(err)
 	}
@@ -237,6 +269,48 @@ func (a *app) load(ctx context.Context, v *visitor, tok *oauth2.Token) error {
 	v.Roles, v.sessionID = granted.Roles, granted.SessionID
 	v.token, v.idToken, v.Claims, v.Profile = tok, raw, pretty(claims), pretty(profile)
 	return nil
+}
+
+// syncPreferences asks for the visitor's preferences, after changing the ones in
+// changes if the method is PATCH.
+func (a *app) syncPreferences(ctx context.Context, v *visitor, method string, changes map[string]string) error {
+	body, err := json.Marshal(changes)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, method, a.issuer+"/api/preferences", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	v.token.SetAuthHeader(req)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode != http.StatusOK {
+		msg, _ := io.ReadAll(res.Body)
+		return fmt.Errorf("preferences: %s: %s", res.Status, msg)
+	}
+	return json.NewDecoder(res.Body).Decode(&v.Preferences)
+}
+
+func (a *app) savePreferences(w http.ResponseWriter, r *http.Request) {
+	v, done := a.visitor(w, r)
+	defer done()
+	defer http.Redirect(w, r, "/", http.StatusSeeOther)
+	if !v.SignedIn() {
+		return
+	}
+	changes := map[string]string{}
+	for _, key := range []string{"theme", "time_format"} {
+		if value := r.PostFormValue(key); value != "" {
+			changes[key] = value
+		}
+	}
+	if err := a.syncPreferences(r.Context(), v, http.MethodPatch, changes); err != nil {
+		v.Message = err.Error()
+	}
 }
 
 func pretty(v any) string {

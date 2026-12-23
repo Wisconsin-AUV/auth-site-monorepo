@@ -44,6 +44,16 @@ type AppGroupAccess struct {
 	Role    pgtype.Text `json:"role"`
 }
 
+type AppPreference struct {
+	AppID        uuid.UUID `json:"app_id"`
+	Key          string    `json:"key"`
+	Label        string    `json:"label"`
+	Type         string    `json:"type"`
+	Choices      []byte    `json:"choices"`
+	DefaultValue []byte    `json:"default_value"`
+	Position     int32     `json:"position"`
+}
+
 type AppRedirectUri struct {
 	AppID uuid.UUID `json:"app_id"`
 	Kind  string    `json:"kind"`
@@ -313,4 +323,11 @@ type UserAttribute struct {
 	UserID      uuid.UUID `json:"user_id"`
 	AttributeID uuid.UUID `json:"attribute_id"`
 	Value       []byte    `json:"value"`
+}
+
+type UserPreference struct {
+	UserID    uuid.UUID          `json:"user_id"`
+	Key       string             `json:"key"`
+	Value     []byte             `json:"value"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }

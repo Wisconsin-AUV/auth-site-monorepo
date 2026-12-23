@@ -37,6 +37,7 @@ import (
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/invite"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/logs"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/openid"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/preference"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/rpc"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/seal"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/settings"
@@ -238,6 +239,7 @@ func run() error {
 	signInMux.HandleFunc("GET /auth/slack/login", slack.Login)
 	signInMux.HandleFunc("GET /auth/slack/callback", slack.Callback)
 	signInMux.HandleFunc("PUT /api/app/roles", app.RolesHandler(pool))
+	signInMux.HandleFunc("PUT /api/app/preferences", app.PreferencesHandler(pool))
 	if cfg.TestAccounts {
 		slog.Warn("AUTH_TEST_ACCOUNTS is on, so anyone who can reach this server can sign in as an admin", "guide", cfg.PublicURL+"/test-accounts")
 		tests := testaccount.NewService(pool, testaccount.Options{Cookies: cookies, SignInURL: cfg.PublicURL, AccountURL: cfg.IDURL})
@@ -262,6 +264,7 @@ func run() error {
 	handle(authv1connect.NewAppServiceHandler(app.NewService(pool, cfg.PublicURL), rpcOpts))
 	handle(authv1connect.NewGroupServiceHandler(group.NewService(pool), rpcOpts))
 	handle(authv1connect.NewAttributeServiceHandler(attribute.NewService(pool), rpcOpts))
+	handle(authv1connect.NewPreferenceServiceHandler(preference.NewService(pool), rpcOpts))
 	handle(authv1connect.NewAccessServiceHandler(access.NewService(pool), rpcOpts))
 	handle(authv1connect.NewAuditServiceHandler(audit.NewService(pool), rpcOpts))
 	handle(authv1connect.NewAdminServiceHandler(admin.NewService(settingsStore, mailer), rpcOpts))

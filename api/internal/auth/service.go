@@ -21,6 +21,7 @@ import (
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1/authv1connect"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/email"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/field"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/rpc"
 )
 
@@ -136,6 +137,14 @@ func (s *Service) GetSession(ctx context.Context, _ *authv1.GetSessionRequest) (
 		}
 		out.User = user
 		out.SignedInAt = timestamppb.New(sess.SignedInAt)
+		// Package preference imports this one, so its key is spelled out here.
+		theme, err := s.q.GetUserPreference(ctx, db.GetUserPreferenceParams{UserID: sess.User.ID, Key: "theme"})
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, rpc.Internal(err, "load theme")
+		}
+		if t := field.Format(theme); t != "auto" {
+			out.Theme = t
+		}
 	}
 	if !out.SignupEnabled {
 		open, err := s.q.ApprovedSignupOpen(ctx)

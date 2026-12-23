@@ -16,9 +16,9 @@ import (
 const sessionSlot = `<script type="application/json" id="session">`
 
 // Session returns the JSON to put in index.html for a request, which must be
-// safe inside a script element. It returns false when it answered the request
-// itself.
-type Session func(w http.ResponseWriter, r *http.Request) (json []byte, ok bool)
+// safe inside a script element, and the theme to show it in: light, dark, or
+// empty for the device's. It returns false when it answered the request itself.
+type Session func(w http.ResponseWriter, r *http.Request) (json []byte, theme string, ok bool)
 
 // Handler serves files from dir. Unknown paths get index.html so client-side
 // routes like /admin/users survive a page reload.
@@ -92,12 +92,16 @@ func serveIndex(w http.ResponseWriter, r *http.Request, dir string, session Sess
 	}
 	// It has someone's account in it, so nothing may keep a copy.
 	w.Header().Set("Cache-Control", "no-store")
-	data, ok := session(w, r)
+	data, theme, ok := session(w, r)
 	if !ok {
 		return
 	}
 	if before, after, found := bytes.Cut(page, []byte(sessionSlot)); found {
 		page = bytes.Join([][]byte{before, []byte(sessionSlot), data, after}, nil)
+	}
+	// Set here, since it would flash if the web app did it.
+	if theme == "light" || theme == "dark" {
+		page = bytes.Replace(page, []byte("<html"), []byte(`<html data-theme="`+theme+`"`), 1)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Length", strconv.Itoa(len(page)))

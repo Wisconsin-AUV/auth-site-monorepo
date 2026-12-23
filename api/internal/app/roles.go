@@ -5,21 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"regexp"
 	"slices"
 	"strings"
-	"time"
 	"unicode/utf8"
 
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/audit"
-	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/auth"
 	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
 )
 
@@ -27,10 +22,6 @@ const (
 	maxRoles       = 50
 	maxPermissions = 50
 	maxPermission  = 200
-	maxRolesBody   = 256 << 10
-	// maxRoleCalls is how often an app can send its roles in an hour. It only has
-	// to when it starts.
-	maxRoleCalls = 60
 )
 
 // RoleSpec describes one of an app's roles.
@@ -144,92 +135,33 @@ func setRoles(ctx context.Context, q *db.Queries, a db.App, roles []RoleSpec, by
 	})
 }
 
-// RolesHandler takes the list of roles an app sends when it starts, signed in
-// with its client ID and secret. An app can only describe its own roles, not
-// give them to anyone.
+// RolesHandler takes the list of roles an app sends when it starts. An app can
+// only describe its own roles, not give them to anyone.
 func RolesHandler(pool *pgxpool.Pool) http.HandlerFunc {
-	// Every change is audited, and an app could bury everything else in there.
-	limit := auth.NewRequestLimit(maxRoleCalls, time.Hour, nil)
-	return func(w http.ResponseWriter, r *http.Request) {
-		answer := func(status int, msg string) {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(status)
-			_ = json.NewEncoder(w).Encode(map[string]string{"error": msg})
-		}
-		fail := func(err error) {
-			slog.ErrorContext(r.Context(), "save an app's roles", "err", err)
-			answer(http.StatusInternalServerError, "could not save the roles; try again")
-		}
-
-		rawID, secret, _ := r.BasicAuth()
-		id, err := uuid.Parse(rawID)
-		if err == nil {
-			err = CheckSecret(r.Context(), db.New(pool), id, secret)
-			if err != nil && !errors.Is(err, ErrWrongSecret) {
-				fail(err)
-				return
-			}
-		}
-		if err != nil {
-			w.Header().Set("WWW-Authenticate", `Basic realm="client ID and secret"`)
-			answer(http.StatusUnauthorized, ErrWrongSecret.Error())
-			return
-		}
-		if !limit.AllowKey(id.String()) {
-			answer(http.StatusTooManyRequests, "the app has sent its roles too often; try again in an hour")
-			return
-		}
-
-		var body struct {
+	return receive(pool, "roles", func(body []byte) (change, error) {
+		var sent struct {
 			Roles []RoleSpec `json:"roles"`
 		}
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRolesBody)).Decode(&body); err != nil {
-			answer(http.StatusBadRequest, "the body must be JSON like {\"roles\": [{\"key\": \"admin\", \"label\": \"Admin\", \"permissions\": []}]}")
-			return
+		if json.Unmarshal(body, &sent) != nil {
+			return nil, errors.New(`the body must be JSON like {"roles": [{"key": "admin", "label": "Admin", "permissions": []}]}`)
 		}
 		// Almost certainly a bug in the app, and taking it at its word would
 		// remove every role.
-		if len(body.Roles) == 0 {
-			answer(http.StatusBadRequest, "the list of roles is empty")
-			return
+		if len(sent.Roles) == 0 {
+			return nil, errors.New("the list of roles is empty")
 		}
-		roles, err := cleanRoles(body.Roles)
+		roles, err := cleanRoles(sent.Roles)
 		if err != nil {
-			answer(http.StatusBadRequest, err.Error())
-			return
+			return nil, err
 		}
-		err = receiveRoles(r.Context(), pool, id, roles)
-		if errors.Is(err, pgx.ErrNoRows) {
-			answer(http.StatusUnauthorized, ErrWrongSecret.Error())
-			return
-		}
-		if err != nil {
-			fail(err)
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
-	}
-}
-
-func receiveRoles(ctx context.Context, pool *pgxpool.Pool, id uuid.UUID, roles []RoleSpec) error {
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	q := db.New(tx)
-	a, err := q.LockApp(ctx, id)
-	if err != nil {
-		return fmt.Errorf("lock app: %w", err)
-	}
-	if err := setRoles(ctx, q, a, roles, a.Name+" (app)"); err != nil {
-		return err
-	}
-	if err := q.MarkAppRolesSent(ctx, a.ID); err != nil {
-		return fmt.Errorf("mark roles sent: %w", err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit: %w", err)
-	}
-	return nil
+		return func(ctx context.Context, q *db.Queries, a db.App) error {
+			if err := setRoles(ctx, q, a, roles, sentBy(a)); err != nil {
+				return err
+			}
+			if err := q.MarkAppRolesSent(ctx, a.ID); err != nil {
+				return fmt.Errorf("mark roles sent: %w", err)
+			}
+			return nil
+		}, nil
+	})
 }

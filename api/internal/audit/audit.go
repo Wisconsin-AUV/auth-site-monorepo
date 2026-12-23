@@ -20,6 +20,7 @@ const (
 	AppDelete           = "app.delete"
 	AppOpen             = "app.open"
 	AppRoles            = "app.roles"
+	AppPreferences      = "app.preferences"
 	AppSecretAdd        = "app.secret_add"    //nolint:gosec // the name of an action
 	AppSecretRemove     = "app.secret_remove" //nolint:gosec // the name of an action
 	AppUpdate           = "app.update"

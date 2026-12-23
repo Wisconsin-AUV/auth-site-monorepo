@@ -345,7 +345,7 @@ func TestAppCantFloodTheAuditLog(t *testing.T) {
 		h(w, r)
 		return w.Code
 	}
-	for i := range maxRoleCalls {
+	for i := range maxSends {
 		if status := send([]string{"A", "B"}[i%2]); status != http.StatusNoContent {
 			t.Fatalf("call %d: status = %d", i, status)
 		}
@@ -353,7 +353,70 @@ func TestAppCantFloodTheAuditLog(t *testing.T) {
 	if status := send("C"); status != http.StatusTooManyRequests {
 		t.Errorf("status = %d", status)
 	}
-	if n := auditCount(t, pool, "app.roles", a); n != maxRoleCalls {
-		t.Errorf("%d audit entries, want %d", n, maxRoleCalls)
+	if n := auditCount(t, pool, "app.roles", a); n != maxSends {
+		t.Errorf("%d audit entries, want %d", n, maxSends)
+	}
+}
+
+func TestAppsSendTheirPreferences(t *testing.T) {
+	pool := testPool(t)
+	a, secret := testApp(t, pool)
+	other, otherSecret := testApp(t, pool)
+	h := PreferencesHandler(pool)
+	send := func(a db.App, secret, body string) (int, string) {
+		t.Helper()
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/api/app/preferences", strings.NewReader(body))
+		r.SetBasicAuth(a.ID.String(), secret)
+		w := httptest.NewRecorder()
+		h(w, r)
+		return w.Code, w.Body.String()
+	}
+	key := "t" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	list := func(fields string) string {
+		return `{"preferences": [{"key": "` + key + `", "label": "Units", ` + fields + `}]}`
+	}
+	const metric, imperial = `{"value": "metric", "label": "Metric"}`, `{"value": "imperial", "label": "Imperial"}`
+	units := list(`"type": "choice", "choices": [` + metric + `, ` + imperial + `], "default": "metric"`)
+
+	for _, tt := range []struct {
+		name, secret, body string
+		status, audited    int
+	}{
+		{"another app's secret", otherSecret, units, 401, 0},
+		{"first time", secret, units, 204, 1},
+		{"again", secret, units, 204, 1},
+		{"edited", secret, list(`"type": "choice", "choices": [` + metric + `, ` + imperial + `]`), 204, 2},
+		{"no list", secret, `{}`, 400, 2},
+		{"theme", secret, `{"preferences": [{"key": "theme", "label": "Theme", "type": "text"}]}`, 400, 2},
+		{"bad key", secret, `{"preferences": [{"key": "Time format", "label": "Time format", "type": "text"}]}`, 400, 2},
+		{"no type", secret, list(`"type": "color"`), 400, 2},
+		{"no choices", secret, list(`"type": "choice"`), 400, 2},
+		{"same choice twice", secret, list(`"type": "choice", "choices": [` + metric + `, ` + metric + `]`), 400, 2},
+		{"default isn't a choice", secret, list(`"type": "choice", "choices": [` + metric + `], "default": "imperial"`), 400, 2},
+		{"default is the wrong type", secret, list(`"type": "boolean", "default": "yes"`), 400, 2},
+	} {
+		if status, body := send(a, tt.secret, tt.body); status != tt.status {
+			t.Errorf("%s: status = %d, want %d: %s", tt.name, status, tt.status, body)
+		}
+		if n := auditCount(t, pool, "app.preferences", a); n != tt.audited {
+			t.Errorf("%s: %d audit entries, want %d", tt.name, n, tt.audited)
+		}
+	}
+
+	if status, body := send(other, otherSecret, list(`"type": "number"`)); status != 409 || !strings.Contains(body, a.Name) {
+		t.Errorf("another type for a key in use: %d %s", status, body)
+	}
+	if status, body := send(other, otherSecret, list(`"type": "choice", "choices": [`+imperial+`]`)); status != 204 {
+		t.Errorf("other choices for a key in use: %d %s", status, body)
+	}
+	res, err := NewService(pool, "").GetApp(t.Context(), &authv1.GetAppRequest{Id: a.ID.String()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := res.GetPreferences(); len(got) != 1 || len(got[0].GetChoices()) != 2 || got[0].GetDefaultValue() != "" {
+		t.Errorf("preferences = %v", got)
+	}
+	if status, _ := send(a, secret, `{"preferences": []}`); status != 204 {
+		t.Errorf("an app can't stop sharing: %d", status)
 	}
 }

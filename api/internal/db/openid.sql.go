@@ -384,7 +384,7 @@ func (q *Queries) FinishAuthRequest(ctx context.Context, arg FinishAuthRequestPa
 }
 
 const getAccessTokenUser = `-- name: GetAccessTokenUser :one
-SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.pending_email, u.disabled, u.created_at, u.last_login_at, t.scopes, x.roles FROM access_tokens t
+SELECT u.id, u.name, u.username, u.email, u.email_verified_at, u.pending_email, u.disabled, u.created_at, u.last_login_at, a.app_id, t.scopes, x.roles FROM access_tokens t
 JOIN app_sessions a ON a.id = t.app_session_id
 JOIN sessions s ON s.id = a.session_id
 JOIN users u ON u.id = s.user_id
@@ -393,9 +393,10 @@ WHERE t.id = $1 AND t.expires_at > now() AND s.expires_at > now() AND x.allowed
 `
 
 type GetAccessTokenUserRow struct {
-	User   User     `json:"user"`
-	Scopes []string `json:"scopes"`
-	Roles  []string `json:"roles"`
+	User   User      `json:"user"`
+	AppID  uuid.UUID `json:"app_id"`
+	Scopes []string  `json:"scopes"`
+	Roles  []string  `json:"roles"`
 }
 
 func (q *Queries) GetAccessTokenUser(ctx context.Context, id uuid.UUID) (GetAccessTokenUserRow, error) {
@@ -411,6 +412,7 @@ func (q *Queries) GetAccessTokenUser(ctx context.Context, id uuid.UUID) (GetAcce
 		&i.User.Disabled,
 		&i.User.CreatedAt,
 		&i.User.LastLoginAt,
+		&i.AppID,
 		&i.Scopes,
 		&i.Roles,
 	)

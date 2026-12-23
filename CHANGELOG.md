@@ -18,6 +18,7 @@ All notable changes to this project are documented here. The format follows
 - The list of groups shows who’s in each one and what its roles can do, and you can search it by person or app
 - Apps send the roles they have to `PUT /api/app/roles`
 - Attributes: what admins keep track of about people, such as a graduation year. Invites, approved emails, and `auth user create --set` can fill them in, and each one can be shared with apps
+- Preferences that follow people between apps: the theme, and any others that apps send to `PUT /api/app/preferences`. Apps read and change them at `/api/preferences`, and people can on their account page
 - Accounts and the admin panel have their own address, `AUTH_ID_URL`
 - Apps are told within seconds when someone signs out, is deactivated, or loses access
 - Signing keys rotate every 90 days, and admins can replace them right away

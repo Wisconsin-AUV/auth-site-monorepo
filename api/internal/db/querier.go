@@ -12,6 +12,7 @@ import (
 )
 
 type Querier interface {
+	AddAppPreference(ctx context.Context, arg AddAppPreferenceParams) error
 	AddAppRedirectURI(ctx context.Context, arg AddAppRedirectURIParams) error
 	AddAppSecret(ctx context.Context, arg AddAppSecretParams) (AddAppSecretRow, error)
 	AddApprovedEmail(ctx context.Context, arg AddApprovedEmailParams) (ApprovedEmail, error)
@@ -27,6 +28,7 @@ type Querier interface {
 	ApprovedSignupOpen(ctx context.Context) (bool, error)
 	ClearApprovedEmailAttributes(ctx context.Context, email string) error
 	ClearUserAttribute(ctx context.Context, arg ClearUserAttributeParams) error
+	ClearUserPreference(ctx context.Context, arg ClearUserPreferenceParams) error
 	// Under a new token, so that a copy of the old one isn't confirmed too.
 	ConfirmIDSession(ctx context.Context, arg ConfirmIDSessionParams) (int64, error)
 	CopyApprovedEmailAttributes(ctx context.Context, arg CopyApprovedEmailAttributesParams) ([]CopyApprovedEmailAttributesRow, error)
@@ -54,6 +56,7 @@ type Querier interface {
 	DatabaseSize(ctx context.Context) (int64, error)
 	DeleteApp(ctx context.Context, id uuid.UUID) error
 	DeleteAppAccessToken(ctx context.Context, arg DeleteAppAccessTokenParams) error
+	DeleteAppPreferences(ctx context.Context, appID uuid.UUID) error
 	DeleteAppRedirectURIs(ctx context.Context, appID uuid.UUID) error
 	DeleteAppSecret(ctx context.Context, arg DeleteAppSecretParams) (int64, error)
 	DeleteAppSecrets(ctx context.Context, appID uuid.UUID) error
@@ -130,6 +133,7 @@ type Querier interface {
 	GetUserByIdentity(ctx context.Context, arg GetUserByIdentityParams) (User, error)
 	GetUserByLogin(ctx context.Context, login string) (User, error)
 	GetUserDetails(ctx context.Context, userID uuid.UUID) (GetUserDetailsRow, error)
+	GetUserPreference(ctx context.Context, arg GetUserPreferenceParams) ([]byte, error)
 	GetWaitingApp(ctx context.Context, id uuid.UUID) (App, error)
 	InsertAuditEntry(ctx context.Context, arg InsertAuditEntryParams) error
 	IsAdmin(ctx context.Context, id uuid.UUID) (bool, error)
@@ -144,6 +148,7 @@ type Querier interface {
 	// whoever uses them one.
 	ListAdminGrants(ctx context.Context) ([]string, error)
 	ListAppAccess(ctx context.Context, appID uuid.UUID) ([]ListAppAccessRow, error)
+	ListAppPreferences(ctx context.Context, appID uuid.UUID) ([]AppPreference, error)
 	// Leaves out a removed role once nobody has it.
 	ListAppRoles(ctx context.Context, appID pgtype.UUID) ([]AppRole, error)
 	ListAppSecretHashes(ctx context.Context, appID uuid.UUID) ([][]byte, error)
@@ -168,6 +173,8 @@ type Querier interface {
 	ListInviteGroups(ctx context.Context, inviteIds []int64) ([]ListInviteGroupsRow, error)
 	ListInviteUses(ctx context.Context, inviteIds []int64) ([]ListInviteUsesRow, error)
 	ListInvites(ctx context.Context) ([]ListInvitesRow, error)
+	// What other apps say the type of each key is.
+	ListOtherPreferenceTypes(ctx context.Context, arg ListOtherPreferenceTypesParams) ([]ListOtherPreferenceTypesRow, error)
 	ListPasskeys(ctx context.Context, userID uuid.UUID) ([]Passkey, error)
 	ListSessions(ctx context.Context, arg ListSessionsParams) ([]ListSessionsRow, error)
 	ListSettings(ctx context.Context) ([]ListSettingsRow, error)
@@ -177,9 +184,12 @@ type Querier interface {
 	ListUsedChoices(ctx context.Context, attributeID uuid.UUID) ([]string, error)
 	ListUsedNames(ctx context.Context, names []string) ([]string, error)
 	ListUserAccess(ctx context.Context, userID uuid.UUID) ([]ListUserAccessRow, error)
+	// The preferences of every app someone can use.
+	ListUserAppPreferences(ctx context.Context, userID uuid.UUID) ([]ListUserAppPreferencesRow, error)
 	// One person's values, or everyone's.
 	ListUserAttributes(ctx context.Context, userID pgtype.UUID) ([]UserAttribute, error)
 	ListUserGroups(ctx context.Context, userID uuid.UUID) ([]Group, error)
+	ListUserPreferences(ctx context.Context, userID uuid.UUID) ([]UserPreference, error)
 	ListUsers(ctx context.Context) ([]ListUsersRow, error)
 	// Changes to an app's roles and to who has them take this first, so a role
 	// can't be removed while it is being given.
@@ -194,6 +204,9 @@ type Querier interface {
 	LockAttributes(ctx context.Context) ([]Attribute, error)
 	LockEmailCode(ctx context.Context, arg LockEmailCodeParams) (LockEmailCodeRow, error)
 	LockInternalApp(ctx context.Context) (App, error)
+	// Held while an app's list is checked against the others', so two apps can't
+	// give a key different types at the same time.
+	LockPreferences(ctx context.Context) error
 	LockRefreshToken(ctx context.Context, arg LockRefreshTokenParams) (LockRefreshTokenRow, error)
 	// Held while deciding whether a new key is due, so only one is made.
 	LockSigningKeys(ctx context.Context) error
@@ -237,6 +250,7 @@ type Querier interface {
 	SetPendingEmail(ctx context.Context, arg SetPendingEmailParams) (User, error)
 	SetUserAttribute(ctx context.Context, arg SetUserAttributeParams) error
 	SetUserDisabled(ctx context.Context, arg SetUserDisabledParams) (User, error)
+	SetUserPreference(ctx context.Context, arg SetUserPreferenceParams) error
 	SignedUpApproved(ctx context.Context, arg SignedUpApprovedParams) (bool, error)
 	StartBackup(ctx context.Context, id int64) (int64, error)
 	TakePasskeyRequest(ctx context.Context, arg TakePasskeyRequestParams) ([]byte, error)

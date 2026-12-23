@@ -97,7 +97,7 @@ VALUES (@app_session_id, @scopes, now() + make_interval(secs => @ttl_seconds::fl
 RETURNING id, expires_at;
 
 -- name: GetAccessTokenUser :one
-SELECT sqlc.embed(u), t.scopes, x.roles FROM access_tokens t
+SELECT sqlc.embed(u), a.app_id, t.scopes, x.roles FROM access_tokens t
 JOIN app_sessions a ON a.id = t.app_session_id
 JOIN sessions s ON s.id = a.session_id
 JOIN users u ON u.id = s.user_id

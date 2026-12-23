@@ -30,7 +30,7 @@ func testDir(t *testing.T) string {
 	return dir
 }
 
-func noSession(http.ResponseWriter, *http.Request) ([]byte, bool) { return nil, true }
+func noSession(http.ResponseWriter, *http.Request) ([]byte, string, bool) { return nil, "", true }
 
 func get(t *testing.T, h http.Handler, path, acceptEncoding string) *httptest.ResponseRecorder {
 	t.Helper()
@@ -95,12 +95,12 @@ func TestCompressed(t *testing.T) {
 }
 
 func TestSessionInPage(t *testing.T) {
-	h := Handler(testDir(t), func(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	h := Handler(testDir(t), func(w http.ResponseWriter, r *http.Request) ([]byte, string, bool) {
 		if r.URL.Path == "/away" {
 			http.Redirect(w, r, "/sign-in", http.StatusSeeOther)
-			return nil, false
+			return nil, "", false
 		}
-		return []byte(`{"teamName":"Wisconsin AUV"}`), true
+		return []byte(`{"teamName":"Wisconsin AUV"}`), "", true
 	})
 	if got, want := get(t, h, "/", "").Body.String(), sessionSlot+`{"teamName":"Wisconsin AUV"}</script>`; !strings.Contains(got, want) {
 		t.Errorf("page = %s, want it to have %s", got, want)
@@ -110,5 +110,19 @@ func TestSessionInPage(t *testing.T) {
 	}
 	if w := get(t, h, "/assets/app-abc.js", ""); strings.Contains(w.Body.String(), "teamName") {
 		t.Error("the session is in a file that is cached for everyone")
+	}
+}
+
+func TestTheme(t *testing.T) {
+	for theme, want := range map[string]string{
+		"dark":       `<html data-theme="dark">`,
+		"light":      `<html data-theme="light">`,
+		"":           `<html>`,
+		`"><script>`: `<html>`,
+	} {
+		h := Handler(testDir(t), func(http.ResponseWriter, *http.Request) ([]byte, string, bool) { return nil, theme, true })
+		if got := get(t, h, "/", "").Body.String(); !strings.HasPrefix(got, want) {
+			t.Errorf("%q: page = %s, want it to start with %s", theme, got, want)
+		}
 	}
 }

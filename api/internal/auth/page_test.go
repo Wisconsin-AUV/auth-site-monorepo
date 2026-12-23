@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 
 	authv1 "github.com/Wisconsin-AUV/auth-site-monorepo/api/gen/wisconsinauv/auth/v1"
+	"github.com/Wisconsin-AUV/auth-site-monorepo/api/internal/db"
 )
 
 func TestElsewhere(t *testing.T) {
@@ -62,7 +63,7 @@ func TestPageSession(t *testing.T) {
 		if c != nil {
 			r.AddCookie(c)
 		}
-		data, ok := s.PageSession(httptest.NewRecorder(), r)
+		data, _, ok := s.PageSession(httptest.NewRecorder(), r)
 		if !ok {
 			t.Fatal("the page was answered with something else")
 		}
@@ -74,6 +75,17 @@ func TestPageSession(t *testing.T) {
 	}
 
 	data, res := load(cookie)
+	if res.GetTheme() != "" {
+		t.Errorf("theme = %q for someone who hasn't picked", res.GetTheme())
+	}
+	for picked, want := range map[string]string{"dark": "dark", "auto": ""} {
+		if err := s.q.SetUserPreference(ctx, db.SetUserPreferenceParams{UserID: u.ID, Key: "theme", Value: []byte(`"` + picked + `"`)}); err != nil {
+			t.Fatal(err)
+		}
+		if _, res := load(cookie); res.GetTheme() != want {
+			t.Errorf("theme = %q after picking %s", res.GetTheme(), picked)
+		}
+	}
 	if strings.Contains(data, "<") {
 		t.Errorf("the name can end the script element: %s", data)
 	}

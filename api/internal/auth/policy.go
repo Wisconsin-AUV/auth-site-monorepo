@@ -66,6 +66,9 @@ var policies = map[Site]map[string]access{
 		authv1connect.PasskeyServiceListMyPasskeysProcedure:    signedIn,
 		authv1connect.PasskeyServiceRemoveMyPasskeyProcedure:   signedIn,
 
+		authv1connect.PreferenceServiceListMyPreferencesProcedure: signedIn,
+		authv1connect.PreferenceServiceSetMyPreferenceProcedure:   signedIn,
+
 		authv1connect.SessionServiceListSessionsProcedure:  admin,
 		authv1connect.SessionServiceRevokeSessionProcedure: recentAdmin,
 

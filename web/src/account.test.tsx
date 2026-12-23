@@ -1,8 +1,10 @@
 import { timestampFromMs } from '@bufbuild/protobuf/wkt'
-import { createRouterTransport } from '@connectrpc/connect'
+import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
+import { FieldType } from '@/gen/wisconsinauv/auth/v1/attribute_pb'
+import { PreferenceService } from '@/gen/wisconsinauv/auth/v1/preference_pb'
 import { SessionService } from '@/gen/wisconsinauv/auth/v1/session_pb'
 import { queryClient } from '@/lib/queryClient'
 import { router } from '@/router'
@@ -12,8 +14,20 @@ import App from './App'
 const giddey = { id: '2', name: 'Josh Giddey', username: 'giddey', email: 'giddey@wisc.edu' }
 const strong = 'Lakeshore-Heron-77'
 
-async function setup({ hasPassword = true, pendingEmail = '', emailCodesEnabled = true } = {}) {
-  const calls = { updateProfile: vi.fn(), changePassword: vi.fn(), revoke: vi.fn() }
+async function setup({
+  hasPassword = true,
+  pendingEmail = '',
+  emailCodesEnabled = true,
+  theme = '',
+  preferencesFail = false,
+} = {}) {
+  const calls = {
+    updateProfile: vi.fn(),
+    changePassword: vi.fn(),
+    revoke: vi.fn(),
+    setPreference: vi.fn(),
+  }
+  const values: Record<string, string> = {}
   let sessions = [
     { id: 'phone', device: 'Safari on iOS', lastSeenAt: timestampFromMs(1000) },
     { id: 'here', device: 'Firefox on Linux', current: true },
@@ -23,6 +37,7 @@ async function setup({ hasPassword = true, pendingEmail = '', emailCodesEnabled 
       getSession: () => ({
         user: { ...giddey, emailVerified: true, hasPassword, pendingEmail },
         emailCodesEnabled,
+        theme,
         authUrl: 'https://auth.test',
         idUrl: window.location.origin,
       }),
@@ -35,6 +50,35 @@ async function setup({ hasPassword = true, pendingEmail = '', emailCodesEnabled 
       changePassword: (req) => {
         calls.changePassword(req.currentPassword, req.newPassword)
         sessions = sessions.filter((s) => s.current)
+        return {}
+      },
+    })
+    service(PreferenceService, {
+      listMyPreferences: () => ({
+        preferences: [
+          { preference: { key: 'theme', label: 'Theme', type: FieldType.CHOICE } },
+          {
+            preference: {
+              key: 'sounds',
+              label: 'Play sounds',
+              type: FieldType.BOOLEAN,
+              defaultValue: 'true',
+            },
+            value: values.sounds,
+            apps: [{ name: 'Krill' }, { name: 'Sim' }],
+          },
+          {
+            preference: { key: 'rows', label: 'Rows per page', type: FieldType.NUMBER },
+            value: values.rows,
+            apps: [{ name: 'Krill' }],
+          },
+        ],
+      }),
+      setMyPreference: ({ key, value }) => {
+        calls.setPreference(key, value)
+        if (preferencesFail) throw new ConnectError('try again', Code.Internal)
+        if (key === 'theme') theme = value === 'auto' ? '' : value
+        else values[key] = value
         return {}
       },
     })
@@ -133,6 +177,44 @@ describe('account page', () => {
     expect(screen.queryByLabelText('Verify your new email')).not.toBeInTheDocument()
     expect(updateProfile).toHaveBeenLastCalledWith('Josh Giddey', 'giddey@wisc.edu')
     expect(screen.getByRole('button', { name: 'Edit profile' })).toHaveFocus()
+  })
+
+  it('shows a theme as soon as it’s picked, and takes it back if it wasn’t saved', async () => {
+    const { setPreference } = await setup({ theme: 'light' })
+    const root = document.documentElement
+    expect(root.dataset.theme).toBe('light')
+    expect(screen.getByRole('radio', { name: 'Light' })).toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
+    expect(root.dataset.theme).toBe('dark')
+    await waitFor(() => expect(setPreference).toHaveBeenCalledWith('theme', 'dark'))
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked())
+    fireEvent.click(screen.getByRole('radio', { name: 'Auto' }))
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Auto' })).toBeChecked())
+    expect(root.dataset.theme).toBeUndefined()
+
+    cleanup()
+    queryClient.clear()
+    await setup({ theme: 'light', preferencesFail: true })
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
+    expect(await screen.findByText('Could not save the theme')).toBeInTheDocument()
+    expect(root.dataset.theme).toBe('light')
+    expect(screen.getByRole('radio', { name: 'Light' })).toBeChecked()
+  })
+
+  it('saves the preferences that apps share', async () => {
+    const { setPreference } = await setup()
+    expect(await screen.findByText('Used by Krill and Sim')).toBeInTheDocument()
+    const sounds = screen.getByRole('switch', { name: 'Play sounds' })
+    expect(sounds).toBeChecked()
+    fireEvent.click(sounds)
+    await waitFor(() => expect(sounds).not.toBeChecked())
+    expect(setPreference).toHaveBeenLastCalledWith('sounds', 'false')
+
+    const rows = screen.getByRole('spinbutton', { name: 'Rows per page' })
+    fireEvent.change(rows, { target: { value: '50' } })
+    expect(setPreference).toHaveBeenCalledTimes(1)
+    fireEvent.blur(rows)
+    await waitFor(() => expect(setPreference).toHaveBeenLastCalledWith('rows', '50'))
   })
 
   it('offers emailed codes only when the server can send them', async () => {

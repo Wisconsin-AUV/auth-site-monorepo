@@ -133,6 +133,9 @@ func TestOnlyThesePoliciesAreBelowAdmin(t *testing.T) {
 		authv1connect.PasskeyServiceListMyPasskeysProcedure:      true,
 		authv1connect.PasskeyServiceRemoveMyPasskeyProcedure:     true,
 
+		authv1connect.PreferenceServiceListMyPreferencesProcedure: true,
+		authv1connect.PreferenceServiceSetMyPreferenceProcedure:   true,
+
 		authv1connect.TestAccountServiceListTestRolesProcedure:       true,
 		authv1connect.TestAccountServiceSignInAsTestAccountProcedure: true,
 	}

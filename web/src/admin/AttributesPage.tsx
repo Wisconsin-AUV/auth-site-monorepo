@@ -241,7 +241,9 @@ export function AttributesPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Heading>Attributes</Heading>
-          <Text className="mt-1">What you keep track of about people. Only admins see these.</Text>
+          <Text className="mt-1">
+            What you keep track of about people. Only admins see these, and apps if you share them.
+          </Text>
         </div>
         <Button onClick={() => setCreating(true)}>
           <PlusIcon data-slot="icon" />

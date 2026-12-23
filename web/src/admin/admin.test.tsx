@@ -169,6 +169,18 @@ function setup({
         issuer: 'https://auth.test',
         roles: [labeler, admin, viewer],
         groups: [{ group: leads, role: grantRole }],
+        preferences: [
+          {
+            key: 'units',
+            label: 'Units',
+            type: FieldType.CHOICE,
+            choices: [
+              { value: 'm', label: 'Meters' },
+              { value: 'ft', label: 'Feet' },
+            ],
+            defaultValue: 'ft',
+          },
+        ],
       }),
       createApp: () => ({ app, issuer: 'https://auth.test', clientSecret: SECRET }),
       setAppRoles: (req) => {
@@ -414,6 +426,14 @@ describe('admin', () => {
     expect(screen.getByRole('button', { name: 'Move Labeler up' })).toHaveFocus()
     click('button', 'Save roles')
     await waitFor(() => expect(setAppRoles).toHaveBeenCalledWith(['admin', 'labeler']))
+  })
+
+  it('shows the preferences an app shares', async () => {
+    await router.navigate('/admin/apps/krill?tab=preferences')
+    setup()
+    expect(await screen.findByText('Units')).toBeVisible()
+    expect(screen.getByText('Feet (default)')).toBeVisible()
+    expect(screen.getByText('Meters')).toBeVisible()
   })
 
   it('links everyone in the audit log who still has an account', async () => {

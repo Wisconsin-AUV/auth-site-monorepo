@@ -41,30 +41,17 @@ func NewService(pool *pgxpool.Pool) *Service {
 	return &Service{pool: pool, q: db.New(pool)}
 }
 
-var types = map[authv1.FieldType]field.Type{
-	authv1.FieldType_FIELD_TYPE_TEXT:    field.Text,
-	authv1.FieldType_FIELD_TYPE_NUMBER:  field.Number,
-	authv1.FieldType_FIELD_TYPE_BOOLEAN: field.Boolean,
-	authv1.FieldType_FIELD_TYPE_CHOICE:  field.Choice,
-	authv1.FieldType_FIELD_TYPE_DATE:    field.Date,
-}
-
 func toProto(a db.Attribute, users int32) *authv1.Attribute {
-	out := &authv1.Attribute{
+	return &authv1.Attribute{
 		Id:          a.ID.String(),
 		Key:         a.Key,
 		Label:       a.Label,
 		Description: a.Description,
+		Type:        field.Type(a.Type).Proto(),
 		Choices:     a.Choices,
 		Shared:      a.Shared,
 		UserCount:   users,
 	}
-	for proto, t := range types {
-		if string(t) == a.Type {
-			out.Type = proto
-		}
-	}
-	return out
 }
 
 func cleanText(label, description string) (string, string, error) {
@@ -149,8 +136,8 @@ func (s *Service) CreateAttribute(ctx context.Context, req *authv1.CreateAttribu
 	if !field.Key.MatchString(key) {
 		return nil, rpc.Invalid("%q can't be a key: %s", key, field.KeyRule)
 	}
-	t, ok := types[req.GetType()]
-	if !ok {
+	t := field.TypeFrom(req.GetType())
+	if !t.Valid() {
 		return nil, rpc.Invalid("pick a type")
 	}
 	choices, err := cleanChoices(t, req.GetChoices())
