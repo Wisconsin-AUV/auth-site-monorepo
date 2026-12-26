@@ -1,0 +1,11 @@
+A passkey was added
+
+A passkey ({{.Passkey}}) was added to your Wisconsin AUV account, @{{.Username}}, {{.By}} at {{.Time}}. It can sign in without your password.
+
+If you expected this, there's nothing to do.
+
+Didn't expect this?
+Remove it right away, change your password, then tell an admin:
+{{.AccountURL}}
+
+© {{.Year}} {{.Team}}

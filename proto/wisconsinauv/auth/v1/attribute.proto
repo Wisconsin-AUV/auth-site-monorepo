@@ -1,0 +1,95 @@
+syntax = "proto3";
+
+package wisconsinauv.auth.v1;
+
+// AttributeService manages what admins keep track of about people, such as a
+// graduation year. People don't see their own.
+service AttributeService {
+  rpc ListAttributes(ListAttributesRequest) returns (ListAttributesResponse) {}
+  rpc CreateAttribute(CreateAttributeRequest) returns (CreateAttributeResponse) {}
+  // UpdateAttribute can't remove a choice that someone has, or would get by
+  // signing up.
+  rpc UpdateAttribute(UpdateAttributeRequest) returns (UpdateAttributeResponse) {}
+  // DeleteAttribute also deletes everyone's value for it.
+  rpc DeleteAttribute(DeleteAttributeRequest) returns (DeleteAttributeResponse) {}
+  // SetUserAttributes changes the values it is given and leaves the rest.
+  rpc SetUserAttributes(SetUserAttributesRequest) returns (SetUserAttributesResponse) {}
+}
+
+enum FieldType {
+  FIELD_TYPE_UNSPECIFIED = 0;
+  FIELD_TYPE_TEXT = 1;
+  FIELD_TYPE_NUMBER = 2;
+  FIELD_TYPE_BOOLEAN = 3;
+  FIELD_TYPE_CHOICE = 4;
+  FIELD_TYPE_DATE = 5;
+}
+
+message Attribute {
+  // UUID.
+  string id = 1;
+  // What apps receive.
+  string key = 2;
+  string label = 3;
+  string description = 4;
+  FieldType type = 5;
+  // Only for a choice.
+  repeated string choices = 6;
+  // Apps receive it for the people who use them.
+  bool shared = 7;
+  // How many people have a value.
+  int32 user_count = 8;
+}
+
+// AttributeValue is one person's value, or the one an invite gives.
+message AttributeValue {
+  string attribute_id = 1;
+  // Written as text whatever its type: 2027, true, or 2027-05-10. Empty for
+  // none.
+  string value = 2;
+}
+
+message ListAttributesRequest {}
+
+message ListAttributesResponse {
+  // Oldest first.
+  repeated Attribute attributes = 1;
+}
+
+message CreateAttributeRequest {
+  // Lowercase letters, digits, and underscores. It can't be changed later, and
+  // neither can the type.
+  string key = 1;
+  string label = 2;
+  string description = 3;
+  FieldType type = 4;
+  repeated string choices = 5;
+  bool shared = 6;
+}
+
+message CreateAttributeResponse {
+  Attribute attribute = 1;
+}
+
+message UpdateAttributeRequest {
+  string id = 1;
+  string label = 2;
+  string description = 3;
+  repeated string choices = 4;
+  bool shared = 5;
+}
+
+message UpdateAttributeResponse {}
+
+message DeleteAttributeRequest {
+  string id = 1;
+}
+
+message DeleteAttributeResponse {}
+
+message SetUserAttributesRequest {
+  string user_id = 1;
+  repeated AttributeValue values = 2;
+}
+
+message SetUserAttributesResponse {}

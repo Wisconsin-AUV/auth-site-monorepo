@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package wisconsinauv.auth.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// SigningKeyService manages the keys that sign what apps are told. New ones are
+// made on a schedule.
+service SigningKeyService {
+  rpc ListSigningKeys(ListSigningKeysRequest) returns (ListSigningKeysResponse) {}
+  // ReplaceSigningKeys drops every key and starts using a new one immediately,
+  // for when one may have leaked. Nothing signed so far can be checked again.
+  rpc ReplaceSigningKeys(ReplaceSigningKeysRequest) returns (ReplaceSigningKeysResponse) {}
+}
+
+enum SigningKeyState {
+  SIGNING_KEY_STATE_UNSPECIFIED = 0;
+  // Published so apps have it before it signs anything.
+  SIGNING_KEY_STATE_NEXT = 1;
+  SIGNING_KEY_STATE_CURRENT = 2;
+  // Published so apps can still check what it signed.
+  SIGNING_KEY_STATE_OLD = 3;
+}
+
+message SigningKey {
+  // The kid in /keys.
+  string id = 1;
+  SigningKeyState state = 2;
+  google.protobuf.Timestamp active_at = 3;
+  // When it stops being published. Unset until another key takes over.
+  google.protobuf.Timestamp expires_at = 4;
+}
+
+message ListSigningKeysRequest {}
+
+message ListSigningKeysResponse {
+  // Newest first.
+  repeated SigningKey keys = 1;
+  // When the next key takes over.
+  google.protobuf.Timestamp next_at = 2;
+}
+
+message ReplaceSigningKeysRequest {}
+
+message ReplaceSigningKeysResponse {}

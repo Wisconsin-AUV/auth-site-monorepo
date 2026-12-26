@@ -1,0 +1,3 @@
+# pnpm waits a day before installing a new version, in case it's malicious. This one is ours.
+minimumReleaseAgeExclude:
+  - '@wisconsin-auv/ui'

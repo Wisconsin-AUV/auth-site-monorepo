@@ -1,0 +1,54 @@
+syntax = "proto3";
+
+package wisconsinauv.auth.v1;
+
+import "wisconsinauv/auth/v1/access.proto";
+import "wisconsinauv/auth/v1/attribute.proto";
+
+// PreferenceService is where people see and change the settings their apps
+// share, such as the theme. Apps do the same through /api/preferences.
+service PreferenceService {
+  rpc ListMyPreferences(ListMyPreferencesRequest) returns (ListMyPreferencesResponse) {}
+  rpc SetMyPreference(SetMyPreferenceRequest) returns (SetMyPreferenceResponse) {}
+}
+
+message PreferenceChoice {
+  string value = 1;
+  string label = 2;
+}
+
+// Values are written as text whatever the type, like an AttributeValue's.
+message Preference {
+  string key = 1;
+  string label = 2;
+  FieldType type = 3;
+  // Only for a choice.
+  repeated PreferenceChoice choices = 4;
+  // Used for people who haven't picked. Empty for none.
+  string default_value = 5;
+}
+
+message MyPreference {
+  // Apps can offer different choices for the same key. This has all of them.
+  Preference preference = 1;
+  // Empty if they haven't picked.
+  string value = 2;
+  // The apps that use it, out of the ones they can use. Empty for the theme,
+  // since every app has that.
+  repeated AppSummary apps = 3;
+}
+
+message ListMyPreferencesRequest {}
+
+message ListMyPreferencesResponse {
+  // The theme comes first. The others are in at least two of their apps.
+  repeated MyPreference preferences = 1;
+}
+
+message SetMyPreferenceRequest {
+  string key = 1;
+  // Empty goes back to the default.
+  string value = 2;
+}
+
+message SetMyPreferenceResponse {}

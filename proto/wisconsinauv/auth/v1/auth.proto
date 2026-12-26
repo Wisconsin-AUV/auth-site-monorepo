@@ -1,0 +1,194 @@
+syntax = "proto3";
+
+package wisconsinauv.auth.v1;
+
+import "google/protobuf/timestamp.proto";
+import "wisconsinauv/auth/v1/access.proto";
+import "wisconsinauv/auth/v1/user.proto";
+
+// AuthService signs users in with a session cookie. Slack sign-in is a
+// browser redirect to /auth/slack/login, not an RPC. The procedures that start
+// a session are only served on auth_url, and the account ones on id_url.
+service AuthService {
+  // GetSession returns the signed-in user, or no user when signed out.
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse) {}
+  // Login accepts a username or an email.
+  rpc Login(LoginRequest) returns (LoginResponse) {}
+  // Register creates an account and signs it in. Only an invite can put it
+  // in groups.
+  rpc Register(RegisterRequest) returns (RegisterResponse) {}
+  rpc Logout(LogoutRequest) returns (LogoutResponse) {}
+  rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse) {}
+  // ChangePassword signs out every other session.
+  rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse) {}
+  // ConfirmPassword proves who the caller is, which sensitive changes need to
+  // have happened in the last few minutes. Signing in counts too.
+  rpc ConfirmPassword(ConfirmPasswordRequest) returns (ConfirmPasswordResponse) {}
+  // SendVerificationCode emails a code to the caller's pending email, or to
+  // their email while it is unverified.
+  rpc SendVerificationCode(SendVerificationCodeRequest) returns (SendVerificationCodeResponse) {}
+  rpc VerifyEmail(VerifyEmailRequest) returns (VerifyEmailResponse) {}
+  // RequestPasswordReset responds the same whether or not the account exists.
+  rpc RequestPasswordReset(RequestPasswordResetRequest) returns (RequestPasswordResetResponse) {}
+  // CheckResetCode confirms a reset code without using it up.
+  rpc CheckResetCode(CheckResetCodeRequest) returns (CheckResetCodeResponse) {}
+  // ResetPassword signs out every session and signs the caller in.
+  rpc ResetPassword(ResetPasswordRequest) returns (ResetPasswordResponse) {}
+  // RequestSignInCode responds the same whether or not the account exists.
+  rpc RequestSignInCode(RequestSignInCodeRequest) returns (RequestSignInCodeResponse) {}
+  rpc SignInWithCode(SignInWithCodeRequest) returns (SignInWithCodeResponse) {}
+  // GetWaitingApp returns the app a sign-in is for, or NotFound once it has
+  // finished or timed out.
+  rpc GetWaitingApp(GetWaitingAppRequest) returns (GetWaitingAppResponse) {}
+}
+
+message GetSessionRequest {}
+
+message GetSessionResponse {
+  User user = 1;
+  bool slack_enabled = 2;
+  bool signup_enabled = 3;
+  // The team running this instance, shown on the sign-in pages.
+  string team_name = 4;
+  // Accounts must verify their email before using the app.
+  bool email_verification_required = 5;
+  // The API can email sign-in and password reset codes.
+  bool email_codes_enabled = 6;
+  // Some pre-approved emails haven't signed up yet, so the sign-up form is
+  // shown even while sign-up is closed.
+  bool approved_signup_open = 7;
+  // When the user last proved who they are in this session. It changes when
+  // they sign in again, which an app can ask for.
+  google.protobuf.Timestamp signed_in_at = 8;
+  // Where the sign-in pages are, and where accounts and the admin panel are.
+  // Neither ends in a slash.
+  string auth_url = 9;
+  string id_url = 10;
+  // The domain an email needs to sign up without an invite, or empty for any.
+  string signup_email_domain = 11;
+  // TestAccountService is served. Only ever true on localhost.
+  bool test_accounts_enabled = 12;
+  // light or dark, or empty to follow the device.
+  string theme = 13;
+}
+
+message LoginRequest {
+  string login = 1;
+  string password = 2;
+}
+
+message LoginResponse {
+  User user = 1;
+}
+
+message RegisterRequest {
+  string name = 1;
+  string username = 2;
+  string email = 3;
+  string password = 4;
+  // From an invite link. It lets the account sign up while sign-up is closed
+  // or outside the sign-up domain.
+  string invite_token = 5;
+}
+
+message RegisterResponse {
+  User user = 1;
+}
+
+message LogoutRequest {}
+
+message LogoutResponse {}
+
+message UpdateProfileRequest {
+  string name = 1;
+  string username = 2;
+  string email = 3;
+}
+
+message UpdateProfileResponse {
+  User user = 1;
+}
+
+message ChangePasswordRequest {
+  // Required when the account already has a password. Setting the first one
+  // needs a recent sign-in instead.
+  string current_password = 1;
+  string new_password = 2;
+}
+
+message ChangePasswordResponse {}
+
+message ConfirmPasswordRequest {
+  string password = 1;
+}
+
+message ConfirmPasswordResponse {}
+
+// ConfirmationRequired is the detail of an error from a change that works once
+// the caller confirms their password or signs in again.
+message ConfirmationRequired {}
+
+message SendVerificationCodeRequest {
+  // Replace a code that is still valid. Otherwise one is only sent when
+  // there is no valid code.
+  bool resend = 1;
+}
+
+message SendVerificationCodeResponse {}
+
+message VerifyEmailRequest {
+  string code = 1;
+}
+
+message VerifyEmailResponse {
+  User user = 1;
+}
+
+message RequestPasswordResetRequest {
+  // A username or an email.
+  string login = 1;
+}
+
+message RequestPasswordResetResponse {}
+
+message CheckResetCodeRequest {
+  string login = 1;
+  string code = 2;
+}
+
+message CheckResetCodeResponse {}
+
+message ResetPasswordRequest {
+  string login = 1;
+  string code = 2;
+  string new_password = 3;
+}
+
+message ResetPasswordResponse {
+  User user = 1;
+}
+
+message RequestSignInCodeRequest {
+  // A username or an email.
+  string login = 1;
+}
+
+message RequestSignInCodeResponse {}
+
+message SignInWithCodeRequest {
+  string login = 1;
+  string code = 2;
+}
+
+message SignInWithCodeResponse {
+  User user = 1;
+}
+
+message GetWaitingAppRequest {
+  // The request in /authorize/continue?request=.
+  string request_id = 1;
+}
+
+message GetWaitingAppResponse {
+  AppSummary app = 1;
+}

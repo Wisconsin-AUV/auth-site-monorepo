@@ -18,15 +18,21 @@ Install these tools:
 | [golangci-lint v2](https://golangci-lint.run/welcome/install/) | Go lint and format |
 | Docker | Postgres, images |
 
-Then (these commands arrive with phase 1 of [the plan](docs/plan.md)):
+You also need access to our private [UI kit](https://github.com/Wisconsin-AUV/ui). `just setup` asks for a GitHub token to install it with: make [one with only `read:packages`](https://github.com/settings/tokens/new?scopes=read:packages&description=Wisconsin+AUV+UI) and paste it in, or put it in `.env` as `GITHUB_PACKAGES_TOKEN`. Run `just ui-login` to change it.
+
+Then:
 
 ```sh
-cp .env.example .env
+cp .env.example .env   # then fill in AUTH_ENCRYPTION_KEY
 just setup   # install deps for every project
 just dev     # start Postgres
 just api
-just web
+just web     # then open http://id.localhost:5173
+just auth user create you@wisc.edu --name "Your Name" --username you --admin
+just testapp   # an app to try signing in to, on :3002
 ```
+
+With `AUTH_TEST_ACCOUNTS=true`, the sign-in page has a test account for each of the app's roles, so you don't need passwords. Coding agents and scripts can run `curl http://localhost:5173/test-accounts` to see the links that do the same.
 
 ## Branches
 
@@ -77,12 +83,7 @@ Keep branches small and short-lived. If a PR drags on for more than a few days, 
    git push origin vX.Y.Z
    ```
 6. Merge `master` back into `develop`.
-7. On the VPS, check out the tag and rebuild:
-   ```sh
-   git fetch --tags && git checkout vX.Y.Z
-   just build vX.Y.Z
-   just up vX.Y.Z
-   ```
+7. The tag publishes the image and the GitHub release, with notes from `CHANGELOG.md`. Once it's done, [upgrade the server](DEPLOYING.md#upgrading).
 
 ### Hotfixes
 
@@ -93,7 +94,7 @@ Keep branches small and short-lived. If a PR drags on for more than a few days, 
 
 ### Rolling back
 
-Check out the previous tag on the VPS and rebuild. Database migrations must be backwards compatible with the previous release so a rollback never requires a manual schema change.
+[Upgrade](DEPLOYING.md#upgrading) to the previous version. Database migrations must be backwards compatible with the previous release so a rollback never requires a manual schema change.
 
 ## Versioning
 
@@ -224,7 +225,7 @@ Autocomplete of a line or two does not need disclosure. When in doubt, disclose.
 - PR title follows Conventional Commits. It becomes the squash commit message.
 - Target `develop` (or `master` for release and hotfix branches).
 - Fill in the PR template, including the AI disclosure.
-- Run `just lint` and `just test` before asking for review.
+- Run `just lint` and `just test` before asking for review. CI runs both, and checks that generated code is up to date.
 - At least one approving review before merging.
 - Keep PRs focused. Under 400 changed lines (excluding generated code and lockfiles) is a good target.
 - UI changes include a screenshot or short clip.
@@ -262,6 +263,7 @@ Autocomplete of a line or two does not need disclosure. When in doubt, disclose.
 - Strict TypeScript. Usage `any` must include a comment justifying it.
 - Function components and hooks only.
 - Styling with Tailwind utility classes. No separate CSS files per component.
+- Buttons, dialogs, tables, and other shared components come from [`@wisconsin-auv/ui`](https://github.com/Wisconsin-AUV/ui). Change them there, and never copy their source here, since this repo is public.
 - Import from `@/` instead of long relative paths.
 
 ### Code from Krill
@@ -283,4 +285,5 @@ A mistake here reaches every app, so these are stricter than the rest.
 - Every RPC needs an entry in the access policy. One without an entry is denied.
 - Every change to users, apps, groups, roles, or access writes an audit entry in the same transaction.
 - A PR that touches sign-in, tokens, or access rules needs a test for the way it could be abused, not only for the way it should work.
+- Run `just conformance` when you change the OpenID provider. It needs Docker and takes about 2 minutes.
 - Changing the issuer address, `sub`, or the meaning of a claim breaks connected apps. Treat it as a breaking change.

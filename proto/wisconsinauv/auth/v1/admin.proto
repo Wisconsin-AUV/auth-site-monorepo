@@ -1,0 +1,94 @@
+syntax = "proto3";
+
+package wisconsinauv.auth.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// AdminService backs the admin panel.
+service AdminService {
+  rpc ListSettings(ListSettingsRequest) returns (ListSettingsResponse) {}
+  // UpdateSettings applies every change or none. A value that can't be used
+  // fails with InvalidArgument and a SettingError detail naming the setting.
+  rpc UpdateSettings(UpdateSettingsRequest) returns (UpdateSettingsResponse) {}
+  // SendTestEmail sends an email to the caller with the saved settings.
+  rpc SendTestEmail(SendTestEmailRequest) returns (SendTestEmailResponse) {}
+}
+
+message ListSettingsRequest {}
+
+message ListSettingsResponse {
+  repeated Setting settings = 1;
+}
+
+enum SettingKind {
+  SETTING_KIND_UNSPECIFIED = 0;
+  SETTING_KIND_STRING = 1;
+  // Never sent back after it is set.
+  SETTING_KIND_SECRET = 2;
+  SETTING_KIND_BOOL = 3;
+  SETTING_KIND_INT = 4;
+  SETTING_KIND_FLOAT = 5;
+  SETTING_KIND_CHOICE = 6;
+}
+
+enum SettingSource {
+  SETTING_SOURCE_UNSPECIFIED = 0;
+  SETTING_SOURCE_DEFAULT = 1;
+  // The environment wins over a saved value, so the panel can't change it.
+  SETTING_SOURCE_ENVIRONMENT = 2;
+  SETTING_SOURCE_SAVED = 3;
+}
+
+message SettingChoice {
+  string value = 1;
+  string label = 2;
+}
+
+message Setting {
+  // The environment variable.
+  string key = 1;
+  string group = 2;
+  string label = 3;
+  string description = 4;
+  SettingKind kind = 5;
+  repeated SettingChoice choices = 6;
+  string default_value = 7;
+  // Only the environment can set it.
+  bool env_only = 8;
+  SettingSource source = 9;
+  // Empty for secrets.
+  string value = 10;
+  bool is_set = 11;
+  // Set for saved values.
+  google.protobuf.Timestamp updated_at = 12;
+  string updated_by = 13;
+}
+
+message SettingChange {
+  string key = 1;
+  string value = 2;
+  // Drops the saved value so the default applies.
+  bool use_default = 3;
+}
+
+message UpdateSettingsRequest {
+  repeated SettingChange changes = 1;
+}
+
+message UpdateSettingsResponse {
+  repeated Setting settings = 1;
+}
+
+// SettingError is the error detail when UpdateSettings rejects a value.
+message SettingError {
+  string key = 1;
+  string message = 2;
+}
+
+message SendTestEmailRequest {}
+
+message SendTestEmailResponse {
+  string to = 1;
+  // The API has no Resend key and wrote the email to its log instead.
+  bool logged = 2;
+}

@@ -1,0 +1,10 @@
+You're invited to Wisconsin AUV Auth
+
+{{.Inviter}} invited you to join {{.Team}} on Wisconsin AUV Auth.
+
+Create your account:
+{{.URL}}
+
+The link expires {{.Expires}}.
+
+© {{.Year}} {{.Team}}

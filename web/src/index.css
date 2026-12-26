@@ -1,0 +1,79 @@
+@import 'tailwindcss';
+@import '@wisconsin-auv/ui/styles.css';
+
+/* Text is drawn from the small file, which every page preloads. The full one only downloads when a
+   page has a letter the small one is missing, like in Luka Dončić. */
+@font-face {
+  font-family: InterVariable;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('inter-ui/variable/InterVariable.woff2') format('woff2');
+}
+@font-face {
+  font-family: InterVariable;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('inter-ui/variable-latin/InterVariable-subset.woff2') format('woff2');
+  unicode-range:
+    U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-200B,
+    U+2010-2027, U+202F-2055, U+2057, U+205F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+FEFF;
+}
+
+@theme {
+  --animate-scan: scan 1.8s cubic-bezier(0.77, 0, 0.175, 1) infinite;
+  --animate-orbit: orbit 1.2s linear infinite;
+  --animate-caret-blink: caret-blink 1.1s step-end infinite;
+  --animate-saved: saved 2s ease-out forwards;
+
+  /* Fills an icon from the bottom, like a finger being read. */
+  @keyframes scan {
+    from {
+      clip-path: inset(100% 0 0);
+    }
+    65%,
+    80% {
+      clip-path: inset(0);
+      opacity: 1;
+    }
+    to {
+      clip-path: inset(0);
+      opacity: 0;
+    }
+  }
+
+  @keyframes orbit {
+    from {
+      rotate: -90deg;
+    }
+    to {
+      rotate: 270deg;
+    }
+  }
+
+  @keyframes caret-blink {
+    50% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes saved {
+    from,
+    to {
+      opacity: 0;
+    }
+    8%,
+    80% {
+      opacity: 1;
+    }
+  }
+}
+
+/* Only a change of theme uses these, to fade between the two. The page underneath can still be
+   clicked. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 150ms;
+}

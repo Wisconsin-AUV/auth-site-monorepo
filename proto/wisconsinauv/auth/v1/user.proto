@@ -1,0 +1,142 @@
+syntax = "proto3";
+
+package wisconsinauv.auth.v1;
+
+import "google/protobuf/timestamp.proto";
+import "wisconsinauv/auth/v1/attribute.proto";
+import "wisconsinauv/auth/v1/passkey.proto";
+
+// UserService is for admins managing accounts.
+service UserService {
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse) {}
+  // SetUserPassword signs the user out everywhere.
+  rpc SetUserPassword(SetUserPasswordRequest) returns (SetUserPasswordResponse) {}
+  rpc DeleteUser(DeleteUserRequest) returns (DeleteUserResponse) {}
+  rpc SignOutUser(SignOutUserRequest) returns (SignOutUserResponse) {}
+  // MarkEmailVerified trusts the user's current email without a code.
+  rpc MarkEmailVerified(MarkEmailVerifiedRequest) returns (MarkEmailVerifiedResponse) {}
+  // DeactivateUser signs the user out everywhere. They can't sign in by any
+  // method until reactivated. Like DeleteUser, it fails for the caller's own
+  // account, so there is always at least one admin.
+  rpc DeactivateUser(DeactivateUserRequest) returns (DeactivateUserResponse) {}
+  rpc ReactivateUser(ReactivateUserRequest) returns (ReactivateUserResponse) {}
+  // SendPasswordReset emails the user a password reset code. It fails with
+  // FailedPrecondition when the server can't send email.
+  rpc SendPasswordReset(SendPasswordResetRequest) returns (SendPasswordResetResponse) {}
+  rpc ListUserPasskeys(ListUserPasskeysRequest) returns (ListUserPasskeysResponse) {}
+  // RemoveUserPasskey leaves the user's sessions alone.
+  rpc RemoveUserPasskey(RemoveUserPasskeyRequest) returns (RemoveUserPasskeyResponse) {}
+}
+
+message User {
+  // UUID.
+  string id = 1;
+  string name = 2;
+  string username = 3;
+  string email = 4;
+  // Has the admin role on this site.
+  bool admin = 5;
+  bool disabled = 6;
+  bool has_password = 7;
+  bool slack_linked = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp last_login_at = 10;
+  bool email_verified = 11;
+  // A new email waiting for its verification code. Empty when there is none.
+  string pending_email = 12;
+  // Signed-in sessions. Only ListUsers sets it.
+  int32 active_sessions = 13;
+  bool has_passkey = 14;
+  // What admins keep track of about them, without the ones they have no value
+  // for. Only ListUsers sets it, since people don't see their own.
+  repeated AttributeValue attributes = 15;
+}
+
+// Profile is the part of a user shown next to what they did.
+message Profile {
+  // UUID.
+  string id = 1;
+  string name = 2;
+  string username = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+// Group is a set of people who get the same access to apps.
+message Group {
+  // UUID.
+  string id = 1;
+  string name = 2;
+}
+
+message ListUsersRequest {}
+
+message ListUsersResponse {
+  repeated User users = 1;
+}
+
+message SetUserPasswordRequest {
+  string id = 1;
+  string password = 2;
+}
+
+message SetUserPasswordResponse {}
+
+message DeleteUserRequest {
+  string id = 1;
+}
+
+message DeleteUserResponse {}
+
+message SignOutUserRequest {
+  string id = 1;
+}
+
+message SignOutUserResponse {}
+
+message MarkEmailVerifiedRequest {
+  string id = 1;
+  // The email being vouched for. Refused if it isn't theirs anymore.
+  string email = 2;
+}
+
+message MarkEmailVerifiedResponse {
+  User user = 1;
+}
+
+message DeactivateUserRequest {
+  string id = 1;
+}
+
+message DeactivateUserResponse {
+  User user = 1;
+  int64 sessions_ended = 2;
+}
+
+message ReactivateUserRequest {
+  string id = 1;
+}
+
+message ReactivateUserResponse {
+  User user = 1;
+}
+
+message SendPasswordResetRequest {
+  string id = 1;
+}
+
+message SendPasswordResetResponse {}
+
+message ListUserPasskeysRequest {
+  string user_id = 1;
+}
+
+message ListUserPasskeysResponse {
+  repeated Passkey passkeys = 1;
+}
+
+message RemoveUserPasskeyRequest {
+  string user_id = 1;
+  string passkey_id = 2;
+}
+
+message RemoveUserPasskeyResponse {}

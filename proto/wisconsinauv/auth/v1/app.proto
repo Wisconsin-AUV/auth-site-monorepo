@@ -1,0 +1,179 @@
+syntax = "proto3";
+
+package wisconsinauv.auth.v1;
+
+import "google/protobuf/timestamp.proto";
+import "wisconsinauv/auth/v1/access.proto";
+import "wisconsinauv/auth/v1/preference.proto";
+import "wisconsinauv/auth/v1/user.proto";
+
+// AppService manages the apps that sign people in through this site.
+service AppService {
+  // ListMyApps returns the apps the caller can use, for anyone signed in.
+  rpc ListMyApps(ListMyAppsRequest) returns (ListMyAppsResponse) {}
+  rpc ListApps(ListAppsRequest) returns (ListAppsResponse) {}
+  rpc GetApp(GetAppRequest) returns (GetAppResponse) {}
+  // CreateApp returns the only copy of the app's first secret.
+  rpc CreateApp(CreateAppRequest) returns (CreateAppResponse) {}
+  // UpdateApp, DeleteApp, and the procedures below fail with
+  // FailedPrecondition for this site's own app.
+  rpc UpdateApp(UpdateAppRequest) returns (UpdateAppResponse) {}
+  rpc DeleteApp(DeleteAppRequest) returns (DeleteAppResponse) {}
+  // SetAppOpen decides whether everyone can use the app.
+  rpc SetAppOpen(SetAppOpenRequest) returns (SetAppOpenResponse) {}
+  // SetAppRoles is for apps that don't send their own roles, and fails with
+  // FailedPrecondition for one that does.
+  rpc SetAppRoles(SetAppRolesRequest) returns (SetAppRolesResponse) {}
+  // CreateAppSecret returns the only copy of the secret. An app can have two,
+  // so one can be replaced with no downtime.
+  rpc CreateAppSecret(CreateAppSecretRequest) returns (CreateAppSecretResponse) {}
+  // DeleteAppSecret can't delete an app's only secret.
+  rpc DeleteAppSecret(DeleteAppSecretRequest) returns (DeleteAppSecretResponse) {}
+}
+
+// AppSettings is what an admin fills in about an app.
+message AppSettings {
+  string name = 1;
+  // Where the app opens, shown on everyone's page of apps. Can be empty.
+  string url = 2;
+  // A data: URL of a PNG, JPEG, or WebP image up to 64 KB, or empty.
+  string icon = 3;
+  // Where people may be sent after signing in and out. Compared exactly, and
+  // HTTPS except on localhost. At least one sign-in address is needed.
+  repeated string sign_in_uris = 4;
+  repeated string sign_out_uris = 5;
+  // Turned on only for an app that can't do PKCE.
+  bool allow_without_pkce = 6;
+  // Where the app is told that someone was signed out, as in OpenID Connect
+  // Back-Channel Logout. Can be empty. Otherwise the app finds out when it next
+  // refreshes.
+  string backchannel_logout_uri = 7;
+}
+
+message AppSecret {
+  // UUID.
+  string id = 1;
+  google.protobuf.Timestamp created_at = 2;
+}
+
+message AppListing {
+  AppSummary app = 1;
+  bool open = 2;
+  // How many people can use it.
+  int32 user_count = 3;
+  int32 role_count = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+message AppGroup {
+  Group group = 1;
+  int32 member_count = 2;
+  // Unset when the group gives access without a role.
+  Role role = 3;
+}
+
+message MyApp {
+  AppSummary app = 1;
+  repeated Role roles = 2;
+}
+
+message ListMyAppsRequest {}
+
+message ListMyAppsResponse {
+  // Leaves out this site.
+  repeated MyApp apps = 1;
+}
+
+message ListAppsRequest {}
+
+message ListAppsResponse {
+  repeated AppListing apps = 1;
+}
+
+message GetAppRequest {
+  string id = 1;
+}
+
+message GetAppResponse {
+  // The app's ID is also its client ID.
+  AppSummary app = 1;
+  AppSettings settings = 2;
+  // The address the app needs to find this server.
+  string issuer = 3;
+  // Oldest first.
+  repeated AppSecret secrets = 4;
+  // Lowest to highest, with removed ones that people still have at the end.
+  repeated Role roles = 5;
+  // When the app last sent its roles. Unset if it never has.
+  google.protobuf.Timestamp roles_sent_at = 6;
+  // Everyone can use it, unless their own setting or groups say otherwise.
+  bool open = 7;
+  // The role everyone gets while it's open. Empty for none.
+  string default_role_key = 8;
+  repeated AppGroup groups = 9;
+  // The settings it shares with other apps, besides the theme.
+  repeated Preference preferences = 10;
+}
+
+message CreateAppRequest {
+  AppSettings settings = 1;
+}
+
+message CreateAppResponse {
+  AppSummary app = 1;
+  string issuer = 2;
+  string client_secret = 3;
+}
+
+message UpdateAppRequest {
+  string id = 1;
+  AppSettings settings = 2;
+}
+
+message UpdateAppResponse {}
+
+message DeleteAppRequest {
+  string id = 1;
+}
+
+message DeleteAppResponse {}
+
+message SetAppOpenRequest {
+  string id = 1;
+  bool open = 2;
+  // Ignored unless open.
+  string default_role_key = 3;
+}
+
+message SetAppOpenResponse {}
+
+message NewRole {
+  string key = 1;
+  string label = 2;
+  repeated string permissions = 3;
+}
+
+message SetAppRolesRequest {
+  string id = 1;
+  // Lowest to highest. A role left out is removed the way it is when an app
+  // stops sending it.
+  repeated NewRole roles = 2;
+}
+
+message SetAppRolesResponse {}
+
+message CreateAppSecretRequest {
+  string app_id = 1;
+}
+
+message CreateAppSecretResponse {
+  AppSecret secret = 1;
+  string client_secret = 2;
+}
+
+message DeleteAppSecretRequest {
+  string app_id = 1;
+  string id = 2;
+}
+
+message DeleteAppSecretResponse {}

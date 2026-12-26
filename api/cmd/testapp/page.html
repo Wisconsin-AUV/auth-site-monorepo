@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-theme="{{.Preferences.Theme}}">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>Test app</title>
+  <style>
+    :root { color-scheme: light dark; }
+    [data-theme='light'] { color-scheme: light; }
+    [data-theme='dark'] { color-scheme: dark; }
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 44rem; margin: 4rem auto; padding: 0 1.5rem; }
+    form { display: inline-flex; gap: 0.5rem; margin-right: 0.5rem; }
+    button, input { font: inherit; padding: 0.4rem 0.9rem; }
+    [aria-pressed='true'] { font-weight: 700; outline: 2px solid #0284c7; }
+    pre { padding: 1rem; border: 1px solid #8886; border-radius: 0.5rem; overflow-x: auto; font-size: 0.85rem; }
+    .role { padding: 0.15rem 0.6rem; border-radius: 1rem; background: #0284c71f; }
+    [role='status'] { padding: 0.6rem 1rem; border-left: 4px solid #0284c7; background: #0284c71f; }
+  </style>
+  <h1>Test app</h1>
+  {{with .Message}}<p role="status">{{.}}</p>{{end}}
+  {{if .SignedIn}}
+  <p>Signed in. Access token expires at {{.Expires}}. Refreshes: {{.Refreshes}}.</p>
+  <p>Your roles: {{range .Roles}}<strong class="role">{{.}}</strong> {{else}}none{{end}}</p>
+  <form method="post" action="/refresh"><button>Refresh</button></form>
+  <form action="/sign-in"><input type="hidden" name="prompt" value="login" /><button>Sign in again</button></form>
+  <form method="post" action="/sign-out"><button>Sign out</button></form>
+  <h2>Preferences</h2>
+  <p>Shared with your other apps.</p>
+  {{$p := .Preferences}}
+  <form method="post" action="/preferences">
+    <button name="theme" value="auto" aria-pressed="{{eq $p.Theme "auto"}}">System preference</button>
+    <button name="theme" value="light" aria-pressed="{{eq $p.Theme "light"}}">Light</button>
+    <button name="theme" value="dark" aria-pressed="{{eq $p.Theme "dark"}}">Dark</button>
+  </form>
+  <form method="post" action="/preferences">
+    <button name="time_format" value="12h" aria-pressed="{{eq $p.TimeFormat "12h"}}">1:30 PM</button>
+    <button name="time_format" value="24h" aria-pressed="{{eq $p.TimeFormat "24h"}}">13:30</button>
+  </form>
+  <h2>ID token</h2>
+  <pre>{{.Claims}}</pre>
+  <h2>Userinfo</h2>
+  <pre>{{.Profile}}</pre>
+  {{else}}
+  <form action="/sign-in">
+    <input name="login_hint" placeholder="Email (optional)" aria-label="Email" />
+    <button>Sign in with Wisconsin AUV</button>
+  </form>
+  {{end}}
+</html>
