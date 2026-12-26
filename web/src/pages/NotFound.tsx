@@ -1,7 +1,7 @@
-import { Button } from '@/components/ui/Button'
-import { Heading } from '@/components/ui/Heading'
-import PageContentBlock from '@/components/ui/PageContentBlock'
-import { Text } from '@/components/ui/Text'
+import { Button } from '@wisconsin-auv/ui/Button'
+import { Heading } from '@wisconsin-auv/ui/Heading'
+import PageContentBlock from '@wisconsin-auv/ui/PageContentBlock'
+import { Text } from '@wisconsin-auv/ui/Text'
 
 export function NotFound() {
   return (

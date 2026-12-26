@@ -12,10 +12,9 @@ import {
   UserGroupIcon,
   UsersIcon,
 } from '@heroicons/react/20/solid'
-import { Navigate, Outlet, useLocation } from 'react-router'
-import { Avatar } from '@/components/ui/Avatar'
-import { Dropdown, DropdownButton } from '@/components/ui/Dropdown'
-import { Navbar, NavbarItem, NavbarSection, NavbarSpacer } from '@/components/ui/Navbar'
+import { Avatar } from '@wisconsin-auv/ui/Avatar'
+import { Dropdown, DropdownButton } from '@wisconsin-auv/ui/Dropdown'
+import { Navbar, NavbarItem, NavbarSection, NavbarSpacer } from '@wisconsin-auv/ui/Navbar'
 import {
   Sidebar,
   SidebarBody,
@@ -25,8 +24,9 @@ import {
   SidebarItem,
   SidebarLabel,
   SidebarSection,
-} from '@/components/ui/Sidebar'
-import { SidebarLayout } from '@/components/ui/SidebarLayout'
+} from '@wisconsin-auv/ui/Sidebar'
+import { SidebarLayout } from '@wisconsin-auv/ui/SidebarLayout'
+import { Navigate, Outlet, useLocation } from 'react-router'
 import { UserMenu } from '@/layouts/AppLayout'
 import { useUser } from '@/lib/auth'
 

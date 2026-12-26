@@ -2,19 +2,14 @@ import { timestampMs } from '@bufbuild/protobuf/wkt'
 import { useQuery } from '@connectrpc/connect-query'
 import { ExclamationTriangleIcon, MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/20/solid'
 import { UserGroupIcon } from '@heroicons/react/24/outline'
-import { clsx } from 'clsx'
-import { useDeferredValue, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { AppIcon } from '@/components/AppIcon'
-import { When } from '@/components/When'
-import { Avatar } from '@/components/ui/Avatar'
-import { Badge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
-import { QueryError } from '@/components/ui/Callout'
-import { Heading, Subheading } from '@/components/ui/Heading'
-import { Input, InputGroup } from '@/components/ui/Input'
-import { PageSpinner } from '@/components/ui/LoadingSpinner'
-import PageContentBlock from '@/components/ui/PageContentBlock'
+import { Avatar } from '@wisconsin-auv/ui/Avatar'
+import { Badge } from '@wisconsin-auv/ui/Badge'
+import { Button } from '@wisconsin-auv/ui/Button'
+import { QueryError } from '@wisconsin-auv/ui/Callout'
+import { Heading, Subheading } from '@wisconsin-auv/ui/Heading'
+import { Input, InputGroup } from '@wisconsin-auv/ui/Input'
+import { PageSpinner } from '@wisconsin-auv/ui/LoadingSpinner'
+import PageContentBlock from '@wisconsin-auv/ui/PageContentBlock'
 import {
   Table,
   TableBody,
@@ -22,9 +17,14 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/Table'
-import { Text } from '@/components/ui/Text'
-import { Tooltip } from '@/components/ui/Tooltip'
+} from '@wisconsin-auv/ui/Table'
+import { Text } from '@wisconsin-auv/ui/Text'
+import { Tooltip } from '@wisconsin-auv/ui/Tooltip'
+import { clsx } from 'clsx'
+import { useDeferredValue, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { AppIcon } from '@/components/AppIcon'
+import { When } from '@/components/When'
 import type { AppSummary, Role } from '@/gen/wisconsinauv/auth/v1/access_pb'
 import {
   GroupService,

@@ -1,8 +1,8 @@
+import { Button } from '@wisconsin-auv/ui/Button'
+import { Heading } from '@wisconsin-auv/ui/Heading'
+import PageContentBlock from '@wisconsin-auv/ui/PageContentBlock'
+import { Text } from '@wisconsin-auv/ui/Text'
 import { useSearchParams } from 'react-router'
-import { Button } from '@/components/ui/Button'
-import { Heading } from '@/components/ui/Heading'
-import PageContentBlock from '@/components/ui/PageContentBlock'
-import { Text } from '@/components/ui/Text'
 import { useSession } from '@/lib/auth'
 
 const problems = {

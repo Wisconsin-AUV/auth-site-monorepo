@@ -1,4 +1,4 @@
-import { Listbox, ListboxLabel, ListboxOption } from '@/components/ui/Listbox'
+import { Listbox, ListboxLabel, ListboxOption } from '@wisconsin-auv/ui/Listbox'
 import type { Role } from '@/gen/wisconsinauv/auth/v1/access_pb'
 import { offeredRoles } from '@/lib/access'
 

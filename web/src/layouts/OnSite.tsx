@@ -1,12 +1,12 @@
+import { AuthLayout as Frame } from '@wisconsin-auv/ui/AuthLayout'
+import { Button } from '@wisconsin-auv/ui/Button'
+import { Heading } from '@wisconsin-auv/ui/Heading'
+import PageContentBlock from '@wisconsin-auv/ui/PageContentBlock'
+import { Text } from '@wisconsin-auv/ui/Text'
+import { errorMessage } from '@wisconsin-auv/ui/errors'
 import { Outlet, useLocation } from 'react-router'
-import { Button } from '@/components/ui/Button'
-import { AuthLayout as Frame } from '@/components/ui/AuthLayout'
-import { Heading } from '@/components/ui/Heading'
-import PageContentBlock from '@/components/ui/PageContentBlock'
-import { Text } from '@/components/ui/Text'
 import { FullPageSpinner, Leave } from '@/layouts/Leave'
 import { refreshSession, useSession } from '@/lib/auth'
-import { errorMessage } from '@/lib/errors'
 import { onSite, siteUrl, type Site } from '@/lib/site'
 
 // Moves pages opened on the wrong origin to the one that has them.

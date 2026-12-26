@@ -1,5 +1,5 @@
+import { TextButton } from '@wisconsin-auv/ui/Text'
 import { useEffect, useState } from 'react'
-import { TextButton } from '@/components/ui/Text'
 
 // How long the API waits between codes. It doesn't say when it skips one, since
 // that would tell that the account exists, so the button counts it down.

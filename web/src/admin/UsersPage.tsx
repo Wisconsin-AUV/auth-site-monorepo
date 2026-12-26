@@ -1,14 +1,12 @@
 import { useQuery } from '@connectrpc/connect-query'
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { MagnifyingGlassIcon } from '@heroicons/react/20/solid'
-import { useDeferredValue, useState } from 'react'
-import { UserLink } from '@/components/UserLink'
-import { Badge } from '@/components/ui/Badge'
-import { QueryError } from '@/components/ui/Callout'
-import { Heading } from '@/components/ui/Heading'
-import { Input, InputGroup } from '@/components/ui/Input'
-import { PageSpinner } from '@/components/ui/LoadingSpinner'
-import PageContentBlock from '@/components/ui/PageContentBlock'
+import { Badge } from '@wisconsin-auv/ui/Badge'
+import { QueryError } from '@wisconsin-auv/ui/Callout'
+import { Heading } from '@wisconsin-auv/ui/Heading'
+import { Input, InputGroup } from '@wisconsin-auv/ui/Input'
+import { PageSpinner } from '@wisconsin-auv/ui/LoadingSpinner'
+import PageContentBlock from '@wisconsin-auv/ui/PageContentBlock'
 import {
   Table,
   TableBody,
@@ -16,7 +14,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/Table'
+} from '@wisconsin-auv/ui/Table'
+import { useDeferredValue, useState } from 'react'
+import { UserLink } from '@/components/UserLink'
 import { UserService, type User } from '@/gen/wisconsinauv/auth/v1/user_pb'
 import { useSession, useUser } from '@/lib/auth'
 import { formatRelative } from '@/lib/format'

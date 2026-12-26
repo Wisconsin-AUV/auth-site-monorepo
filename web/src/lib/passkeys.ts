@@ -1,6 +1,6 @@
 import type { PublicKeyCredentialHint } from '@simplewebauthn/browser'
+import { errorMessage } from '@wisconsin-auv/ui/errors'
 import { type Passkey, PasskeyKind } from '@/gen/wisconsinauv/auth/v1/passkey_pb'
-import { errorMessage } from './errors'
 
 // How a device unlocks its own passkeys, which is how people know them.
 export type Unlock = 'touch-id' | 'face-id' | 'windows-hello' | 'screen-lock'

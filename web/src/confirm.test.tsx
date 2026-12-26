@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useFlashStore } from '@wisconsin-auv/ui/flash'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppService } from '@/gen/wisconsinauv/auth/v1/app_pb'
 import {
@@ -13,7 +14,6 @@ import { useConfirm } from '@/lib/confirm'
 import { queryClient } from '@/lib/queryClient'
 import { interceptors } from '@/lib/transport'
 import { router } from '@/router'
-import { useUIStore } from '@/store/useUIStore'
 import App from './App'
 
 vi.mock('@/lib/leave', () => ({ leaveTo: vi.fn() }))
@@ -91,7 +91,7 @@ describe('confirming it’s you', () => {
     useConfirm.getState().answer?.(false)
     cleanup()
     queryClient.clear()
-    useUIStore.setState({ flashes: [] })
+    useFlashStore.setState({ flashes: [] })
     await router.navigate('/')
   })
 

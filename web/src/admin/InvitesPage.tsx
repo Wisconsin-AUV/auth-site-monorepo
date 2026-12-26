@@ -2,34 +2,28 @@ import * as Headless from '@headlessui/react'
 import { useMutation, useQuery } from '@connectrpc/connect-query'
 import { useMutation as useAsyncMutation } from '@tanstack/react-query'
 import { MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/20/solid'
-import { useState, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router'
-import { CheckList } from '@/components/CheckList'
-import { CopyButton } from '@/components/CopyButton'
-import { EmailsField } from '@/components/EmailsField'
-import { SegmentedTabs } from '@/components/SegmentedTabs'
-import { When } from '@/components/When'
-import { useEmailList } from '@/components/useEmailList'
-import { UserLink } from '@/components/UserLink'
-import { Avatar } from '@/components/ui/Avatar'
-import { Badge, type BadgeColor } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
-import { FormError, QueryError } from '@/components/ui/Callout'
-import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog'
+import { Avatar } from '@wisconsin-auv/ui/Avatar'
+import { Badge, type BadgeColor } from '@wisconsin-auv/ui/Badge'
+import { Button } from '@wisconsin-auv/ui/Button'
+import { FormError, QueryError } from '@wisconsin-auv/ui/Callout'
+import { CheckList } from '@wisconsin-auv/ui/CheckList'
+import { CopyButton } from '@wisconsin-auv/ui/CopyButton'
+import { Dialog, DialogActions, DialogBody, DialogTitle } from '@wisconsin-auv/ui/Dialog'
 import {
   Dropdown,
   DropdownButton,
   DropdownItem,
   DropdownLabel,
   DropdownMenu,
-} from '@/components/ui/Dropdown'
-import { Description, Field, FieldGroup, Label } from '@/components/ui/Fieldset'
-import { Heading, Subheading } from '@/components/ui/Heading'
-import { Input, InputGroup } from '@/components/ui/Input'
-import { PageSpinner } from '@/components/ui/LoadingSpinner'
-import PageContentBlock from '@/components/ui/PageContentBlock'
-import { Listbox, ListboxLabel, ListboxOption } from '@/components/ui/Listbox'
-import { Switch } from '@/components/ui/Switch'
+} from '@wisconsin-auv/ui/Dropdown'
+import { Description, Field, FieldGroup, Label } from '@wisconsin-auv/ui/Fieldset'
+import { Heading, Subheading } from '@wisconsin-auv/ui/Heading'
+import { Input, InputGroup } from '@wisconsin-auv/ui/Input'
+import { Listbox, ListboxLabel, ListboxOption } from '@wisconsin-auv/ui/Listbox'
+import { PageSpinner } from '@wisconsin-auv/ui/LoadingSpinner'
+import PageContentBlock from '@wisconsin-auv/ui/PageContentBlock'
+import { SegmentedTabs } from '@wisconsin-auv/ui/SegmentedTabs'
+import { Switch } from '@wisconsin-auv/ui/Switch'
 import {
   Table,
   TableBody,
@@ -37,8 +31,15 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/Table'
-import { Text } from '@/components/ui/Text'
+} from '@wisconsin-auv/ui/Table'
+import { Text } from '@wisconsin-auv/ui/Text'
+import { flash } from '@wisconsin-auv/ui/flash'
+import { useState, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router'
+import { EmailsField } from '@/components/EmailsField'
+import { When } from '@/components/When'
+import { useEmailList } from '@/components/useEmailList'
+import { UserLink } from '@/components/UserLink'
 import type { Attribute } from '@/gen/wisconsinauv/auth/v1/attribute_pb'
 import { GroupService } from '@/gen/wisconsinauv/auth/v1/group_pb'
 import {
@@ -50,7 +51,6 @@ import {
 } from '@/gen/wisconsinauv/auth/v1/invite_pb'
 import type { Profile } from '@/gen/wisconsinauv/auth/v1/user_pb'
 import { useSession } from '@/lib/auth'
-import { flash } from '@/lib/flash'
 import { plural } from '@/lib/format'
 import { invalidateService } from '@/lib/queryClient'
 import {

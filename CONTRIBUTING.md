@@ -18,6 +18,8 @@ Install these tools:
 | [golangci-lint v2](https://golangci-lint.run/welcome/install/) | Go lint and format |
 | Docker | Postgres, images |
 
+You also need access to our private [UI kit](https://github.com/Wisconsin-AUV/ui). `just setup` asks for a GitHub token to install it with: make [one with only `read:packages`](https://github.com/settings/tokens/new?scopes=read:packages&description=Wisconsin+AUV+UI) and paste it in, or put it in `.env` as `GITHUB_PACKAGES_TOKEN`. Run `just ui-login` to change it.
+
 Then:
 
 ```sh
@@ -266,6 +268,7 @@ Autocomplete of a line or two does not need disclosure. When in doubt, disclose.
 - Strict TypeScript. Usage `any` must include a comment justifying it.
 - Function components and hooks only.
 - Styling with Tailwind utility classes. No separate CSS files per component.
+- Buttons, dialogs, tables, and other shared components come from [`@wisconsin-auv/ui`](https://github.com/Wisconsin-AUV/ui). Change them there, and never copy their source here, since this repo is public.
 - Import from `@/` instead of long relative paths.
 
 ### Code from Krill

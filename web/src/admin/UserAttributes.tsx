@@ -1,15 +1,15 @@
 import { useMutation } from '@connectrpc/connect-query'
-import { useState } from 'react'
-import { Button } from '@/components/ui/Button'
-import { FormError, QueryError } from '@/components/ui/Callout'
+import { Button } from '@wisconsin-auv/ui/Button'
+import { FormError, QueryError } from '@wisconsin-auv/ui/Callout'
 import {
   DescriptionDetails,
   DescriptionList,
   DescriptionTerm,
-} from '@/components/ui/DescriptionList'
-import { Dialog, DialogActions, DialogBody, DialogTitle } from '@/components/ui/Dialog'
-import { FieldGroup } from '@/components/ui/Fieldset'
-import { Subheading } from '@/components/ui/Heading'
+} from '@wisconsin-auv/ui/DescriptionList'
+import { Dialog, DialogActions, DialogBody, DialogTitle } from '@wisconsin-auv/ui/Dialog'
+import { FieldGroup } from '@wisconsin-auv/ui/Fieldset'
+import { Subheading } from '@wisconsin-auv/ui/Heading'
+import { useState } from 'react'
 import { AttributeService, type Attribute } from '@/gen/wisconsinauv/auth/v1/attribute_pb'
 import type { User } from '@/gen/wisconsinauv/auth/v1/user_pb'
 import {

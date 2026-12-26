@@ -4,8 +4,8 @@ import {
   KeyIcon,
   LockClosedIcon,
 } from '@heroicons/react/20/solid'
+import { ConfirmAlert } from '@wisconsin-auv/ui/ConfirmAlert'
 import { useState } from 'react'
-import { ConfirmAlert } from '@/components/ConfirmAlert'
 import { When } from '@/components/When'
 import { type Passkey, PasskeyKind } from '@/gen/wisconsinauv/auth/v1/passkey_pb'
 

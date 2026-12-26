@@ -1,6 +1,6 @@
+import { Badge } from '@wisconsin-auv/ui/Badge'
 import { Link } from 'react-router'
 import { AppIcon } from '@/components/AppIcon'
-import { Badge } from '@/components/ui/Badge'
 import type { Access, AppSummary, Role } from '@/gen/wisconsinauv/auth/v1/access_pb'
 import { describeAccess } from '@/lib/access'
 

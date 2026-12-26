@@ -1,25 +1,26 @@
 import { ConnectError } from '@connectrpc/connect'
 import { useMutation, useQuery } from '@connectrpc/connect-query'
 import { EnvelopeIcon, LockClosedIcon } from '@heroicons/react/16/solid'
-import { AnimatePresence } from 'motion/react'
-import * as m from 'motion/react-m'
-import { useMemo, useState } from 'react'
-import { Badge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
-import { Callout, QueryError } from '@/components/ui/Callout'
+import { Badge } from '@wisconsin-auv/ui/Badge'
+import { Button } from '@wisconsin-auv/ui/Button'
+import { Callout, QueryError } from '@wisconsin-auv/ui/Callout'
 import {
   DescriptionDetails,
   DescriptionList,
   DescriptionTerm,
-} from '@/components/ui/DescriptionList'
-import { Description, Field, FieldGroup, LabelRow } from '@/components/ui/Fieldset'
-import { Heading, Subheading } from '@/components/ui/Heading'
-import { Input } from '@/components/ui/Input'
-import { PageSpinner } from '@/components/ui/LoadingSpinner'
-import PageContentBlock from '@/components/ui/PageContentBlock'
-import { Listbox, ListboxLabel, ListboxOption } from '@/components/ui/Listbox'
-import { Switch } from '@/components/ui/Switch'
-import { Code, TextButton } from '@/components/ui/Text'
+} from '@wisconsin-auv/ui/DescriptionList'
+import { Description, Field, FieldGroup, LabelRow } from '@wisconsin-auv/ui/Fieldset'
+import { Heading, Subheading } from '@wisconsin-auv/ui/Heading'
+import { Input } from '@wisconsin-auv/ui/Input'
+import { Listbox, ListboxLabel, ListboxOption } from '@wisconsin-auv/ui/Listbox'
+import { PageSpinner } from '@wisconsin-auv/ui/LoadingSpinner'
+import PageContentBlock from '@wisconsin-auv/ui/PageContentBlock'
+import { Switch } from '@wisconsin-auv/ui/Switch'
+import { Code, TextButton } from '@wisconsin-auv/ui/Text'
+import { flash } from '@wisconsin-auv/ui/flash'
+import { AnimatePresence } from 'motion/react'
+import * as m from 'motion/react-m'
+import { useMemo, useState } from 'react'
 import {
   AdminService,
   type Setting,
@@ -28,7 +29,6 @@ import {
   SettingSource,
 } from '@/gen/wisconsinauv/auth/v1/admin_pb'
 import { refreshSession, useUser } from '@/lib/auth'
-import { flash } from '@/lib/flash'
 import { plural } from '@/lib/format'
 import { invalidateService } from '@/lib/queryClient'
 import { SlackCheck } from './SlackCheck'

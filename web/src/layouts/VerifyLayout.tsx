@@ -1,7 +1,7 @@
+import { AuthLayout as Frame } from '@wisconsin-auv/ui/AuthLayout'
 import { Navigate, useSearchParams } from 'react-router'
 import { Credit } from '@/components/auth/Credit'
 import { SwapOutlet } from '@/components/auth/Swap'
-import { AuthLayout as Frame } from '@/components/ui/AuthLayout'
 import { GoNext } from '@/layouts/GoNext'
 import { useSession, withNext } from '@/lib/auth'
 

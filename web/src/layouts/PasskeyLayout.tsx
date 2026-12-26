@@ -1,9 +1,9 @@
 import { timestampMs } from '@bufbuild/protobuf/wkt'
+import { AuthLayout as Frame } from '@wisconsin-auv/ui/AuthLayout'
 import { useState } from 'react'
 import { Navigate, useLocation, useSearchParams } from 'react-router'
 import { Credit } from '@/components/auth/Credit'
 import { SwapOutlet } from '@/components/auth/Swap'
-import { AuthLayout as Frame } from '@/components/ui/AuthLayout'
 import { useSession, withNext } from '@/lib/auth'
 
 // The API only lets someone add a passkey for 10 minutes after signing in. This leaves them time to

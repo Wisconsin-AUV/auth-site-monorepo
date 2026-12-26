@@ -5,8 +5,7 @@ import {
   Squares2X2Icon,
   UserCircleIcon,
 } from '@heroicons/react/20/solid'
-import { Outlet } from 'react-router'
-import { Avatar } from '@/components/ui/Avatar'
+import { Avatar } from '@wisconsin-auv/ui/Avatar'
 import {
   Dropdown,
   DropdownButton,
@@ -15,19 +14,20 @@ import {
   DropdownItem,
   DropdownLabel,
   DropdownMenu,
-} from '@/components/ui/Dropdown'
+} from '@wisconsin-auv/ui/Dropdown'
 import {
   Navbar,
   NavbarItem,
   NavbarLabel,
   NavbarSection,
   NavbarSpacer,
-} from '@/components/ui/Navbar'
-import { StackedLayout } from '@/components/ui/StackedLayout'
+} from '@wisconsin-auv/ui/Navbar'
+import { StackedLayout } from '@wisconsin-auv/ui/StackedLayout'
+import { flash } from '@wisconsin-auv/ui/flash'
+import { Outlet } from 'react-router'
 import { AuthService } from '@/gen/wisconsinauv/auth/v1/auth_pb'
 import type { User } from '@/gen/wisconsinauv/auth/v1/user_pb'
 import { useSession, useUser } from '@/lib/auth'
-import { flash } from '@/lib/flash'
 import { leaveTo } from '@/lib/leave'
 import { queryClient } from '@/lib/queryClient'
 

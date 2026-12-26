@@ -1,13 +1,12 @@
 import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt'
 import { useMutation, useQuery } from '@connectrpc/connect-query'
-import { useState } from 'react'
-import { ConfirmAlert } from '@/components/ConfirmAlert'
-import { Badge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
-import { QueryError } from '@/components/ui/Callout'
-import { Heading } from '@/components/ui/Heading'
-import { PageSpinner } from '@/components/ui/LoadingSpinner'
-import PageContentBlock from '@/components/ui/PageContentBlock'
+import { Badge } from '@wisconsin-auv/ui/Badge'
+import { Button } from '@wisconsin-auv/ui/Button'
+import { QueryError } from '@wisconsin-auv/ui/Callout'
+import { ConfirmAlert } from '@wisconsin-auv/ui/ConfirmAlert'
+import { Heading } from '@wisconsin-auv/ui/Heading'
+import { PageSpinner } from '@wisconsin-auv/ui/LoadingSpinner'
+import PageContentBlock from '@wisconsin-auv/ui/PageContentBlock'
 import {
   Table,
   TableBody,
@@ -15,10 +14,11 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/Table'
-import { Text } from '@/components/ui/Text'
+} from '@wisconsin-auv/ui/Table'
+import { Text } from '@wisconsin-auv/ui/Text'
+import { flash } from '@wisconsin-auv/ui/flash'
+import { useState } from 'react'
 import { SigningKeyService, SigningKeyState } from '@/gen/wisconsinauv/auth/v1/signing_key_pb'
-import { flash } from '@/lib/flash'
 import { formatDate } from '@/lib/format'
 import { invalidateService } from '@/lib/queryClient'
 

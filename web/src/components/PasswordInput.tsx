@@ -4,11 +4,11 @@ import {
   EyeSlashIcon,
   InformationCircleIcon,
 } from '@heroicons/react/16/solid'
+import { TouchTarget } from '@wisconsin-auv/ui/Button'
+import { Input } from '@wisconsin-auv/ui/Input'
+import { useShake } from '@wisconsin-auv/ui/useShake'
 import { clsx } from 'clsx'
 import { useState } from 'react'
-import { TouchTarget } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import { useShake } from '@/components/useShake'
 import { MIN_CHAR_TYPES, MIN_PASSWORD_LENGTH, MIN_SCORE, type PasswordCheck } from '@/lib/password'
 
 function Mark({ met }: { met: boolean }) {

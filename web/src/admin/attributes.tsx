@@ -1,7 +1,7 @@
 import { useQuery } from '@connectrpc/connect-query'
-import { Description, Field, Label } from '@/components/ui/Fieldset'
-import { Input } from '@/components/ui/Input'
-import { Listbox, ListboxLabel, ListboxOption } from '@/components/ui/Listbox'
+import { Description, Field, Label } from '@wisconsin-auv/ui/Fieldset'
+import { Input } from '@wisconsin-auv/ui/Input'
+import { Listbox, ListboxLabel, ListboxOption } from '@wisconsin-auv/ui/Listbox'
 import {
   AttributeService,
   FieldType,

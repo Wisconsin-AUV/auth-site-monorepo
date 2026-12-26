@@ -1,8 +1,9 @@
 FROM node:22-slim AS web
 WORKDIR /src
 RUN corepack enable
-COPY web/package.json web/pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
+COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml web/.npmrc ./
+# @wisconsin-auv/ui is private, so this needs the token that `just ui-login` saves.
+RUN --mount=type=secret,id=npmrc,target=/root/.npmrc,required=true pnpm install --frozen-lockfile
 COPY web/ ./
 RUN pnpm build
 
