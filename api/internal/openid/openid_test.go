@@ -1020,23 +1020,31 @@ func TestOnlyOfferedEndpointsAreServed(t *testing.T) {
 	}
 }
 
+// setAccess is one transaction, like in the app. Tests of other packages share
+// the database and end the sign-ins of anyone they see without a role.
 func (a testApp) setAccess(u db.User, allowed bool, roles ...string) {
 	a.t.Helper()
 	id := uuid.MustParse(a.ClientID)
 	ctx := a.t.Context()
-	if err := a.q.DeleteUserAccess(ctx, db.DeleteUserAccessParams{AppID: id, UserID: u.ID}); err != nil {
-		a.t.Fatal(err)
-	}
-	if err := a.q.SaveUserAccess(ctx, db.SaveUserAccessParams{AppID: id, UserID: u.ID, Allowed: allowed}); err != nil {
-		a.t.Fatal(err)
-	}
-	for i, key := range roles {
-		if err := a.q.SaveAppRole(ctx, db.SaveAppRoleParams{AppID: id, Key: key, Label: key, Permissions: []string{}, Position: int32(i)}); err != nil {
-			a.t.Fatal(err)
+	if err := pgx.BeginFunc(ctx, a.pool, func(tx pgx.Tx) error {
+		q := a.q.WithTx(tx)
+		if err := q.DeleteUserAccess(ctx, db.DeleteUserAccessParams{AppID: id, UserID: u.ID}); err != nil {
+			return err
 		}
-		if err := a.q.AddUserRole(ctx, db.AddUserRoleParams{AppID: id, UserID: u.ID, Role: key}); err != nil {
-			a.t.Fatal(err)
+		if err := q.SaveUserAccess(ctx, db.SaveUserAccessParams{AppID: id, UserID: u.ID, Allowed: allowed}); err != nil {
+			return err
 		}
+		for i, key := range roles {
+			if err := q.SaveAppRole(ctx, db.SaveAppRoleParams{AppID: id, Key: key, Label: key, Permissions: []string{}, Position: int32(i)}); err != nil {
+				return err
+			}
+			if err := q.AddUserRole(ctx, db.AddUserRoleParams{AppID: id, UserID: u.ID, Role: key}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		a.t.Fatal(err)
 	}
 }
 
