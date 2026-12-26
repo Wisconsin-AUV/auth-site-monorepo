@@ -94,4 +94,4 @@ test:
 
 # build the api image, which bundles the web app
 build version="dev":
-    docker build --pull --secret id=npmrc,src="$HOME/.npmrc" -f deploy/api.Dockerfile --build-arg VERSION=$(git describe --tags --always --dirty) -t auth-api:{{version}} .
+    docker build --pull --secret id=npmrc,src="$HOME/.npmrc" -f deploy/api.Dockerfile --build-arg VERSION=$(git describe --tags --always --dirty) -t ghcr.io/wisconsin-auv/auth-api:{{version}} .

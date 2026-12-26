@@ -17,12 +17,7 @@ services:
 
   api:
     profiles: [app]
-    image: auth-api:${AUTH_VERSION:-dev}
-    build:
-      context: ..
-      dockerfile: deploy/api.Dockerfile
-      args:
-        VERSION: ${AUTH_VERSION:-dev}
+    image: ghcr.io/wisconsin-auv/auth-api:${AUTH_VERSION:-dev}
     restart: unless-stopped
     # Empty variables leave the setting to the admin panel.
     environment:

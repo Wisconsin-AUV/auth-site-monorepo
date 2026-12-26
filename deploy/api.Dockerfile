@@ -1,4 +1,4 @@
-FROM node:22-slim AS web
+FROM --platform=$BUILDPLATFORM node:22-slim AS web
 WORKDIR /src
 RUN corepack enable
 COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml web/.npmrc ./
@@ -7,13 +7,14 @@ RUN --mount=type=secret,id=npmrc,target=/root/.npmrc,required=true pnpm install 
 COPY web/ ./
 RUN pnpm build
 
-FROM golang:1.26 AS build
+FROM --platform=$BUILDPLATFORM golang:1.26 AS build
 ARG VERSION=dev
+ARG TARGETARCH
 WORKDIR /src
 COPY api/go.mod api/go.sum* ./
 RUN go mod download
 COPY api/ ./
-RUN CGO_ENABLED=0 go build -ldflags "-s -w -X main.version=${VERSION}" -o /out/auth ./cmd/api
+RUN CGO_ENABLED=0 GOARCH=$TARGETARCH go build -ldflags "-s -w -X main.version=${VERSION}" -o /out/auth ./cmd/api
 
 FROM debian:bookworm-slim
 # pg_dump must be at least the server's major version, which is newer than

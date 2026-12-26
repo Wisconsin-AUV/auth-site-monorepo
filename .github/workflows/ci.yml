@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [develop]
+  # The release workflow runs these checks before it publishes.
+  workflow_call:
+
+permissions:
+  contents: read
+  # For @wisconsin-auv/ui, which is private. Its package settings have to list this repo.
+  packages: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: auth
+          POSTGRES_PASSWORD: auth
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U auth"
+          --health-interval 2s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: |
+            web/pnpm-lock.yaml
+            emails/pnpm-lock.yaml
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: 1.60.0
+      - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
+        with:
+          version: 1.76.0
+          setup_only: true
+      # Generated files name the sqlc version, so this has to match them.
+      - uses: sqlc-dev/setup-sqlc@bac53b7fb28c039a6c7f5736fd1e89744021bdd6 # v5.0.0
+        with:
+          sqlc-version: 1.31.1
+      - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
+        with:
+          version: v2.16.0
+          install-only: true
+
+      - run: just setup
+        env:
+          GITHUB_PACKAGES_TOKEN: ${{ github.token }}
+      - run: just lint
+      - name: Generated code is up to date
+        run: |
+          just gen
+          git add --intent-to-add .
+          git diff --exit-code || { echo "::error::Run 'just gen' and commit the changes"; exit 1; }
+      - run: just test
+        env:
+          AUTH_TEST_DATABASE_URL: postgres://auth:auth@localhost:5432/auth?sslmode=disable
+
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the image
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          npm config set "//npm.pkg.github.com/:_authToken=$TOKEN"
+          docker build --secret id=npmrc,src="$HOME/.npmrc" -f deploy/api.Dockerfile --build-arg VERSION=ci -t ghcr.io/wisconsin-auv/auth-api:ci .
+      - name: Start it the way DEPLOYING.md does
+        run: |
+          mkdir "$RUNNER_TEMP/auth"
+          cp deploy/docker-compose.yml "$RUNNER_TEMP/auth"
+          cd "$RUNNER_TEMP/auth"
+          cat > .env <<ENV
+          AUTH_VERSION=ci
+          COMPOSE_PROFILES=app
+          AUTH_PUBLIC_URL=https://auth.example.com
+          AUTH_ID_URL=https://id.example.com
+          AUTH_ENCRYPTION_KEY=$(openssl rand -base64 32)
+          AUTH_POSTGRES_PASSWORD=$(openssl rand -hex 32)
+          AUTH_CLIENT_IP_HEADER=X-Real-IP
+          ENV
+          docker compose up -d
+          version=$(curl -fsS --retry 30 --retry-delay 1 --retry-all-errors localhost:8080/healthz) || { docker compose logs; exit 1; }
+          [ "$version" = ci ] || { echo "::error::/healthz said '$version'"; exit 1; }
+          echo Correct-Horse-9 | docker compose exec -T api auth user create giddey@example.com --name "Josh Giddey" --username giddey --admin
