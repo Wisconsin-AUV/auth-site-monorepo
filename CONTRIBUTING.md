@@ -83,12 +83,7 @@ Keep branches small and short-lived. If a PR drags on for more than a few days, 
    git push origin vX.Y.Z
    ```
 6. Merge `master` back into `develop`.
-7. On the VPS, check out the tag and rebuild:
-   ```sh
-   git fetch --tags && git checkout vX.Y.Z
-   just build vX.Y.Z
-   just up vX.Y.Z
-   ```
+7. The tag publishes the image and the GitHub release, with notes from `CHANGELOG.md`. Once it's done, [upgrade the server](DEPLOYING.md#upgrading).
 
 ### Hotfixes
 
@@ -99,7 +94,7 @@ Keep branches small and short-lived. If a PR drags on for more than a few days, 
 
 ### Rolling back
 
-Check out the previous tag on the VPS and rebuild. Database migrations must be backwards compatible with the previous release so a rollback never requires a manual schema change.
+[Upgrade](DEPLOYING.md#upgrading) to the previous version. Database migrations must be backwards compatible with the previous release so a rollback never requires a manual schema change.
 
 ## Versioning
 
@@ -230,7 +225,7 @@ Autocomplete of a line or two does not need disclosure. When in doubt, disclose.
 - PR title follows Conventional Commits. It becomes the squash commit message.
 - Target `develop` (or `master` for release and hotfix branches).
 - Fill in the PR template, including the AI disclosure.
-- Run `just lint` and `just test` before asking for review.
+- Run `just lint` and `just test` before asking for review. CI runs both, and checks that generated code is up to date.
 - At least one approving review before merging.
 - Keep PRs focused. Under 400 changed lines (excluding generated code and lockfiles) is a good target.
 - UI changes include a screenshot or short clip.
